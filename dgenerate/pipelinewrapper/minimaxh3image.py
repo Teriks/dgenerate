@@ -26,6 +26,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import inspect
+import os
 
 import torch
 
@@ -39,6 +40,17 @@ import dgenerate.pipelinewrapper.pipelines as _pipelines
 INFERENCE_STEPS = 6
 CANVAS_MULTIPLE = 32
 MIN_GENERATION_AREA = 2048 * 2048
+# MiniMax publishes two transformers. ``transformer/`` is the Comfy DiT
+# (``model-*.safetensors``). ``MiniMaxH3ImageTransformer2DModel`` loads
+# ``transformer_diffusers/`` (``diffusion_pytorch_model-*.safetensors``).
+DIFFUSERS_TRANSFORMER_SUBFOLDER = 'transformer_diffusers'
+
+
+def transformer_weights_subfolder(pipeline_subfolder: str | None = None) -> str:
+    """Diffusers transformer folder inside a MiniMax-H3-Image repository."""
+    if pipeline_subfolder:
+        return os.path.join(pipeline_subfolder, DIFFUSERS_TRANSFORMER_SUBFOLDER)
+    return DIFFUSERS_TRANSFORMER_SUBFOLDER
 
 
 def declared_init_parameters(pipeline_class):

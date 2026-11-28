@@ -1315,11 +1315,13 @@ def register_single_file_classes() -> None:
         }
 
     if hasattr(diffusers, 'MiniMaxH3ImageTransformer2DModel'):
-        loadable.setdefault(
+        import dgenerate.pipelinewrapper.minimaxh3image as _minimax_image
+        entry = loadable.setdefault(
             'MiniMaxH3ImageTransformer2DModel', {
                 'checkpoint_mapping_fn': convert_minimax_h3_image_transformer_checkpoint,
-                'default_subfolder': 'transformer',
+                'default_subfolder': _minimax_image.DIFFUSERS_TRANSFORMER_SUBFOLDER,
             })
+        entry['default_subfolder'] = _minimax_image.DIFFUSERS_TRANSFORMER_SUBFOLDER
 
     # LTX 2.5 adds prompt modulation tensors Diffusers' LTX 2 conversion
     # leaves unrenamed, so they would stay on the meta device.

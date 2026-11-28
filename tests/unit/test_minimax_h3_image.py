@@ -1,3 +1,4 @@
+import os
 import types
 import unittest
 
@@ -35,6 +36,25 @@ class TestMiniMaxH3Image(unittest.TestCase):
         self.assertIn(
             'Qwen3VLForConditionalGeneration',
             schema['minimax-h3-image'][0]['encoders'])
+
+    def test_diffusers_transformer_folder(self):
+        self.assertEqual(_image.transformer_weights_subfolder(), 'transformer_diffusers')
+        self.assertEqual(
+            _image.transformer_weights_subfolder('weights'),
+            os.path.join('weights', 'transformer_diffusers'))
+        self.assertEqual(
+            _pipelines._transformer_config_subfolder(
+                _enums.ModelType.MINIMAX_H3_IMAGE, 'MiniMaxAI/MiniMax-H3-Image'),
+            'transformer_diffusers')
+        self.assertEqual(
+            _pipelines._transformer_config_subfolder(
+                _enums.ModelType.FLUX3, 'black-forest-labs/flux-3-image-klein'),
+            'transformer')
+        import dgenerate.pipelinewrapper.singlefilecompat as _singlefilecompat
+        import diffusers.loaders.single_file_model as single_file
+        _singlefilecompat.register_single_file_classes()
+        mapping = single_file.SINGLE_FILE_LOADABLE_CLASSES['MiniMaxH3ImageTransformer2DModel']
+        self.assertEqual(mapping['default_subfolder'], 'transformer_diffusers')
 
     def test_scheduler_uri_lasts_one_run(self):
         import unittest.mock

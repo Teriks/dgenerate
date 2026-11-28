@@ -3206,6 +3206,20 @@ def qwen_image_call_guidance(
     return kwargs
 
 
+def _transformer_config_subfolder(model_type: _enums.ModelType, model_path: str):
+    """Config folder for a single-file or GGUF transformer.
+
+    A repository load reads the config beside its weights. MiniMax-H3-Image
+    keeps the Diffusers config in ``transformer_diffusers``, not ``transformer``.
+    """
+    if _hfhub.is_single_file_model_load(model_path):
+        return None
+    if _enums.model_type_is_minimax_h3_image(model_type):
+        import dgenerate.pipelinewrapper.minimaxh3image as _minimax_image
+        return _minimax_image.DIFFUSERS_TRANSFORMER_SUBFOLDER
+    return 'transformer'
+
+
 def diffusion_transformer_class(model_type: _enums.ModelType):
     """
     Transformer class for a model type that uses one, or ``None``.
@@ -4810,7 +4824,7 @@ def _create_pipeline(
             no_cache=bool(lora_uris) or submodules_on_pipeline,
             device_map=get_device_map_for_quantizer(uri.quantizer),
             config=transformer_config,
-            config_subfolder='transformer' if transformer_config else None,
+            config_subfolder=_transformer_config_subfolder(model_type, model_path),
             model_type=model_type,
             transformer_class=transformer_class
         )
@@ -5069,7 +5083,13 @@ def _create_pipeline(
         elif 'transformer' in pipe_params:
             assert transformer_class is not None
 
-            if _hfhub.is_single_file_model_load(model_path):
+            if _enums.model_type_is_minimax_h3_image(model_type):
+                # ``transformer/`` is the Comfy DiT. The Diffusers class
+                # loads ``transformer_diffusers/``.
+                import dgenerate.pipelinewrapper.minimaxh3image as _minimax_image
+                transformer_subfolder = _minimax_image.transformer_weights_subfolder(
+                    None if _hfhub.is_single_file_model_load(model_path) else subfolder)
+            elif _hfhub.is_single_file_model_load(model_path):
                 transformer_subfolder = 'transformer'
             else:
                 transformer_subfolder = os.path.join(subfolder, 'transformer') if subfolder else 'transformer'
@@ -6197,7 +6217,7 @@ def _create_minimal_pipeline_for_component_extraction(
                         local_files_only=False,
                         no_cache=True,
                         config=None if _hfhub.is_single_file_model_load(model_path) else model_path,
-                        config_subfolder='transformer' if not _hfhub.is_single_file_model_load(model_path) else None,
+                        config_subfolder=_transformer_config_subfolder(model_type, model_path),
                         model_type=model_type,
                         transformer_class=transformer_class
                     )

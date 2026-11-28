@@ -412,9 +412,11 @@ def _detect_minimax_h3_image_layout(shapes: dict, comfy: bool) -> GGUFLayout | N
     diffusers_layout = _has(shapes, 'pdd_proj_out.0.weight')
     if not native and not diffusers_layout:
         return None
+    import dgenerate.pipelinewrapper.minimaxh3image as _minimax_image
     return GGUFLayout(
         'minimax-h3-image',
         'MiniMaxAI/MiniMax-H3-Image',
+        subfolder=_minimax_image.DIFFUSERS_TRANSFORMER_SUBFOLDER,
         comfy=comfy or native,
         adapt=True)
 
@@ -1504,7 +1506,7 @@ def plan_gguf_load(path: str, config: str | None, subfolder: str | None,
         return checkpoint, config, subfolder, True
     if layout.kind == 'minimax-h3-image':
         checkpoint = adapt_minimax_h3_image_checkpoint(
-            checkpoint, config, subfolder or 'transformer',
+            checkpoint, config, subfolder or layout.subfolder,
             token=token, local_files_only=local_files_only)
         return checkpoint, config, subfolder, True
     if layout.kind == 'qwen-image-layered':

@@ -338,6 +338,7 @@ class TestMiniMaxH3(unittest.TestCase):
         })
         self.assertEqual(image_layout.kind, 'minimax-h3-image')
         self.assertEqual(image_layout.config_repo, 'MiniMaxAI/MiniMax-H3-Image')
+        self.assertEqual(image_layout.subfolder, 'transformer_diffusers')
 
     def test_pruned_video_checkpoint_keeps_the_curve(self):
         import dgenerate.pipelinewrapper.singlefilecompat as _singlefilecompat
