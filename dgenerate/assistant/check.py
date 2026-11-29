@@ -1081,6 +1081,10 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                         continue
                     subfolder, _, name = path.rpartition('/')
                     blob_problem = _weight_name_problem(repo, name, subfolder or None, repo_files)
+                    # A missing repo makes list_repo_files fail, and that leaves
+                    # no file list. Check the repo itself instead of accepting the URL.
+                    if blob_problem is None and repo_files.get(repo) is None:
+                        blob_problem = _repo_problem(repo, repo_problems)
                     if blob_problem:
                         errors.append({'line': line, 'message': blob_problem})
                 model_path = config.model_path or ''

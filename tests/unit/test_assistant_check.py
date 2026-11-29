@@ -1019,6 +1019,53 @@ class TestAssistantCheck(unittest.TestCase):
             huggingface_hub.try_to_load_from_cache = real_hub
             os.remove(cached_path)
 
+    def test_blob_url_for_a_missing_repo_is_rejected(self):
+        import dgenerate.assistant.check as assistant_check
+
+        repo = 'Teriks/MiniMax-H3-Qwen3-VL-text-encoder'
+        encoder = (
+            'Qwen3VLForConditionalGeneration;model='
+            f'https://huggingface.co/{repo}/blob/main/text_encoder-int8_tensorwise.safetensors')
+        real_list = assistant_check._repo_file_list
+        real_repo = assistant_check._repo_problem
+        real_cached = assistant_check._hub_cache_has
+        checked = []
+
+        def listing(repo_id, cache):
+            cache[repo_id] = None
+            return None
+
+        def missing(repo_id, cache):
+            checked.append(repo_id)
+            if repo_id == repo:
+                return f'The Hugging Face repo "{repo}" does not exist.'
+            return None
+
+        assistant_check._repo_file_list = listing
+        assistant_check._repo_problem = missing
+        assistant_check._hub_cache_has = lambda *args: False
+        try:
+            report = check_config(_cfg(
+                'MiniMaxAI/MiniMax-H3',
+                '--model-type minimax-h3-video',
+                '--dtype bfloat16',
+                '--model-sequential-offload',
+                '--transformer https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors',
+                f'--text-encoders "{encoder}"',
+                '--inference-steps 30',
+                '--video-lengths 5',
+                '--video-fps 24',
+                '--animation-format mp4',
+                '--prompts "a fox"',
+            ), memory=(True, 24.0, True, False))
+        finally:
+            assistant_check._repo_file_list = real_list
+            assistant_check._repo_problem = real_repo
+            assistant_check._hub_cache_has = real_cached
+        self.assertIn(repo, checked)
+        self.assertIn(f'The Hugging Face repo "{repo}" does not exist.', _messages(report))
+        self.assertFalse(report['ok'])
+
     def test_ltx25_gemma4_q8_blob_does_not_exist(self):
         report = check_config(_cfg(
             'Lightricks/LTX-2.5-Diffusers',

@@ -593,7 +593,8 @@ INT8: --transformer https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/diffus
 Do not put a ref2va file on a text or keyframe run, or an fl2va file on reference=. \
 Do not drop a keyframe, reference=, or control video and write a text-only run. \
 Text encoder, already quantized, no quantizer: --text-encoders \
-"Qwen3VLForConditionalGeneration;model=https://huggingface.co/Teriks/MiniMax-H3-Qwen3VL-text-encoder/blob/main/text_encoder-int8_tensorwise.safetensors".
+"Qwen3VLForConditionalGeneration;model=https://huggingface.co/Teriks/MiniMax-H3-Qwen3VL-text-encoder/blob/main/text_encoder-int8_tensorwise.safetensors". \
+Copy that URL. The repo id is Teriks/MiniMax-H3-Qwen3VL-text-encoder. Qwen3VL has no hyphen.
 - MiniMax-H3-Image: --model-type minimax-h3-image, --dtype bfloat16, --model-sequential-offload. \
 Repository MiniMaxAI/MiniMax-H3-Image. Public. One image. Guidance is distilled: \
 no negative prompt, no --guidance-scales, no --inference-steps. \
