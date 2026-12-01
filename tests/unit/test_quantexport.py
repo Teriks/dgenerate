@@ -1,5 +1,6 @@
 import json
 import os
+import pickle
 import tempfile
 import unittest
 
@@ -14,6 +15,19 @@ import dgenerate.quantize.quantexport as quantexport
 import dgenerate.pipelinewrapper.safetensorscompat as safetensorscompat
 import dgenerate.subcommands.exceptions as subcommand_exceptions
 import dgenerate.subcommands.quantize as quantize_command
+
+
+def _record_rejected_shard_unpickle():
+    _record_rejected_shard_unpickle.calls += 1
+    return None
+
+
+_record_rejected_shard_unpickle.calls = 0
+
+
+class _RejectedShardPayload:
+    def __reduce__(self):
+        return (_record_rejected_shard_unpickle, ())
 
 
 def numpy_weight():
@@ -325,6 +339,18 @@ class TestQuantExportFiles(unittest.TestCase):
                     self.assertLess(_relative(dense, self.weight), limit)
                     loaded = safetensorscompat.load_checkpoint(path, torch.float32)
                     self.assertNotIn('embed_tokens.weight', loaded.sources)
+
+    def test_load_shard_does_not_unpickle_rejected_objects(self):
+        _record_rejected_shard_unpickle.calls = 0
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'diffusion_pytorch_model.bin')
+            torch.save({
+                'weight': torch.zeros(2, 2),
+                'meta': _RejectedShardPayload(),
+            }, path)
+            with self.assertRaises(pickle.UnpicklingError):
+                quantexport._load_shard(path)
+        self.assertEqual(_record_rejected_shard_unpickle.calls, 0)
 
     def test_component_folders_come_from_the_index(self):
         with tempfile.TemporaryDirectory() as root:

@@ -1,5 +1,6 @@
 import inspect
 import os
+import pickle
 import tempfile
 import unittest
 from unittest import mock
@@ -44,6 +45,20 @@ from dgenerate.pipelinewrapper.pipelines import (
 import dgenerate.pipelinewrapper.singlefilecompat as _hydit_sf
 import dgenerate.pipelinewrapper.enums as _enums
 from diffusers.models.embeddings import HunyuanDiTAttentionPool
+
+
+def _record_rejected_clip_unpickle():
+    """Payload stand-in. weights_only=False would call this while loading."""
+    _record_rejected_clip_unpickle.calls += 1
+    return None
+
+
+_record_rejected_clip_unpickle.calls = 0
+
+
+class _RejectedClipPayload:
+    def __reduce__(self):
+        return (_record_rejected_clip_unpickle, ())
 
 
 class TestHyditPipelines(unittest.TestCase):
@@ -158,6 +173,24 @@ class TestHyditPipelines(unittest.TestCase):
         self.assertEqual(config['num_attention_heads'], 1)
         self.assertEqual(config['image_size'], 8)
         self.assertEqual(config['hidden_act'], 'gelu')
+
+    def test_clip_encoder_does_not_unpickle_rejected_objects(self):
+        _record_rejected_clip_unpickle.calls = 0
+        _hydit_clip_encoder_cache.clear()
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                weight = os.path.join(folder, 'clip_img_encoder.pt')
+                torch.save({
+                    'state_dict': {'visual.proj': torch.zeros(4, 4)},
+                    'meta': _RejectedClipPayload(),
+                }, weight)
+                with self.assertRaises(RuntimeError) as caught:
+                    load_hunyuan_dit_clip_image_encoder(
+                        weight, device='cpu', dtype=torch.float32)
+                self.assertIsInstance(caught.exception.__cause__, pickle.UnpicklingError)
+            self.assertEqual(_record_rejected_clip_unpickle.calls, 0)
+        finally:
+            _hydit_clip_encoder_cache.clear()
 
     def test_clip_encoder_cache_reuses_one_tower(self):
         checkpoint = self._tiny_visual_checkpoint()

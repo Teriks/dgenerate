@@ -420,7 +420,8 @@ class LLM4GENPromptWeighter(_promptweighter.PromptWeighter):
                 num_heads=8
             )
 
-            projector_state_dict = torch.load(self.llm_projector_path)
+            projector_state_dict = torch.load(
+                self.llm_projector_path, map_location='cpu', weights_only=True)
 
             # Shape usually [768, 2048] for the author provided CAM model,
             # large variants of the rank encoder models need [768, 1024]

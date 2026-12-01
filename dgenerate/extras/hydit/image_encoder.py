@@ -307,11 +307,14 @@ def _load_hunyuan_dit_clip_image_encoder(
         IMAGE_ENCODER_CACHE_MEMORY_CONSTRAINTS,
         size_var='image_encoder_size',
         new_object_size=os.path.getsize(file_path))
+    # Stay on the safe loader. A checkpoint it rejects is not retried:
+    # that retry unpickles whatever made the safe load fail.
     try:
         checkpoint = torch.load(file_path, map_location='cpu', weights_only=True)
-    except (pickle.UnpicklingError, RuntimeError):
-        # Some releases wrap the state dict in objects weights_only rejects.
-        checkpoint = torch.load(file_path, map_location='cpu', weights_only=False)
+    except pickle.UnpicklingError as error:
+        raise RuntimeError(
+            f'Could not safely load Hunyuan-DiT image encoder "{file_path}". '
+            'The file is not a weights-only checkpoint.') from error
     state_dict = checkpoint['state_dict'] if isinstance(checkpoint, dict) and 'state_dict' in checkpoint else checkpoint
     converted, config = _transformers_vision_state(_visual_weights(state_dict))
     model = CLIPVisionModelWithProjection(CLIPVisionConfig(**config))

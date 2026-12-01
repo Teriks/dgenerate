@@ -337,10 +337,7 @@ def _load_shard(path: str) -> dict:
     if path.endswith('.safetensors'):
         import safetensors.torch
         return safetensors.torch.load_file(path)
-    try:
-        loaded = torch.load(path, map_location='cpu', weights_only=True)
-    except TypeError:
-        loaded = torch.load(path, map_location='cpu')
+    loaded = torch.load(path, map_location='cpu', weights_only=True)
     if not isinstance(loaded, dict):
         raise QuantExportError(f'"{path}" is not a state dict.')
     if 'state_dict' in loaded and not any(str(key).endswith('.weight') for key in loaded):
