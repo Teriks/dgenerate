@@ -28,12 +28,19 @@ pipeline call, estimates the clean sample (x0) the scheduler is heading toward,
 and turns it into a small RGB image without running the VAE.
 
 The latent to RGB mapping is a linear projection. Each latent space gets its
-own projection, fitted against the image a finished generation decodes to and
-saved in the dgenerate cache. Until a latent space has been fitted once, the
-preview shows its first three principal components in false color.
+own projection, fitted against what a finished generation decodes to and saved
+in the dgenerate cache. The cache entry follows the loaded VAE: its config
+apart from diffusers version metadata, the shapes of its parameters, and the
+``latents_mean`` and ``latents_std`` buffers stored in the weights. A video
+pairs every latent frame with the decoded frame at the same point in the clip.
+One frame of a wide latent, such as LTX-2's 128
+channels on a 640x384 grid, does not have enough pixels to determine the fit.
+Until a latent space has been fitted once, the preview shows its first three
+principal components in false color.
 """
 
 import contextlib
+import hashlib
 import json
 import os
 import pathlib
@@ -280,6 +287,89 @@ def _stride_hint(pipeline) -> int | None:
     return spatial
 
 
+def _config_mapping(config) -> dict:
+    if config is None:
+        return {}
+    to_dict = getattr(config, 'to_dict', None)
+    if callable(to_dict):
+        try:
+            data = to_dict()
+        except Exception:
+            data = None
+        if isinstance(data, dict):
+            return data
+    if hasattr(config, '__dict__'):
+        return dict(vars(config))
+    return {}
+
+
+def _plain_config_value(value):
+    if isinstance(value, dict):
+        return {
+            str(key): _plain_config_value(item)
+            for key, item in sorted(value.items(), key=lambda pair: str(pair[0]))
+            if not str(key).startswith('_')}
+    if isinstance(value, (list, tuple)):
+        return [_plain_config_value(item) for item in value]
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, numpy.ndarray):
+        return _plain_config_value(value.tolist())
+    if isinstance(value, torch.Tensor):
+        return _plain_config_value(value.detach().to(dtype=torch.float32, device='cpu').tolist())
+    if isinstance(value, numpy.generic):
+        return value.item()
+    return str(value)
+
+
+def _fingerprint(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
+def _config_fingerprint(config) -> str:
+    """Architecture and scaling, without diffusers version or local path metadata."""
+    data = {
+        key: _plain_config_value(value)
+        for key, value in _config_mapping(config).items()
+        if not str(key).startswith('_')}
+    raw = json.dumps(data, sort_keys=True, separators=(',', ':'))
+    return _fingerprint(raw.encode('utf-8'))
+
+
+def _shape_fingerprint(vae) -> str:
+    """Parameter shapes. A deeper decoder splits the key; a same-shaped replacement does not."""
+    named = getattr(vae, 'named_parameters', None)
+    if not callable(named):
+        return 'none'
+    try:
+        shapes = sorted(
+            f'{name}:{tuple(int(size) for size in param.shape)}'
+            for name, param in named()
+            if isinstance(param, torch.Tensor))
+    except Exception:
+        return 'none'
+    if not shapes:
+        return 'none'
+    return _fingerprint('\n'.join(shapes).encode('utf-8'))
+
+
+def _buffer_fingerprint(vae) -> str:
+    """Normalization stored in the weight file rather than ``config.json``."""
+    chunks = []
+    for name in ('latents_mean', 'latents_std'):
+        value = getattr(vae, name, None)
+        if not isinstance(value, torch.Tensor) or value.numel() == 0:
+            continue
+        try:
+            array = value.detach().to(dtype=torch.float32, device='cpu').contiguous().numpy()
+        except Exception:
+            continue
+        chunks.append(name.encode('utf-8') + b'\0' + array.tobytes())
+    if not chunks:
+        return 'none'
+    return _fingerprint(b'\0'.join(chunks))
+
+
 def _projection_key(pipeline, channels: int) -> str:
     vae = getattr(pipeline, 'vae', None)
     if vae is None:
@@ -294,15 +384,33 @@ def _projection_key(pipeline, channels: int) -> str:
             return f'{value:.6g}'
         return str(value)
 
-    return ':'.join([
+    # The readable prefix is the scalar latent layout. The three fingerprints
+    # separate decoders that share that layout: LTX-2 and LTX-2.5 are both
+    # AutoencoderKLLTX2Video with 128 channels and scaling 1, and their block
+    # widths differ. latents_mean on LTX is a weight buffer, not a config field.
+    cache = getattr(vae, '_dgenerate_preview_keys', None)
+    if isinstance(cache, dict):
+        cached = cache.get(channels)
+        if cached is not None:
+            return cached
+    key = ':'.join([
         type(vae).__name__,
         read('latent_channels'),
         read('z_dim'),
         read('scaling_factor'),
         read('shift_factor'),
-        read('latents_mean'),
         str(channels),
+        _config_fingerprint(config),
+        _shape_fingerprint(vae),
+        _buffer_fingerprint(vae),
     ])
+    try:
+        if not isinstance(getattr(vae, '_dgenerate_preview_keys', None), dict):
+            vae._dgenerate_preview_keys = {}
+        vae._dgenerate_preview_keys[channels] = key
+    except Exception:
+        pass
+    return key
 
 
 def _current_sigma(scheduler) -> float | None:
@@ -551,48 +659,118 @@ def _to_pil(rgb: torch.Tensor) -> PIL.Image.Image:
     return image
 
 
+def _result_candidates(result):
+    names = ('images', 'image', 'frames', 'videos')
+    if isinstance(result, dict):
+        return [result.get(name) for name in names]
+    if isinstance(result, (list, tuple, PIL.Image.Image, numpy.ndarray)):
+        # Modular pipelines called with output='images' return the value itself.
+        return [result]
+    candidates = [getattr(result, name, None) for name in names]
+    values = getattr(result, 'values', None)
+    if isinstance(values, dict):
+        # A modular PipelineState.
+        candidates.extend(values.get(name) for name in names)
+    return candidates
+
+
+def _image_from_array(frame: numpy.ndarray) -> PIL.Image.Image:
+    if frame.dtype != numpy.uint8:
+        frame = (numpy.clip(frame, 0, 1) * 255).round().astype(numpy.uint8)
+    return PIL.Image.fromarray(frame, mode='RGB')
+
+
+def _coerce_preview_frames(value) -> list[PIL.Image.Image] | None:
+    """One still, or every frame of the first video, as RGB images."""
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return None
+        first = value[0]
+        if isinstance(first, (list, tuple, numpy.ndarray)) and not isinstance(first, PIL.Image.Image):
+            # A batch of videos. The clip just generated is the first entry.
+            return _coerce_preview_frames(first)
+        if isinstance(first, PIL.Image.Image):
+            frames = [frame.convert('RGB') for frame in value if isinstance(frame, PIL.Image.Image)]
+            return frames or None
+        return None
+    if isinstance(value, PIL.Image.Image):
+        return [value.convert('RGB')]
+    if isinstance(value, numpy.ndarray) and value.ndim == 5 and value.shape[-1] == 3:
+        return _coerce_preview_frames(value[0])
+    if isinstance(value, numpy.ndarray) and value.ndim >= 3 and value.shape[-1] == 3:
+        frames = [_image_from_array(frame) for frame in value.reshape(-1, *value.shape[-3:])]
+        return frames or None
+    return None
+
+
+def _preview_frames(result) -> list[PIL.Image.Image] | None:
+    """Stills or video frames a pipeline returned. A batch contributes its first entry."""
+    for value in _result_candidates(result):
+        frames = _coerce_preview_frames(value)
+        if frames:
+            return frames
+    return None
+
+
 def _output_image(result) -> PIL.Image.Image | None:
     """First image, or the first frame of the first video, a pipeline returned."""
-    names = ('images', 'image', 'frames', 'videos')
-    candidates = []
-    if isinstance(result, dict):
-        candidates.extend(result.get(k) for k in names)
-    elif isinstance(result, (list, tuple, PIL.Image.Image, numpy.ndarray)):
-        # Modular pipelines called with output='images' return the value itself.
-        candidates.append(result)
-    else:
-        candidates.extend(getattr(result, k, None) for k in names)
-        values = getattr(result, 'values', None)
-        if isinstance(values, dict):
-            # A modular PipelineState.
-            candidates.extend(values.get(k) for k in names)
-    for value in candidates:
-        while isinstance(value, (list, tuple)) and value:
-            value = value[0]
-        if isinstance(value, PIL.Image.Image):
-            return value
-        if isinstance(value, numpy.ndarray) and value.ndim >= 3 and value.shape[-1] == 3:
-            frame = value.reshape(-1, *value.shape[-3:])[0]
-            if frame.dtype != numpy.uint8:
-                frame = (numpy.clip(frame, 0, 1) * 255).round().astype(numpy.uint8)
-            return PIL.Image.fromarray(frame, mode='RGB')
-    return None
+    frames = _preview_frames(result)
+    if not frames:
+        return None
+    return frames[0]
+
+
+def _align_latent_frames(features: torch.Tensor, images: list[PIL.Image.Image]):
+    """Pair each latent frame with the decoded frame at the same point in the clip.
+
+    A causal video VAE of temporal ratio ``r`` decodes ``F`` latent frames to
+    ``(F - 1) * r + 1`` pictures. Sampling the pictures evenly lands on picture
+    ``i * r``, which is the one that latent frame ``i`` covers. Equal counts
+    pair one to one. A single latent frame uses the first picture, so a batch
+    of stills does not get read as a clip.
+    """
+    latent_frames = features.shape[0]
+    if latent_frames == 1 or len(images) == 1:
+        return [(features[0], images[0])]
+    last = len(images) - 1
+    indexes = [round(i * last / (latent_frames - 1)) for i in range(latent_frames)]
+    return [(features[i], images[index]) for i, index in enumerate(indexes)]
 
 
 def _fit_projection(features: torch.Tensor, image: PIL.Image.Image) -> numpy.ndarray | None:
     """Ridge regression from latent channels plus a bias to RGB in [0, 1]."""
-    height, width, channels = features.shape
-    grid_aspect = width / height
-    image_aspect = image.width / image.height
-    if abs(image_aspect - grid_aspect) / grid_aspect > 0.1:
-        _messages.debug_log(
-            f'Preview colors not fitted, latent grid {width}x{height} does not '
-            f'match the {image.width}x{image.height} image.')
+    return _fit_projection_frames([(features, image)])
+
+
+def _fit_projection_frames(pairs) -> numpy.ndarray | None:
+    """Ridge regression from latent channels plus a bias to RGB in [0, 1]."""
+    rows = []
+    targets = []
+    channels = None
+    for features, image in pairs:
+        height, width, feature_channels = features.shape
+        if channels is None:
+            channels = feature_channels
+        elif feature_channels != channels:
+            continue
+        grid_aspect = width / height
+        image_aspect = image.width / image.height
+        if height == 0 or abs(image_aspect - grid_aspect) / grid_aspect > 0.1:
+            _messages.debug_log(
+                f'Preview colors not fitted, latent grid {width}x{height} does not '
+                f'match the {image.width}x{image.height} image.')
+            return None
+        target = image.convert('RGB').resize((width, height), PIL.Image.Resampling.BOX)
+        targets.append(numpy.asarray(target, dtype=numpy.float64).reshape(-1, 3) / 255.0)
+        rows.append(features.reshape(-1, feature_channels).double().numpy())
+    if not rows:
         return None
-    target = image.convert('RGB').resize((width, height), PIL.Image.Resampling.BOX)
-    y = numpy.asarray(target, dtype=numpy.float64).reshape(-1, 3) / 255.0
-    x = features.reshape(-1, channels).double().numpy()
+    x = numpy.concatenate(rows, axis=0)
+    y = numpy.concatenate(targets, axis=0)
     if x.shape[0] < (channels + 1) * 4:
+        _messages.debug_log(
+            f'Preview colors not fitted, {x.shape[0]} latent pixels cannot determine '
+            f'{channels} channels.')
         return None
     x = numpy.concatenate([x, numpy.ones((x.shape[0], 1))], axis=1)
     gram = x.T @ x
@@ -822,11 +1000,11 @@ class _Capture:
 
     def _calibrate(self, result) -> bool:
         """Fit and save the projection for this latent space. ``True`` if it was newly fitted."""
-        image = _output_image(result)
-        if image is None:
+        images = _preview_frames(result)
+        if not images:
             _messages.debug_log(f'Preview colors not fitted, "{self.name}" returned no image.')
             return False
-        features = _feature_map(self.final_x0, self.size or image.size, self.stride_hint, 'first')
+        features = _feature_frames(self.final_x0, self.size or images[0].size, self.stride_hint)
         if features is None:
             return False
         features = features.float().cpu()
@@ -835,7 +1013,11 @@ class _Capture:
             return False
         key = _projection_key(self.pipeline, channels)
         previous = _load_projections().get(key)
-        weights = _fit_projection(features, image)
+        # LTX-2 keeps 128 channels. One 640x384 frame is a 12x20 grid, 240
+        # pixels, and the fit needs four pixels per coefficient. The rest of
+        # the clip supplies them. Each latent frame is paired with the decoded
+        # frame at that moment, so a temporal stride does not mix pictures.
+        weights = _fit_projection_frames(_align_latent_frames(features, images))
         if weights is None:
             return False
         if previous is not None and previous.shape == weights.shape:

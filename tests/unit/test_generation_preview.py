@@ -1,5 +1,7 @@
 import copy
+import json
 import os
+import pathlib
 import tempfile
 import types
 import unittest
@@ -182,6 +184,91 @@ class GenerationPreviewTest(unittest.TestCase):
         self.assertIs(scheduler.step, instance_step)
         self.assertIs(type(scheduler).step, original_step)
         self.assertNotIn('step', vars(audio))
+
+    def test_projection_key_follows_the_loaded_vae(self):
+        # LTX-2 and LTX-2.5 share a class, channel count, and scaling factor.
+        # The decoder widths are what differ, and those live in the config.
+        root = pathlib.Path(__file__).parents[2] / 'dgenerate' / 'pipelinewrapper' / 'hub_configs'
+        ltx2 = json.loads((root / 'models--Lightricks--LTX-2' / 'vae' / 'config.json').read_text(encoding='utf-8'))
+        ltx25 = json.loads((root / 'models--Lightricks--LTX-2.5-Diffusers' / 'vae' / 'config.json').read_text(encoding='utf-8'))
+
+        def vae(config, shapes=(), mean=None):
+            class _LoadedVae:
+                def named_parameters(self):
+                    for name, shape in shapes:
+                        yield name, torch.empty(shape)
+
+            loaded = _LoadedVae()
+            loaded.config = types.SimpleNamespace(**config)
+            if mean is not None:
+                loaded.latents_mean = mean
+                loaded.latents_std = torch.ones_like(mean)
+            return types.SimpleNamespace(vae=loaded)
+
+        same_layout = dict(latent_channels=128, scaling_factor=1.0, _diffusers_version='0.1')
+        other_version = dict(same_layout, _diffusers_version='9.9')
+        wider = dict(same_layout, block_out_channels=[256, 2048])
+        narrower = dict(same_layout, block_out_channels=[256, 1024])
+        stock_shapes = (('decoder.conv.weight', (3, 128, 3, 3)),)
+        deep_shapes = stock_shapes + (('decoder.extra.weight', (128, 128)),)
+        self.assertEqual(
+            preview._projection_key(vae(same_layout, stock_shapes), 128),
+            preview._projection_key(vae(other_version, stock_shapes), 128))
+        self.assertNotEqual(
+            preview._projection_key(vae(wider, stock_shapes), 128),
+            preview._projection_key(vae(narrower, stock_shapes), 128))
+        self.assertNotEqual(
+            preview._projection_key(vae(same_layout, stock_shapes), 128),
+            preview._projection_key(vae(same_layout, deep_shapes), 128))
+        shifted = torch.zeros(128)
+        shifted[0] = 0.5
+        self.assertNotEqual(
+            preview._projection_key(vae(same_layout, stock_shapes, torch.zeros(128)), 128),
+            preview._projection_key(vae(same_layout, stock_shapes, shifted), 128))
+        self.assertNotEqual(
+            preview._projection_key(vae(same_layout, stock_shapes), 128),
+            preview._projection_key(vae(same_layout, stock_shapes), 64))
+        self.assertNotEqual(
+            preview._projection_key(vae(ltx2, stock_shapes), 128),
+            preview._projection_key(vae(ltx25, stock_shapes), 128))
+
+    def test_wide_video_latent_fits_across_the_clip(self):
+        # LTX-2 is 128 channels. At 640x384 the latent grid is 12x20, and one
+        # frame has fewer pixels than the fit requires. A causal VAE then
+        # decodes F latent frames to (F - 1) * 8 + 1 pictures. Only picture
+        # i * 8 belongs to latent frame i; the frames between are decoys.
+        torch.manual_seed(0)
+        latent_frames, height, width, channels = 5, 12, 20, 128
+        ratio = 8
+        packed = latent_frames * height * width
+        x0 = torch.rand(1, packed, channels)
+        weights = torch.randn(channels, 3) * 0.02
+        pixel_count = (latent_frames - 1) * ratio + 1
+        blank = PIL.Image.new('RGB', (width * 32, height * 32), (0, 0, 0))
+        images = [blank] * pixel_count
+        for index in range(latent_frames):
+            row = x0[0, index * height * width:(index + 1) * height * width]
+            rgb = (row.reshape(height, width, channels) @ weights + 0.5).clamp(0, 1)
+            image = PIL.Image.fromarray((rgb.numpy() * 255).round().astype(numpy.uint8))
+            images[index * ratio] = image.resize((width * 32, height * 32), PIL.Image.Resampling.NEAREST)
+        pipeline = types.SimpleNamespace(
+            vae=_Vae(), vae_spatial_compression_ratio=32, scheduler=None)
+        received = []
+        state = preview._Capture(
+            pipeline, {'width': width * 32, 'height': height * 32}, received.append, 1)
+        state.final_x0 = x0
+        state.calls = 1
+        state._deliver(x0, True)
+        self.assertFalse(received[0].calibrated)
+        features = preview._feature_frames(x0, (width * 32, height * 32), 32)
+        self.assertIsNone(preview._fit_projection(features[0], images[0]))
+        self.assertTrue(state._calibrate(types.SimpleNamespace(frames=[images])))
+        received.clear()
+        state._deliver(x0, False)
+        self.assertTrue(received[0].calibrated)
+        fitted = numpy.asarray(received[0].frames[0].resize((width, height), PIL.Image.Resampling.BOX))
+        target = numpy.asarray(images[0].resize((width, height), PIL.Image.Resampling.BOX))
+        self.assertLess(float(numpy.abs(fitted.astype(float) - target.astype(float)).mean()), 8)
 
     def test_video_preview_plays_the_latent_frames(self):
         torch.manual_seed(0)
