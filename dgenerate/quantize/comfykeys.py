@@ -550,11 +550,43 @@ def _wan_key(key: str) -> str:
     return key
 
 
+def _animate2_block_norm(key: str, norm: str) -> bool:
+    parts = key.split('.')
+    return (
+        len(parts) == 4
+        and parts[0] == 'blocks'
+        and parts[1].isdigit()
+        and parts[2] == norm
+        and parts[3] in ('weight', 'bias'))
+
+
+def _restore_animate2_norm(state: dict) -> dict:
+    """Put Animate-2's affine cross-attention norm back on ``norm3``.
+
+    Comfy's Wan-Animate-2 block uses the same names as its Wan I2V block:
+    ``norm3`` is the affine cross-attention norm and ``norm2`` has no
+    parameters. The Diffusers Animate-2 module already uses that naming.
+    The Wan 2.1 rename still swaps it onto ``norm2``, which Comfy never loads.
+    """
+    if any(_animate2_block_norm(key, 'norm3') for key in state):
+        return state
+    if not any(_animate2_block_norm(key, 'norm2') for key in state):
+        return state
+    restored = {}
+    for key, value in state.items():
+        parts = key.split('.')
+        if _animate2_block_norm(key, 'norm2'):
+            key = f'blocks.{parts[1]}.norm3.{parts[3]}'
+        restored[key] = value
+    return restored
+
+
 def _wan(state: dict) -> dict:
     if any('face_adapter' in key or 'motion_encoder' in key for key in state):
         raise _QuantExportError(
             'Wan face-adapter and motion-encoder checkpoints have no ComfyUI key map yet.')
-    return {_wan_key(key): value for key, value in state.items()}
+    return _restore_animate2_norm(
+        {_wan_key(key): value for key, value in state.items()})
 
 
 def _zimage(state: dict) -> dict:

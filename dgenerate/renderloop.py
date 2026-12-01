@@ -1293,6 +1293,14 @@ class RenderLoop:
 
         _messages.log(f'Beginning {generation_steps} generation steps...', underline=True)
 
+        preview_token = None
+        if self._c_config.preview is not None:
+            preview_window = _pipelinewrapper.preview_window()
+            preview_token = _pipelinewrapper.push_preview(
+                preview_window, self._c_config.preview)
+            # Before the pipeline loads, while there is still memory for the window.
+            preview_window.open()
+
         try:
             self._init_post_processor()
 
@@ -1323,6 +1331,8 @@ class RenderLoop:
                             diffusion_arguments,
                             generation_result)
         finally:
+            if preview_token is not None:
+                _pipelinewrapper.pop_preview(preview_token)
             self._destroy_post_processor()
 
     def _init_post_processor(self):

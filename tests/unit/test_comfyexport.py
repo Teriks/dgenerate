@@ -69,6 +69,29 @@ class TestComfyKeys(unittest.TestCase):
         self.assertEqual(label, 'wan')
         _same(self, restored, state)
 
+    def test_wan_animate_2_comfy_keeps_cross_attn_norm_on_norm3(self):
+        norm = _filled((4,))
+        bias = _filled((4,)) + 1
+        state = {
+            'time_embedding.0.weight': _filled((4, 4)),
+            'blocks.0.self_attn.to_q.weight': _filled((4, 4)),
+            'blocks.0.cross_attn.add_k_proj.weight': _filled((4, 4)),
+            'blocks.0.norm3.weight': norm,
+            'blocks.0.norm3.bias': bias,
+            'blocks.0.ffn.0.weight': _filled((8, 4)),
+            'blocks.0.modulation': _filled((1, 6, 4)),
+            'head.modulation': _filled((1, 2, 4)),
+            'img_emb.proj.0.weight': _filled((4,)),
+        }
+        restored, label = comfykeys.comfy_state(
+            state, {'_class_name': 'WanAnimate2Transformer3DModel'}, gguf=True)
+        self.assertEqual(label, 'wan')
+        self.assertIn('blocks.0.self_attn.q.weight', restored)
+        self.assertIn('blocks.0.cross_attn.k_img.weight', restored)
+        self.assertNotIn('blocks.0.norm2.weight', restored)
+        self.assertTrue(torch.equal(restored['blocks.0.norm3.weight'], norm))
+        self.assertTrue(torch.equal(restored['blocks.0.norm3.bias'], bias))
+
     def test_wan_gguf_patch_embedding_keeps_its_shape(self):
         weight = _filled((5120, 16, 1, 2, 2))
         modulation = _filled((5120, 2, 1))

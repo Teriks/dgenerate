@@ -1190,13 +1190,61 @@ def load_hunyuan_dit_transformer_single_file(
         'revision': revision,
         'subfolder': subfolder or 'transformer',
     }
+    if quantization_config is not None:
+        # from_pretrained telemetry and its GGUF preprocess never see this
+        # checkpoint. Build an empty module and load the file the way
+        # from_single_file does.
+        return _load_hydit_quantized_transformer(
+            transformer_class, state_dict, config_repo, subfolder or 'transformer',
+            torch_dtype, token, local_files_only, revision, quantization_config)
+
     if device_map is not None:
         load_kwargs['device_map'] = device_map
-    if quantization_config is not None:
-        load_kwargs['quantization_config'] = quantization_config
 
     transformer = transformer_class.from_pretrained(config_repo, **load_kwargs)
     transformer.load_state_dict(state_dict, strict=True)
+    return transformer
+
+
+def _load_hydit_quantized_transformer(
+        transformer_class, state_dict, config_repo, subfolder, torch_dtype,
+        token, local_files_only, revision, quantization_config):
+    """Empty HunyuanDiT module, then GGUF linears filled from ``state_dict``."""
+    from accelerate import init_empty_weights
+    from diffusers.models.model_loading_utils import load_model_dict_into_meta
+    from diffusers.quantizers.auto import DiffusersAutoQuantizer
+
+    config_dict = transformer_class.load_config(
+        config_repo,
+        subfolder=subfolder,
+        token=token,
+        local_files_only=local_files_only,
+        revision=revision,
+    )
+    with init_empty_weights():
+        transformer = transformer_class.from_config(config_dict)
+    quantizer = DiffusersAutoQuantizer.from_config(quantization_config)
+    quantizer.validate_environment()
+    quantizer.preprocess_model(
+        model=transformer,
+        device_map=None,
+        state_dict=state_dict,
+        keep_in_fp32_modules=[],
+    )
+    present = transformer.state_dict()
+    unexpected = [name for name in state_dict if name not in present]
+    load_model_dict_into_meta(
+        transformer,
+        state_dict,
+        dtype=torch_dtype,
+        device_map={'': torch.device('cpu')},
+        hf_quantizer=quantizer,
+        keep_in_fp32_modules=[],
+        unexpected_keys=unexpected,
+    )
+    quantizer.postprocess_model(transformer)
+    transformer.hf_quantizer = quantizer
+    transformer.eval()
     return transformer
 
 

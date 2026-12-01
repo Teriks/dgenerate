@@ -31,6 +31,7 @@ import dgenerate.messages as _messages
 import dgenerate.pipelinewrapper.constants as _constants
 import dgenerate.pipelinewrapper.enums as _enums
 import dgenerate.pipelinewrapper.pipelines as _pipelines
+import dgenerate.pipelinewrapper.preview as _preview
 import dgenerate.pipelinewrapper.sampling as _sampling
 import dgenerate.types as _types
 import dgenerate.pipelinewrapper.videopipelines.media as _media
@@ -197,8 +198,9 @@ def _call_wan_animate_2(wrapper, user_args):
         kwargs['max_sequence_length'] = int(user_args.max_sequence_length)
 
     _vp._set_video_vae_slicing(pipe, bool(user_args.vae_slicing))
-    with schedule:
+    with schedule, _preview.capture(pipe, kwargs) as preview:
         videos = pipe(**kwargs)
+        preview.finish(videos)
     frames = _media.frames_from_output(videos)
     return frames, None, None, fps
 

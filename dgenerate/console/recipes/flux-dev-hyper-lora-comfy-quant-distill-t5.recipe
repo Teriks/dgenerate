@@ -13,6 +13,7 @@ title: Flux Dev Hyper LoRA (ComfyUI Quant + DistillT5)
 --model-type flux {{ auth_token }}
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["float16", "bfloat16", "float32"], "default":"bfloat16"}]
 @karrasscheduler[{"label":"Scheduler", "arg":"--scheduler"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @checkboxwithfloatarg[{"id": "tc", "label":"Use TeaCache", "help-arg":"--tea-cache", "default":false, "float-arg":"--tea-cache-rel-l1-thresholds", "float-label":"TeaCache L1 Threshold", "float": 0.6, "min":0.0, "max":1.0}]
 @sada[{"id": "sada", "preset": "flux", "exclude": ["tc"], "divider-after": true}]
 @spectrum[{"id": "sp", "exclude": ["tc", "sada"], "divider-after": true}]

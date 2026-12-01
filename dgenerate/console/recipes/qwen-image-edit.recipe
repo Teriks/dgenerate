@@ -7,6 +7,7 @@ title: Qwen-Image Edit
 --model-type qwen-image-edit
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["float16", "bfloat16", "float32"], "default":"bfloat16"}]
 @karrasscheduler[{"label":"Scheduler", "arg":"--scheduler"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @spectrum[{"id": "sp", "exclude": ["re"], "divider-after": true}]
 @switchfile[{"id": "cd", "label":"Use Cache-DiT", "arg":"--cache-dit", "exclude":["tc", "sada", "sp", "re"], "file-implies-switch":true, "file":{"label":"Cache-DiT YAML Config", "arg":"--cache-dit-config", "mode":"input", "optional":true, "file-types":["yaml"], "divider-after":true}}]
 @dype[{"id": "dype", "exclude":["cd", "sp", "re"]}]

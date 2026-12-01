@@ -288,6 +288,18 @@ from .uris import (
     UnknownQuantizerName
 )
 
+# Generation previews
+from .preview import (
+    Preview,
+    PreviewCallback,
+    PreviewWindow,
+    push_preview,
+    pop_preview,
+    preview_context,
+    preview_active,
+    preview_window,
+)
+
 # Wrapper
 from .arguments import GenerationArguments
 from .wrapper import (

@@ -12,6 +12,7 @@ title: Stable Diffusion 3.5 Medium (ComfyUI Quant)
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["float16", "bfloat16", "float32"], "default":"float16"}]
 @dropdown[{"label":"Model variant", "arg":"--variant", "options":["fp16", "bf16"], "optional":true}]
 @karrasscheduler[{"label":"Scheduler", "arg":"--scheduler"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @ras[{"id": "ras", "divider-after": true}]
 @spectrum[{"id": "sp", "exclude": ["ras"], "divider-after": true}]
 @switchfile[{"id": "cd", "label":"Use Cache-DiT", "arg":"--cache-dit", "exclude":["tc", "sada", "sp", "ras"], "file-implies-switch":true, "file":{"label":"Cache-DiT YAML Config", "arg":"--cache-dit-config", "mode":"input", "optional":true, "file-types":["yaml"], "divider-after":true}}]

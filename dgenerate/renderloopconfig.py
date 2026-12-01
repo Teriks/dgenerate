@@ -2026,6 +2026,14 @@ class RenderLoopConfig(_types.SetFromMixin):
     :py:attr:`.RenderLoopConfig.output_size` (``--output-size``) ?
     """
 
+    preview: _types.OptionalInteger = None
+    """
+    Show a live preview window of each generation, refreshed every this many scheduler steps.
+    ``None`` disables the preview. Library code can receive the previews instead with
+    :py:func:`dgenerate.pipelinewrapper.preview_context`.
+    This corresponds to the ``--preview`` argument of the dgenerate command line tool.
+    """
+
     output_path: _types.Path = 'output'
     """
     Render loop write folder, where images and animations will be written.
@@ -3254,6 +3262,10 @@ class RenderLoopConfig(_types.SetFromMixin):
                 f'Unsupported {a_namer("image_format")} value "{self.image_format}". Must be one of '
                 f'{_textprocessing.oxford_comma(all_supported_formats, "or")}')
 
+        if self.preview is not None and self.preview < 1:
+            raise RenderLoopConfigError(
+                f'{a_namer("preview")} must be greater than or equal to 1.')
+
         if self.output_metadata and self.output_auto1111_metadata:
             raise RenderLoopConfigError(
                 f'{a_namer("output_metadata")} and {a_namer("output_auto1111_metadata")} '
@@ -3916,12 +3928,17 @@ class RenderLoopConfig(_types.SetFromMixin):
             if not _pipelinewrapper.model_type_is_sd3_family(self.model_type) \
                     and not _pipelinewrapper.model_type_is_flux_family(self.model_type) \
                     and not _pipelinewrapper.model_type_is_flow_image_family(self.model_type) \
+                    and not _pipelinewrapper.model_type_is_hydit(self.model_type) \
                     and not _pipelinewrapper.model_type_is_video_family(self.model_type):
                 raise _pipelinewrapper.UnsupportedPipelineConfigError(
                     f'{a_namer("transformer_uri")} is only supported for '
-                    f'{a_namer("model_type")} sd3, flux, flux2, flux2-klein-kv, z-image, '
-                    f'z-image-omni, qwen-image, qwen-image-edit, qwen-image-layered, '
-                    f'ltx, wan, and wan-animate.')
+                    f'{a_namer("model_type")} sd3, sd3-pix2pix, flux, flux-fill, '
+                    f'flux-kontext, flux2, flux2-klein-kv, z-image, z-image-omni, '
+                    f'qwen-image, qwen-image-edit, qwen-image-layered, qwen-image-21, '
+                    f'krea2, kandinsky5-image, hydit, hyimage-21, hyimage-21-refiner, '
+                    f'ltx2, ltx-video, wan, wan-animate, wan-animate-2, hyvideo-15, '
+                    f'motif-video, kandinsky5-video, kandinsky6-video, '
+                    f'minimax-h3-video, and flux3.')
 
     def _check_flux_model_requirements(self, a_namer: typing.Callable[[str], str]):
         """Check Flux model specific requirements."""

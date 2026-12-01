@@ -28,6 +28,7 @@ title: LTX-2.5 Non-distilled (ComfyUI Quant)
 --model-type ltx2 {{ auth_token }} {{ image_seeds }} {{ seed_processors }}
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["float16", "bfloat16", "float32"], "default":"bfloat16"}]
 @karrasscheduler[{"label":"Scheduler", "arg":"--scheduler", "optional":false, "default":"FlowMatchEulerDiscreteScheduler;use-dynamic-shifting=true;shift-terminal=0.1"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @switchfile[{"id": "cd", "label":"Use Cache-DiT", "arg":"--cache-dit", "exclude":["tc", "sada", "sp"], "file-implies-switch":true, "file":{"label":"Cache-DiT YAML Config", "arg":"--cache-dit-config", "mode":"input", "optional":true, "file-types":["yaml"], "divider-after":true}}]
 @switchradio[{"labels":["Model CPU Offload", "Model Sequential Offload", "Model Group Offload"], "args":["--model-cpu-offload", "--model-sequential-offload", "--model-group-offload"], "default":1}]
 @torchcompile[{"model-type":"ltx2"}]

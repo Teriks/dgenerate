@@ -59,6 +59,27 @@ class TestRecipeIndex(unittest.TestCase):
             ]
             self.assertGreaterEqual(len(matched), 2, prefix)
 
+    def test_preview_sits_under_each_scheduler(self):
+        for path in sorted(_RECIPES.glob('*.recipe')):
+            lines = path.read_text(encoding='utf-8').splitlines()
+            image_process = any(line.startswith('\\image_process') for line in lines)
+            schedulers = [
+                index for index, line in enumerate(lines)
+                if '@karrasscheduler[' in line.lstrip()
+                and '--second-model-scheduler' not in line
+                and ('--scheduler' in line or '"arg"' not in line)
+            ]
+            if image_process:
+                self.assertEqual(schedulers, [], path.name)
+                self.assertFalse(any(line.lstrip().startswith('@preview[') for line in lines), path.name)
+                continue
+            self.assertTrue(schedulers, path.name)
+            for index in schedulers:
+                self.assertTrue(
+                    lines[index + 1].lstrip().startswith('@preview['),
+                    f'{path.name}:{index + 2}')
+            self.assertNotIn('Preview Every N Steps', '\n'.join(lines))
+
 
 if __name__ == '__main__':
     unittest.main()

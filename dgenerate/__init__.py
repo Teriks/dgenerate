@@ -70,6 +70,14 @@ if sys.platform == 'darwin':
     from dgenerate.cv2avnames import rename_opencv_avfoundation_classes as _rename_cv2_av_classes
     _rename_cv2_av_classes()
 
+# A generating process runs its preview window as a copy of this
+# interpreter, see dgenerate.pipelinewrapper.preview.PreviewWindow
+
+if os.environ.pop('_DGENERATE_PREVIEW_WINDOW_PROCESS', None) == '1':
+    import dgenerate.console.previewwindow as _previewwindow
+
+    sys.exit(_previewwindow.main())
+
 # handle --console meta argument
 
 if __am_dgenerate_app and '--console' in sys.argv:

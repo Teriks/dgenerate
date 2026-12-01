@@ -76,8 +76,8 @@ Help Output
                      [-xlrc COORD [COORD ...]] [-xlro SIZE [SIZE ...]] [-xlrt SIZE [SIZE ...]]
                      [-xlrna FLOAT [FLOAT ...]] [-xlrno SIZE [SIZE ...]] [-xlrnt SIZE [SIZE ...]]
                      [-xlrnc COORD [COORD ...]] [-hnf FLOAT [FLOAT ...]] [-rgr FLOAT [FLOAT ...]] [-sc]
-                     [-d DEVICE] [-t DTYPE] [-s SIZE | -q21r RESOLUTION] [-na] [-o PATH] [-op PREFIX] [-ox]
-                     [-oc] [-om | -oam] [-pw PROMPT_WEIGHTER_URI] [-pw2 PROMPT_WEIGHTER_URI]
+                     [-d DEVICE] [-t DTYPE] [-s SIZE | -q21r RESOLUTION] [-na] [-pv [STEPS]] [-o PATH]
+                     [-op PREFIX] [-ox] [-oc] [-om | -oam] [-pw PROMPT_WEIGHTER_URI] [-pw2 PROMPT_WEIGHTER_URI]
                      [--prompt-weighter-help [PROMPT_WEIGHTER_NAMES ...]]
                      [-lp LATENTS_PROCESSOR_URI [LATENTS_PROCESSOR_URI ...]]
                      [-ilp LATENTS_PROCESSOR_URI [LATENTS_PROCESSOR_URI ...]]
@@ -2357,6 +2357,14 @@ Help Output
             --output-size that is aligned by 8 pixels with no consideration of the source aspect ratio. This can
             be overriden at the --image-seeds level with the image seed keyword argument 'aspect=true/false'.
             -------------------------------------------------------------------------------------------------
+      -pv, --preview [STEPS]
+            Show a live preview of each generation in a window while it denoises. The preview is refreshed every
+            STEPS scheduler steps, every step when STEPS is omitted. It is built from the latents without the
+            VAE, so it is small and approximate. The colors of a model's preview are fitted from the first image
+            that model finishes and saved in the dgenerate cache; until then the preview is shown in false
+            color. This works with every model type. A video plays its latent frames in the window. The window
+            needs a desktop session with Tk available.
+            ------------------------------------------
       -o, --output-path PATH
             Output path for generated images and files. This directory will be created if it does not exist.
             

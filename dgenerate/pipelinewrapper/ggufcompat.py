@@ -32,6 +32,7 @@ GEMM. Triton is imported only when that matmul runs.
 """
 
 import contextlib
+import copy
 import math
 import os
 
@@ -457,6 +458,12 @@ def _detect_wan_layout(shapes: dict, comfy: bool) -> GGUFLayout | None:
         return GGUFLayout(
             'wan-flf2v-14B', 'Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers',
             comfy=comfy, adapt=True)
+    # Comfy export of the Diffusers Animate-2 model has no ``.block.`` level.
+    # The Wan 2.1 rename it applies leaves the affine norm on ``norm2``.
+    if _is_comfy_wan_animate_2(shapes):
+        return GGUFLayout(
+            'wan-animate-2-14B', 'Wan-AI/Wan2.2-Animate-2-14B-Diffusers',
+            comfy=comfy, adapt=True)
     patch = _wan_patch_embedding(shapes)
     if patch is None:
         return None
@@ -502,10 +509,59 @@ def _has_wan_image_embedder(shapes: dict) -> bool:
 def _has_wan_animate_2_nested_block(shapes: dict) -> bool:
     """True when keys use the Animate-2 ``blocks.N.block.*`` nesting."""
     for name in shapes:
-        key = name[len(_COMFY_PREFIX):] if name.startswith(_COMFY_PREFIX) else name
+        key = _wan_bare_key(name)
         if key.startswith('blocks.') and '.block.' in key:
             return True
     return False
+
+
+def _wan_bare_key(name: str) -> str:
+    key = name[len(_COMFY_PREFIX):] if name.startswith(_COMFY_PREFIX) else name
+    if key.startswith('diffusion_model.'):
+        key = key[len('diffusion_model.'):]
+    return key
+
+
+def _wan_block_affine_norm(key: str, norm: str) -> bool:
+    """``blocks.N.norm2.weight`` / ``blocks.N.norm3.weight``, not an attention norm."""
+    parts = key.split('.')
+    return (
+        len(parts) == 4
+        and parts[0] == 'blocks'
+        and parts[1].isdigit()
+        and parts[2] == norm
+        and parts[3] == 'weight')
+
+
+def _is_comfy_wan_animate_2(shapes: dict) -> bool:
+    """True for a Comfy Animate-2 file written from the Diffusers module.
+
+    ``--comfy`` applies the Wan 2.1 key map. Animate-2's cross-attn norm is
+    ``norm3`` and its FFN norm has no parameters, so the swap lands that
+    weight on ``blocks.N.norm2``. A Wan 2.1 file still has the affine weight
+    on ``norm3`` at this stage, and a Diffusers-native Wan file uses ``attn1``.
+    """
+    if _has_wan_animate_2_nested_block(shapes):
+        return False
+    has_norm2 = False
+    has_norm3 = False
+    has_self_q = False
+    for name in shapes:
+        key = _wan_bare_key(name)
+        if _wan_block_affine_norm(key, 'norm2'):
+            has_norm2 = True
+        elif _wan_block_affine_norm(key, 'norm3'):
+            has_norm3 = True
+        elif key.split('.')[-3:] == ['self_attn', 'q', 'weight'] and key.startswith('blocks.'):
+            has_self_q = True
+    if not (has_self_q and has_norm2 and not has_norm3):
+        return False
+    patch = _wan_patch_embedding(shapes)
+    if patch is None or not patch or patch[0] != 5120:
+        return False
+    if len(patch) > 1 and patch[1] != 36:
+        return False
+    return _has_wan_image_embedder(shapes)
 
 
 def read_gguf_shapes(path: str) -> dict[str, tuple[int, ...]]:
@@ -654,6 +710,32 @@ def adapt_wan_animate_checkpoint(checkpoint: dict) -> dict:
         key: _slicable_tensor(value) if _wan_animate_hostile_key(key) else value
         for key, value in checkpoint.items()
     }
+
+
+def adapt_wan_animate_2_checkpoint(checkpoint: dict) -> dict:
+    """Comfy Animate-2 names onto ``WanAnimate2Transformer3DModel``.
+
+    The Diffusers converter restores ``q`` / ``k`` / ``v`` / ``o`` and drops
+    the official ``.block.`` level. A file written with ``--comfy`` also ran
+    the Wan 2.1 norm swap. Animate-2's only affine block norm is ``norm3``,
+    so ``blocks.N.norm2`` with no ``blocks.N.norm3`` is that swapped weight.
+    Left on ``norm2``, ``norm3`` stays a meta tensor and moving the module
+    fails.
+    """
+    from diffusers.loaders.single_file_utils import (
+        convert_wan_animate_2_transformer_to_diffusers)
+
+    converted = convert_wan_animate_2_transformer_to_diffusers(dict(checkpoint))
+    if any(_wan_block_affine_norm(key, 'norm3') for key in converted):
+        return converted
+    restored = {}
+    for key, value in converted.items():
+        parts = key.split('.')
+        if (len(parts) == 4 and parts[0] == 'blocks' and parts[1].isdigit()
+                and parts[2] == 'norm2' and parts[3] in ('weight', 'bias')):
+            key = f'blocks.{parts[1]}.norm3.{parts[3]}'
+        restored[key] = value
+    return restored
 
 
 _WAN_FLF_POS_EMBED = 'condition_embedder.image_embedder.pos_embed'
@@ -849,11 +931,12 @@ _QWEN_LAYERED_ADDITION_T = 'time_text_embed.addition_t_embedding.weight'
 
 
 def materialize_unquantized_parameters(module) -> None:
-    """Replace BF16, F16, and F32 GGUF parameters with plain floating tensors.
+    """Replace GGUF parameters that are used as plain tensors.
 
-    Quantized linears stay packed. Norms, biases, and other full-precision
-    tensors are stored as GGUF bytes, and ops such as RMSNorm read that byte
-    width as the parameter shape.
+    Quantized linear weights stay packed. Norms, embeddings, and other
+    tensors are added or indexed directly, so a packed table has to be a
+    real floating tensor. A Q4_K embedding of width 2048 otherwise reports
+    its byte width, 1152, and the add fails.
     """
     import gguf
 
@@ -868,6 +951,71 @@ def materialize_unquantized_parameters(module) -> None:
                 continue
             decoded = as_float_tensor(param).detach()
             child._parameters[name] = torch.nn.Parameter(decoded, requires_grad=False)
+
+    compute = getattr(getattr(module, 'hf_quantizer', None), 'compute_dtype', None)
+    dtype = compute if isinstance(compute, torch.dtype) else None
+    # A quantized embedding or norm is not a GGUF linear. Leave linear
+    # weights packed; their forward dequantizes them.
+    for child in module.modules():
+        if type(child).__name__ in ('GGUFLinear', 'Linear'):
+            continue
+        for name, param in list(child.named_parameters(recurse=False)):
+            if getattr(param, 'quant_type', None) is None:
+                continue
+            decoded = as_float_tensor(param, dtype).detach()
+            child._parameters[name] = torch.nn.Parameter(decoded, requires_grad=False)
+
+    if type(module).__name__ == 'HunyuanDiT2DModel':
+        # The attention pool reads q/k/v/c weights itself. A GGUF linear
+        # would hand multi-head attention the packed byte shape.
+        _materialize_hydit_pooler(module, dtype)
+
+    # Hunyuan-DiT stores the patch conv in BF16. --dtype float16 casts the
+    # activations, and that conv is not a GGUF linear, so the weight has to
+    # follow the compute dtype or the first step rejects the input.
+    if type(module).__name__ != 'HunyuanDiT2DModel' or not isinstance(compute, torch.dtype):
+        return
+    for child in module.modules():
+        if type(child).__name__ == 'GGUFLinear':
+            continue
+        for name, param in list(child.named_parameters(recurse=False)):
+            if getattr(param, 'quant_type', None) is not None:
+                continue
+            if (param.is_floating_point() and param.dtype != compute
+                    and param.device.type != 'meta'):
+                child._parameters[name] = torch.nn.Parameter(
+                    param.detach().to(dtype=compute), requires_grad=False)
+
+
+def _materialize_hydit_pooler(module, dtype) -> None:
+    extra = getattr(module, 'time_extra_emb', None)
+    pooler = getattr(extra, 'pooler', None)
+    if pooler is None:
+        return
+    _replace_gguf_linears(pooler, dtype)
+
+
+def _replace_gguf_linears(module, dtype) -> None:
+    for name, child in list(module.named_children()):
+        if type(child).__name__ == 'GGUFLinear':
+            setattr(module, name, _dense_linear(child, dtype))
+        else:
+            _replace_gguf_linears(child, dtype)
+
+
+def _dense_linear(linear, dtype):
+    weight = as_float_tensor(linear.weight, dtype).detach()
+    bias = as_float_tensor(linear.bias, dtype) if linear.bias is not None else None
+    if bias is not None:
+        bias = bias.detach()
+    dense = torch.nn.Linear(
+        linear.in_features, linear.out_features, bias=bias is not None)
+    with torch.no_grad():
+        dense.weight.copy_(weight)
+        if bias is not None:
+            dense.bias.copy_(bias)
+    dense.requires_grad_(False)
+    return dense
 
 
 def as_float_tensor(value, dtype=None):
@@ -1416,13 +1564,26 @@ def install_gguf_patches() -> None:
                     item._dgenerate_comfy_transpose = True
         return result
 
+    def gguf_config_to_dict(self):
+        # from_pretrained telemetry json.dumps this. compute_dtype is a
+        # torch.dtype, which the encoder rejects. The live config keeps the
+        # dtype; only the serialized copy is a string.
+        output = copy.deepcopy(self.__dict__)
+        compute = output.get('compute_dtype')
+        if isinstance(compute, torch.dtype):
+            output['compute_dtype'] = str(compute).removeprefix('torch.')
+        return output
+
     single_file_model._should_convert_state_dict_to_diffusers = should_convert
     gguf_quantizer.GGUFQuantizer.check_quantized_param_shape = check_shape
     gguf_quantizer.GGUFQuantizer.create_quantized_param = create_quantized_param
     gguf_utils.GGUFLinear.forward_native = forward_native
     gguf_utils.GGUFLinear.forward = forward
+    from diffusers.quantizers.quantization_config import GGUFQuantizationConfig
+
     gguf_utils.GGUFParameter.__new__ = parameter_new
     gguf_utils.GGUFParameter.__torch_function__ = classmethod(torch_function)
+    GGUFQuantizationConfig.to_dict = gguf_config_to_dict
     _patches_installed = True
 
 
@@ -1517,6 +1678,8 @@ def plan_gguf_load(path: str, config: str | None, subfolder: str | None,
         return converted, config, subfolder, True
     if layout.kind == 'wan-animate-14B':
         return adapt_wan_animate_checkpoint(checkpoint), config, subfolder, False
+    if layout.kind == 'wan-animate-2-14B':
+        return adapt_wan_animate_2_checkpoint(checkpoint), config, subfolder, True
     if layout.kind == 'wan-flf2v-14B':
         return adapt_wan_flf_checkpoint(checkpoint), config, subfolder, True
     return None, config, subfolder, False

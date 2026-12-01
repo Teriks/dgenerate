@@ -4490,6 +4490,20 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
 
     actions.append(
         parser.add_argument(
+            '-pv', '--preview', action='store', nargs='?', const=1, default=None,
+            type=_type_positive_int, metavar="STEPS",
+            help="""Show a live preview of each generation in a window while it denoises.
+                    The preview is refreshed every STEPS scheduler steps, every step when STEPS is omitted.
+                    It is built from the latents without the VAE, so it is small and approximate.
+                    The colors of a model's preview are fitted from the first image that model finishes
+                    and saved in the dgenerate cache; until then the preview is shown in false color.
+                    This works with every model type. A video plays its latent frames in the
+                    window. The window needs a desktop session with Tk available."""
+        )
+    )
+
+    actions.append(
+        parser.add_argument(
             '-o', '--output-path', action='store', default='output', metavar="PATH",
             help="""Output path for generated images and files.
                     This directory will be created if it does not exist. 

@@ -378,6 +378,28 @@ class TestGGUFCompat(unittest.TestCase):
         self.assertEqual(animate2_comfy.kind, 'wan-animate-2-14B')
         self.assertTrue(animate2_comfy.comfy)
 
+        # --comfy on the Diffusers Animate-2 module drops ``.block.`` and
+        # parks the affine norm on norm2. That is not Wan 2.1 I2V.
+        animate2_flat = _ggufcompat.detect_gguf_layout({
+            'head.modulation': (1, 2, 5120),
+            'patch_embedding.weight': (5120, 36, 1, 2, 2),
+            'img_emb.proj.0.weight': (5120,),
+            'blocks.0.self_attn.q.weight': (5120, 5120),
+            'blocks.0.norm2.weight': (5120,),
+        })
+        self.assertEqual(animate2_flat.kind, 'wan-animate-2-14B')
+        self.assertTrue(animate2_flat.adapt)
+
+        wan_i2v_official = _ggufcompat.detect_gguf_layout({
+            'head.modulation': (1, 2, 5120),
+            'patch_embedding.weight': (5120, 36, 1, 2, 2),
+            'img_emb.proj.0.weight': (5120,),
+            'blocks.0.self_attn.q.weight': (5120, 5120),
+            'blocks.0.norm3.weight': (5120,),
+        })
+        self.assertEqual(wan_i2v_official.kind, 'wan-i2v-14B')
+        self.assertFalse(wan_i2v_official.adapt)
+
     def test_wan_single_file_convert_maps_emb_pos(self):
         from diffusers.loaders.single_file_model import SINGLE_FILE_LOADABLE_CLASSES
 
@@ -566,6 +588,110 @@ class TestGGUFCompat(unittest.TestCase):
         self.assertEqual(type(holder.weight).__name__, 'GGUFParameter')
         output = norm(torch.ones(2, 4))
         self.assertEqual(tuple(output.shape), (2, 4))
+
+    def test_gguf_quant_config_to_dict_is_json(self):
+        import json
+
+        import diffusers
+
+        _ggufcompat.install_gguf_patches()
+        config = diffusers.GGUFQuantizationConfig(compute_dtype=torch.float16)
+        encoded = json.dumps(config.to_dict())
+        self.assertIn('float16', encoded)
+        self.assertIs(config.compute_dtype, torch.float16)
+
+    def test_wan_animate_2_comfy_norm_lands_on_norm3(self):
+        q = torch.zeros(2, 2)
+        norm = torch.arange(4, dtype=torch.float32)
+        bias = torch.ones(4)
+        adapted = _ggufcompat.adapt_wan_animate_2_checkpoint({
+            'model.diffusion_model.blocks.0.self_attn.q.weight': q,
+            'model.diffusion_model.blocks.0.cross_attn.k_img.weight': q,
+            'model.diffusion_model.blocks.0.norm2.weight': norm,
+            'model.diffusion_model.blocks.0.norm2.bias': bias,
+            'head.modulation': torch.zeros(1, 2, 4),
+        })
+        self.assertIn('blocks.0.self_attn.to_q.weight', adapted)
+        self.assertIn('blocks.0.cross_attn.add_k_proj.weight', adapted)
+        self.assertNotIn('blocks.0.norm2.weight', adapted)
+        self.assertTrue(torch.equal(adapted['blocks.0.norm3.weight'], norm))
+        self.assertTrue(torch.equal(adapted['blocks.0.norm3.bias'], bias))
+
+        official = _ggufcompat.adapt_wan_animate_2_checkpoint({
+            'blocks.0.block.self_attn.q.weight': q,
+            'blocks.0.block.norm3.weight': norm,
+        })
+        self.assertIn('blocks.0.self_attn.to_q.weight', official)
+        self.assertTrue(torch.equal(official['blocks.0.norm3.weight'], norm))
+        self.assertNotIn('blocks.0.norm2.weight', official)
+
+    def test_quantized_embedding_is_materialized(self):
+        import gguf
+        from diffusers.quantizers.gguf.utils import GGUFLinear, GGUFParameter
+
+        packed = torch.zeros(2, 144, dtype=torch.uint8)
+        module = torch.nn.Module()
+        module.positional_embedding = GGUFParameter(
+            packed, quant_type=gguf.GGMLQuantizationType.Q4_K)
+        linear = torch.nn.Linear(256, 1, bias=False)
+        linear.weight = GGUFParameter(
+            torch.zeros(1, 144, dtype=torch.uint8),
+            quant_type=gguf.GGMLQuantizationType.Q4_K)
+        module.proj = linear
+
+        _ggufcompat.materialize_unquantized_parameters(module)
+
+        self.assertEqual(type(module.positional_embedding).__name__, 'Parameter')
+        self.assertEqual(tuple(module.positional_embedding.shape), (2, 256))
+        self.assertEqual(type(module.proj.weight).__name__, 'GGUFParameter')
+
+    def test_hydit_pooler_linears_are_dense(self):
+        import gguf
+        import torch.nn as nn
+        from diffusers.quantizers.gguf.utils import GGUFLinear, GGUFParameter
+
+        class HunyuanDiT2DModel(nn.Module):
+            pass
+
+        class _Quantizer:
+            compute_dtype = torch.float16
+
+        packed = torch.zeros(1, 144, dtype=torch.uint8)
+        linear = GGUFLinear(256, 1, bias=False, compute_dtype=torch.float16)
+        linear.weight = GGUFParameter(packed, quant_type=gguf.GGMLQuantizationType.Q4_K)
+        module = HunyuanDiT2DModel()
+        module.hf_quantizer = _Quantizer()
+        module.time_extra_emb = nn.Module()
+        module.time_extra_emb.pooler = nn.Module()
+        module.time_extra_emb.pooler.q_proj = linear
+        module.time_extra_emb.pooler.positional_embedding = GGUFParameter(
+            torch.zeros(2, 144, dtype=torch.uint8),
+            quant_type=gguf.GGMLQuantizationType.Q4_K)
+
+        _ggufcompat.materialize_unquantized_parameters(module)
+
+        pooler = module.time_extra_emb.pooler
+        self.assertEqual(type(pooler.q_proj).__name__, 'Linear')
+        self.assertEqual(tuple(pooler.q_proj.weight.shape), (1, 256))
+        self.assertEqual(pooler.q_proj.weight.dtype, torch.float16)
+        self.assertEqual(tuple(pooler.positional_embedding.shape), (2, 256))
+        self.assertEqual(pooler.positional_embedding.dtype, torch.float16)
+
+    def test_hydit_plain_weights_follow_compute_dtype(self):
+        import torch.nn as nn
+
+        class HunyuanDiT2DModel(nn.Module):
+            pass
+
+        class _Quantizer:
+            compute_dtype = torch.float16
+
+        module = HunyuanDiT2DModel()
+        module.proj = nn.Conv2d(4, 4, 1, bias=False)
+        module.proj.weight = nn.Parameter(torch.ones(4, 4, 1, 1, dtype=torch.bfloat16))
+        module.hf_quantizer = _Quantizer()
+        _ggufcompat.materialize_unquantized_parameters(module)
+        self.assertEqual(module.proj.weight.dtype, torch.float16)
 
 
 if __name__ == '__main__':

@@ -55,6 +55,7 @@ import dgenerate.memoize as _d_memoize
 import dgenerate.memory as _memory
 import dgenerate.messages as _messages
 import dgenerate.pipelinewrapper.enums as _enums
+import dgenerate.pipelinewrapper.preview as _preview
 import dgenerate.pipelinewrapper.safetensorscompat as _safetensorscompat
 import dgenerate.pipelinewrapper.singlefilecompat as _singlefilecompat
 import dgenerate.pipelinewrapper.sdnqload as _sdnqload
@@ -2503,11 +2504,15 @@ def call_pipeline(pipeline: diffusers.DiffusionPipeline,
         nonlocal prompt_warning_issued
 
         def _invoke(call_kwargs):
-            if call_kwargs.get('timesteps') is None:
-                return _invoke_with_spectrum(call_kwargs)
-            import dgenerate.pipelinewrapper.videopipelines.schedules as _schedules
-            with _schedules._flow_timesteps_pinned(getattr(pipeline, 'scheduler', None)):
-                return _invoke_with_spectrum(call_kwargs)
+            with _preview.capture(pipeline, call_kwargs) as preview:
+                if call_kwargs.get('timesteps') is None:
+                    result = _invoke_with_spectrum(call_kwargs)
+                else:
+                    import dgenerate.pipelinewrapper.videopipelines.schedules as _schedules
+                    with _schedules._flow_timesteps_pinned(getattr(pipeline, 'scheduler', None)):
+                        result = _invoke_with_spectrum(call_kwargs)
+                preview.finish(result)
+                return result
 
         def _invoke_with_spectrum(call_kwargs):
             _reset_sada_cache(pipeline)

@@ -13,6 +13,7 @@ title: MiniMax-H3-Video First-Last Frame (GGUF)
 --model-type minimax-h3-video {{ image_seeds }}
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["bfloat16", "float16", "float32"], "default":"bfloat16"}]
 @karrasscheduler[{"label":"Video Scheduler", "arg":"--scheduler"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @karrasscheduler[{"label":"Audio Scheduler", "arg":"--second-model-scheduler"}]
 @spectrum[{"id": "sp", "divider-after": true}]
 @switchfile[{"id": "cd", "label":"Use Cache-DiT", "arg":"--cache-dit", "exclude":["sp"], "file-implies-switch":true, "file":{"label":"Cache-DiT YAML Config", "arg":"--cache-dit-config", "mode":"input", "optional":true, "file-types":["yaml"], "divider-after":true}}]

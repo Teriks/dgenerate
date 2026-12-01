@@ -1,9 +1,9 @@
-title: Stable Diffusion 3.5 (ComfyUI Quant + Encoders)
-
-# ComfyUI quantizes SD3.5 Large. The parent repo supplies the VAE.
+title: Stable Diffusion 3.5 Large (ComfyUI Quant + DistillT5)
 
 # Stable Diffusion 3 requires a huggingface auth token to access
 # you must request access to the repository
+
+# DistillT5 replaces T5-XXL.
 
 \setp auth_token "@string[{"label": "Hugging Face Auth Token", "default":"$HF_TOKEN", "optional":false}]"
 
@@ -14,13 +14,14 @@ title: Stable Diffusion 3.5 (ComfyUI Quant + Encoders)
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["float16", "bfloat16", "float32"], "default":"float16"}]
 @dropdown[{"label":"Model variant", "arg":"--variant", "options":["fp16", "bf16"], "optional":true}]
 @karrasscheduler[{"label":"Scheduler", "arg":"--scheduler"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @ras[{"id": "ras", "divider-after": true}]
 @spectrum[{"id": "sp", "exclude": ["ras"], "divider-after": true}]
 @switchfile[{"id": "cd", "label":"Use Cache-DiT", "arg":"--cache-dit", "exclude":["tc", "sada", "sp", "ras"], "file-implies-switch":true, "file":{"label":"Cache-DiT YAML Config", "arg":"--cache-dit-config", "mode":"input", "optional":true, "file-types":["yaml"], "divider-after":true}}]
 @switchradio[{"labels":["Model CPU Offload", "Model Sequential Offload", "Model Group Offload"], "args":["--model-cpu-offload", "--model-sequential-offload", "--model-group-offload"], "default":0}]
 @torchcompile[{"model-type":"sd3"}]
 @quantizer[{"model-type":"sd3", "map-default":"text_encoder_3"}]
-@textencoders[{"model-type":"sd3", "arg":"--text-encoders", "divider-after":true, "defaults":[null, null, "T5EncoderModel;model=https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/blob/main/text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors"], "suggestions":[null, null, [{"label":"fp8_e4m3fn_scaled", "value":"T5EncoderModel;model=https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/blob/main/text_encoders/t5xxl_fp8_e4m3fn_scaled.safetensors"}, {"label":"fp8_e4m3fn", "value":"T5EncoderModel;model=https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/blob/main/text_encoders/t5xxl_fp8_e4m3fn.safetensors"}]]}]
+@textencoders[{"model-type":"sd3","arg":"--text-encoders", "defaults":[null, null, "DistillT5EncoderModel;model=LifuWang/DistillT5;variant=null"], "divider-after":true}]
 @submodelbuilder[{"label":"VAE", "arg":"--vae", "model": "VAE"}]
 @switch[{"label":"VAE Slicing", "arg":"--vae-slicing", "divider-after":true}]
 @submodelbuilder[{"id":"lora", "label":"LoRA", "arg":"--loras", "model": "LoRA"}]

@@ -13,6 +13,8 @@ if device is None:
 # wan_animate_main.py      Wan-Animate, pose and face derived inside the call
 # wan_animate_2_main.py    Wan-Animate-2, driving clip resampled inside the call
 #
+# Live previews of a call like this one are examples/library_usage/preview/.
+#
 # This file is the image case, using SDXL.
 
 # It is useful for generating singular images

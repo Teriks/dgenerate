@@ -5,6 +5,7 @@ title: HunyuanVideo 1.5 Image to Video Distilled (GGUF + Encoders)
 @file[{"id":"image-seed", "label":"First Frame", "arg":"--image-seeds", "optional":false, "mode":"input", "file-types":["images-in"]}]
 @dropdown[{"label":"Model dtype", "arg":"--dtype", "options":["bfloat16", "float16", "float32"], "default":"bfloat16"}]
 @karrasscheduler[{"label":"Scheduler", "arg":"--scheduler"}]
+@preview[{"label":"Preview","arg":"--preview"}]
 @spectrum[{"id": "sp", "divider-after": true}]
 @switchfile[{"id":"cd", "label":"Use Cache-DiT", "arg":"--cache-dit", "exclude":["sp"], "file-implies-switch":true, "file":{"label":"Cache-DiT YAML Config", "arg":"--cache-dit-config", "mode":"input", "optional":true, "file-types":["yaml"], "divider-after":true}}]
 @dype[{"exclude":["cd", "sp"], "divider-after":true}]
