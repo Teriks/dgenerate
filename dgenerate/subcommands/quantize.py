@@ -205,6 +205,8 @@ class QuantizeSubCommand(_subcommand.SubCommand):
     writes the names ComfyUI and ComfyUI-GGUF load, for FLUX.1, SD3, Wan,
     Qwen-Image 2.1, Z-Image, and MiniMax-H3 video and image safetensors, and
     the GGUF text encoders T5, UMT5, Llama 3 / Mistral, Qwen2, Qwen3, and Gemma 3.
+    T5Gemma2 (Motif Video) is written without --comfy or --llama, so the vision
+    tower stays in the file under Hugging Face names.
     Those files are named like transformer-Q4_K-comfy.gguf.
 
     MiniMax-H3 video: ``--subfolders transformer`` is text and keyframes,
@@ -269,6 +271,8 @@ class QuantizeSubCommand(_subcommand.SubCommand):
                  '(references). MiniMax-H3-Image transformer is already Comfy names; '
                  'transformer_diffusers is the Diffusers copy. '
                  'GGUF text encoders: T5, UMT5, Llama 3 / Mistral, Qwen2, Qwen3, and Gemma 3. '
+                 'T5Gemma2 has no ComfyUI-GGUF architecture. A GGUF of it is written without '
+                 '--comfy and keeps the Hugging Face names, including the vision tower. '
                  'A Qwen2-VL vision tower is written as mmproj beside the text encoder. '
                  'CLIP is safetensors. Files are named like transformer-Q4_K-comfy.gguf. '
                  'A component with no key map is an error.')
@@ -276,6 +280,7 @@ class QuantizeSubCommand(_subcommand.SubCommand):
             '--llama', action='store_true',
             help='Write llama.cpp tensor names, the layout Unsloth text-encoder GGUFs use and '
                  'dgenerate loads. T5, UMT5, Llama, Qwen, and Gemma, including Gemma 4. '
+                 'T5Gemma2 has no llama.cpp tensor map. Write it without --llama. '
                  'A full Gemma 4 model, such as the LTX-2.5 prompt enhancer, writes its '
                  'vision and audio towers as a CLIP mmproj (gemma4v and gemma4a) beside the language file. '
                  'Qwen3.5, including the FLUX.3 prompt upsampler, is written as qwen35. '

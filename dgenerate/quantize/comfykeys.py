@@ -217,6 +217,14 @@ def _convert(state: dict, config: dict | None, kind: str, gguf: bool) -> tuple[d
                 'ComfyUI-GGUF does not load a CLIP GGUF. '
                 'A safetensors quant keeps the Hugging Face names Comfy\'s CLIP loader reads.')
         return state, 'clip'
+    if kind == 't5gemma2':
+        if gguf:
+            raise _QuantExportError(
+                'ComfyUI-GGUF does not load a T5Gemma2 GGUF. '
+                'A GGUF written without --comfy keeps the Hugging Face names dgenerate reads, '
+                'including the vision tower and projector. '
+                'A safetensors quant keeps those names.')
+        return state, 't5gemma2'
     if kind == 'flux2':
         if gguf:
             raise _QuantExportError(
@@ -678,6 +686,11 @@ def llama_state(state: dict, config: dict | None) -> tuple[dict, str]:
         key: value.detach().cpu().contiguous()
         for key, value in state.items() if isinstance(value, torch.Tensor)}
     kind = _text_kind(config, copied)
+    if kind == 't5gemma2':
+        raise _QuantExportError(
+            '--llama writes llama.cpp names. T5Gemma2 has no llama.cpp tensor map. '
+            'A GGUF written without --llama keeps the Hugging Face names, '
+            'including the vision tower and projector, and dgenerate loads that file.')
     if kind not in _LLAMA_KINDS:
         raise _QuantExportError(
             '--llama writes the llama.cpp names dgenerate reads for T5, UMT5, '

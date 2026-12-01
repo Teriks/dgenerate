@@ -162,6 +162,8 @@ text-to-video and image-to-video recipes.
 * `Text-to-video <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/motif_video/text_to_video/config.dgen>`_
 * `Image-to-video <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/motif_video/image_to_video/config.dgen>`_
 * `T2V GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/motif_video/gguf/text-to-video-config.dgen>`_
+* `T2V GGUF text encoder <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/motif_video/gguf/text-encoder-config.dgen>`_
+* `I2V GGUF text encoder <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/motif_video/gguf/image-to-video-text-encoder-config.dgen>`_
 * `GGUF as the model <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/motif_video/gguf/as-model-config.dgen>`_
 
 MiniMax-H3

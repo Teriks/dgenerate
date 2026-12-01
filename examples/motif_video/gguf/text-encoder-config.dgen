@@ -1,0 +1,24 @@
+#! /usr/bin/env dgenerate --file
+#! dgenerate 6.0.0
+
+# Motif-Video Q4_K_M transformer GGUF with the Teriks T5Gemma2 text-encoder
+# GGUF. The text encoder keeps Hugging Face names and includes the SigLIP
+# vision tower, so this same file is used for text-to-video and image-to-video.
+# It is already quantized. Do not set --quantizer. ComfyUI-GGUF does not read it.
+# Q8_0 is text_encoder-Q8_0.gguf in the same repository.
+
+Motif-Technologies/Motif-Video-2B
+--model-type motif-video
+--transformer "https://huggingface.co/Motif-Technologies/Motif-Video-2B-GGUF/blob/main/motifv-2b-dev-Q4_K_M.gguf"
+--text-encoders "T5Gemma2Encoder;model=https://huggingface.co/Teriks/Motif-Video-2B-text-encoder/blob/main/text_encoder-Q4_K.gguf"
+--dtype bfloat16
+--model-sequential-offload
+--inference-steps 30
+--guidance-scales 5
+--video-lengths 4
+--video-fps 24
+--animation-format mp4
+--gen-seeds 1
+--output-path motif-video-gguf-text-encoder
+--output-size 832x480
+--prompts "A red kite glides above a windswept coastal meadow at golden hour, smooth cinematic camera movement"

@@ -108,12 +108,116 @@ class TestQuantExportFormats(unittest.TestCase):
             self.assertIn(name, quantexport.preset_formats()['gguf'] + ('BF16', 'F16', 'F32'))
 
     def test_text_architectures_match_the_loader(self):
-        for architecture in ('t5', 't5encoder', 'qwen2', 'qwen2vl', 'qwen3', 'qwen3vl', 'gemma3', 'gemma4', 'llama'):
+        for architecture in (
+                't5', 't5encoder', 'qwen2', 'qwen2vl', 'qwen3', 'qwen3vl',
+                'gemma3', 'gemma4', 'llama', 't5gemma2'):
             self.assertIn(architecture, ggufcompat._TEXT_GGUF_ARCHITECTURES)
         self.assertEqual(quantexport._text_architecture('qwen3_5'), 'qwen35')
         self.assertEqual(quantexport._text_architecture('qwen3_5_moe'), 'qwen35moe')
         self.assertIn('qwen35', ggufcompat._TEXT_GGUF_ARCHITECTURES)
         self.assertEqual(quantexport._text_architecture('gemma4'), 'gemma4')
+        self.assertEqual(quantexport._text_architecture('t5gemma2_encoder'), 't5gemma2')
+
+    def test_t5gemma2_quant_keeps_huggingface_names(self):
+        import accelerate
+        from transformers import (
+            SiglipVisionConfig, T5Gemma2Encoder, T5Gemma2EncoderConfig, T5Gemma2TextConfig)
+
+        import dgenerate.pipelinewrapper.uris.textencoderuri as textencoderuri
+        import dgenerate.quantize.comfykeys as comfykeys
+
+        text = T5Gemma2TextConfig(
+            vocab_size=64,
+            hidden_size=32,
+            intermediate_size=64,
+            num_hidden_layers=1,
+            num_attention_heads=4,
+            num_key_value_heads=2,
+            head_dim=8,
+            max_position_embeddings=32,
+            query_pre_attn_scalar=8,
+            sliding_window=8,
+        )
+        text.dropout_rate = 0.0
+        vision = SiglipVisionConfig(
+            hidden_size=32,
+            intermediate_size=64,
+            num_hidden_layers=1,
+            num_attention_heads=4,
+            image_size=16,
+            patch_size=16,
+            num_channels=3,
+        )
+        config = T5Gemma2EncoderConfig(
+            text_config=text,
+            vision_config=vision,
+            mm_tokens_per_image=1,
+            boi_token_index=60,
+            eoi_token_index=61,
+            image_token_index=62,
+        )
+        with accelerate.init_empty_weights():
+            skeleton = T5Gemma2Encoder(config)
+        wanted = (
+            'text_model.embed_tokens.weight',
+            'text_model.embed_tokens.eoi_embedding',
+            'text_model.layers.0.self_attn.q_proj.weight',
+            'text_model.layers.0.pre_self_attn_layernorm.weight',
+            'vision_tower.encoder.layers.0.self_attn.q_proj.weight',
+            'multi_modal_projector.mm_input_projection_weight',
+        )
+        named = dict(skeleton.named_parameters())
+        state = {}
+        for key in wanted:
+            self.assertIn(key, named, key)
+            state[key] = torch.randn(tuple(int(dim) for dim in named[key].shape))
+        dumped = config.to_dict()
+        with tempfile.TemporaryDirectory() as directory:
+            paths = quantexport.export_component(
+                state, ['Q8_0'], directory, 'text_encoder', dumped)
+            path = paths[0]
+            self.assertTrue(path.endswith('text_encoder-Q8_0.gguf'))
+            self.assertEqual(ggufcompat._gguf_architecture(path), 't5gemma2')
+            architecture, loaded, llama_names = ggufcompat.load_text_encoder_gguf(path)
+            self.assertEqual(architecture, 't5gemma2')
+            self.assertFalse(llama_names)
+            for key, value in state.items():
+                self.assertIn(key, loaded, key)
+                got = loaded[key]
+                if ggufcompat._is_gguf_parameter(got):
+                    from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+                    got = dequantize_gguf_tensor(got)
+                self.assertLess(_relative(got.float(), value), 0.05, key)
+
+            with self.assertRaises(quantexport.QuantExportError) as llama_error:
+                comfykeys.llama_state(state, dumped)
+            self.assertIn('T5Gemma2', str(llama_error.exception))
+            with self.assertRaises(quantexport.QuantExportError) as comfy_error:
+                comfykeys.comfy_state(state, dumped, gguf=True)
+            self.assertIn('T5Gemma2', str(comfy_error.exception))
+            kept, label = comfykeys.comfy_state(state, dumped, gguf=False)
+            self.assertEqual(label, 't5gemma2')
+            self.assertIn('vision_tower.encoder.layers.0.self_attn.q_proj.weight', kept)
+
+            config.save_pretrained(directory)
+            model = textencoderuri._load_gguf_text_encoder(
+                T5Gemma2Encoder, path, torch.float32,
+                config_path=os.path.join(directory, 'config.json'))
+            assigned = model.text_model.layers[0].self_attn.q_proj.weight
+            if ggufcompat._is_gguf_parameter(assigned):
+                from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+                assigned = dequantize_gguf_tensor(assigned)
+            self.assertLess(
+                _relative(assigned.float(), state['text_model.layers.0.self_attn.q_proj.weight']),
+                0.05)
+            self.assertTrue(torch.allclose(
+                model.text_model.embed_tokens.eoi_embedding.float(),
+                state['text_model.embed_tokens.eoi_embedding']))
+            self.assertLess(
+                _relative(
+                    model.multi_modal_projector.mm_input_projection_weight.float(),
+                    state['multi_modal_projector.mm_input_projection_weight']),
+                0.05)
 
     def test_qwen35_linear_attention_round_trips(self):
         torch.manual_seed(0)

@@ -516,7 +516,11 @@ No video seed, no last-frame=, and no second image.
 --model-sequential-offload, guidance 5, --video-fps 24. Public. \
 Text and a first-frame still both use this repo. Pass the still with --image-seeds. The GGUF works for either. \
 No last frame, no video seed, and no second image. \
-GGUF: --transformer https://huggingface.co/Motif-Technologies/Motif-Video-2B-GGUF/blob/main/motifv-2b-dev-Q4_K_M.gguf.
+GGUF: --transformer https://huggingface.co/Motif-Technologies/Motif-Video-2B-GGUF/blob/main/motifv-2b-dev-Q4_K_M.gguf. \
+Text encoder GGUF, for text or a first frame: --text-encoders \
+"T5Gemma2Encoder;model=https://huggingface.co/Teriks/Motif-Video-2B-text-encoder/blob/main/text_encoder-Q4_K.gguf". \
+That file keeps Hugging Face names and includes the SigLIP vision tower. It is already quantized. \
+Do not set --quantizer. Q8_0 is text_encoder-Q8_0.gguf in that repository.
 - Kandinsky 5 video: --model-type kandinsky5-video, --dtype bfloat16, --model-sequential-offload, \
 guidance 5, 50 steps, --video-fps 24. Public. \
 Text-to-video Lite is kandinskylab/Kandinsky-5.0-T2V-Lite-sft-5s-Diffusers at 768x512. \

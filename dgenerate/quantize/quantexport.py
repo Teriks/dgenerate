@@ -458,6 +458,11 @@ def _text_architecture(model_type: str) -> str | None:
         return 'gemma4'
     if name.startswith('gemma3') or name.startswith('gemma_3'):
         return 'gemma3'
+    # Motif Video. The checkpoint is T5Gemma2Encoder, including its SigLIP tower.
+    # llama.cpp and ComfyUI-GGUF have no tensor map for that tower, so a quant
+    # keeps the Hugging Face names under this architecture.
+    if name.startswith('t5gemma2') or name.startswith('t5gemma_2'):
+        return 't5gemma2'
     if name.startswith('qwen3_vl') or name.startswith('qwen3vl'):
         return 'qwen3vl'
     # Qwen3.5 (the FLUX.3 prompt upsampler) is a hybrid language stack.
@@ -988,7 +993,7 @@ def export_component(state: dict[str, torch.Tensor],
                 and any(fmt in gguf_names for fmt in formats)):
             _messages.warning(
                 f'"{stem}" is a text encoder outside the GGUF text encoders dgenerate reads '
-                f'(T5, UMT5, Qwen, Mistral, Gemma, and CLIP). The GGUF is still written. '
+                f'(T5, UMT5, Qwen, Mistral, Gemma, T5Gemma2, and CLIP). The GGUF is still written. '
                 f'A Comfy safetensors quant of this component loads in dgenerate.')
     written = []
     gguf_count = sum(fmt in gguf_names for fmt in formats)

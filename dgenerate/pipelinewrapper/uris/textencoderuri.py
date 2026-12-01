@@ -1112,6 +1112,7 @@ _ENCODER_FOR_MODEL_TYPE = {
     'gemma3': 'Gemma3ForConditionalGeneration',
     'gemma4': 'Gemma4ForConditionalGeneration',
     'gemma4_unified': 'Gemma4UnifiedForConditionalGeneration',
+    't5gemma2_encoder': 'T5Gemma2Encoder',
 }
 
 
@@ -1185,6 +1186,7 @@ _GGUF_ARCH_CLASSES = {
     'qwen35moe': ('Qwen3_5MoeForConditionalGeneration',),
     'gemma3': ('Gemma3ForConditionalGeneration',),
     'gemma4': ('Gemma4ForConditionalGeneration', 'Gemma4UnifiedForConditionalGeneration'),
+    't5gemma2': ('T5Gemma2Encoder',),
 }
 
 
@@ -1868,6 +1870,7 @@ class TextEncoderUri:
         'Qwen3Model': transformers.Qwen3Model,
         'Qwen3VLForConditionalGeneration': transformers.Qwen3VLForConditionalGeneration,
         'Qwen3VLModel': transformers.Qwen3VLModel,
+        'T5Gemma2Encoder': transformers.T5Gemma2Encoder,
     }
 
     # Classes whose module has a vision tower a llama.cpp mmproj can fill.

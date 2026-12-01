@@ -1788,8 +1788,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     is the directory of a "weight-name" file.
                     
                     A pre-quantized text encoder can be loaded with no "mode" and no "quantizer".
-                    Point "model" at a .gguf file (a T5-XXL or UMT5-XXL GGUF, or a llama.cpp Qwen,
-                    Mistral, or Gemma GGUF) or at a ComfyUI quantized .safetensors file. Name the
+                    Point "model" at a .gguf file (a T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen,
+                    Mistral, or Gemma GGUF, or a Motif Video T5Gemma2 GGUF) or at a ComfyUI
+                    quantized .safetensors file. Name the
                     encoder class that matches the file. The configuration is one dgenerate ships,
                     matched from the file's vocabulary, hidden size, and layer count. If none matches,
                     the text encoder config from the pipeline is used: the --model repository or folder,
@@ -1817,6 +1818,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     * Qwen3Model (Z-Image)
                     * Qwen3VLForConditionalGeneration (Qwen-Image 2.1, FLUX.3, MiniMax-H3)
                     * Qwen3VLModel (Krea 2)
+                    * T5Gemma2Encoder (Motif Video)
                     
                     "weight-name" selects one file in a repository or a folder. "subfolder" is the directory
                     of that file: "CLIPTextModel;model=org/repo;subfolder=folder;weight-name=encoder.safetensors".

@@ -739,6 +739,7 @@ class TestTextEncoderUri(unittest.TestCase):
         self.assertEqual(choose('t5encoder', (32128, 4096), 24).__name__, 'T5EncoderModel')
         self.assertEqual(choose('t5encoder', (256384, 4096), 24).__name__, 'UMT5EncoderModel')
         self.assertEqual(choose('gemma4', (262144, 1536), 35).__name__, 'Gemma4ForConditionalGeneration')
+        self.assertEqual(choose('t5gemma2', (262144, 2560), 34).__name__, 'T5Gemma2Encoder')
         self.assertEqual(
             choose('qwen2vl', (152064, 3584), 28).__name__,
             'Qwen2_5_VLForConditionalGeneration')

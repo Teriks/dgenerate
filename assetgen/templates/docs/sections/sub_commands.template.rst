@@ -438,11 +438,13 @@ is there. A blob link to an index also downloads the shards that index names.
 
 Point a diffusers-named file at the matching component option and leave the
 original repository as the model, so the config still comes from there. A GGUF
-text encoder is read for T5, UMT5, Qwen, Mistral, Gemma, and CLIP. CLIP GGUF
-and a Comfy CLIP safetensors quant keep Hugging Face names, so either file
-loads with ``--text-encoders``. ``--comfy`` leaves those safetensors names in
-place. It does not write a CLIP GGUF, because ComfyUI-GGUF has no CLIP
-architecture.
+text encoder is read for T5, UMT5, Qwen, Mistral, Gemma, CLIP, and T5Gemma2.
+CLIP and T5Gemma2 GGUFs keep Hugging Face names, and a Comfy CLIP safetensors
+quant does too, so those files load with ``--text-encoders``. ``--comfy``
+leaves those safetensors names in place. It does not write a CLIP or T5Gemma2
+GGUF, because ComfyUI-GGUF has no architecture for them. ``--llama`` does not
+write T5Gemma2 either. A T5Gemma2 GGUF written without those flags keeps the
+vision tower and the projector.
 
 A quantized GGUF keeps tensors that cannot take the block size. A matrix whose
 width is not a multiple of the quant block is stored as BF16, and biases and

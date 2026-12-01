@@ -66,8 +66,10 @@ A pre-quantized text encoder loads with no ``mode`` and no ``quantizer``. Point
 ``model`` at a ``.gguf`` file or a ComfyUI quantized ``.safetensors`` file, and
 name the encoder class that matches the file. Quantized linears stay packed, so
 the encoder loads without its full-precision weights. This covers a city96
-T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, and a ComfyUI
-FP8, INT8, or NVFP4 safetensors file of those same encoders.
+T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, a Motif
+Video T5Gemma2 GGUF, and a ComfyUI FP8, INT8, or NVFP4 safetensors file of
+those same encoders. The T5Gemma2 file keeps Hugging Face names, including
+its vision tower.
 
 The configuration is one shipped with dgenerate, chosen from the file's
 vocabulary, hidden size, and layer count. If none matches, the text encoder
@@ -117,6 +119,7 @@ Available encoder classes are:
 * ``Qwen3Model`` (Z-Image)
 * ``Qwen3VLForConditionalGeneration`` (Qwen-Image 2.1)
 * ``Qwen3VLModel`` (Krea 2)
+* ``T5Gemma2Encoder`` (Motif Video)
 
 You can query the text encoder types and position for a model by passing ``help``
 as an argument to ``--text-encoders`` or ``--second-model-text-encoders``. This feature

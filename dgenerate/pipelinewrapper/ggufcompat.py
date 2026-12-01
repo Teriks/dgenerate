@@ -23,9 +23,10 @@
 Detect Flux.2, Qwen-Image, Z-Image, LTX-2, LTX 2.5, Kandinsky 5, HunyuanImage 2.1, and Wan GGUF
 checkpoints and adapt ComfyUI layouts so Diffusers can load them without a manual config.
 
-Text-encoder GGUF files (T5, UMT5, Qwen, Mistral, Gemma) are read here too. Their
-llama.cpp tensor names are renamed to Hugging Face names, and the packed weights
-stay packed for ``--text-encoders``.
+Text-encoder GGUF files (T5, UMT5, Qwen, Mistral, Gemma, T5Gemma2) are read here too.
+llama.cpp tensor names are renamed to Hugging Face names. A T5Gemma2 file already
+stores Hugging Face names, including its vision tower. Packed weights stay packed
+for ``--text-encoders``.
 
 Packed linear matmuls on CUDA, ROCm, and XPU unpack in Triton and use a PyTorch
 GEMM. Triton is imported only when that matmul runs.
@@ -1689,7 +1690,7 @@ def plan_gguf_load(path: str, config: str | None, subfolder: str | None,
 # (``enc.blk.0.attn_q.weight``, ``blk.0.attn_q.weight``), not Hugging Face names.
 _TEXT_GGUF_ARCHITECTURES = frozenset({
     't5', 't5encoder', 'llama', 'qwen2', 'qwen2vl', 'qwen3', 'qwen3vl', 'qwen35', 'qwen35moe',
-    'gemma3', 'gemma4',
+    'gemma3', 'gemma4', 't5gemma2',
     'clip', 'clip_l', 'clip_g',
 })
 
@@ -2491,9 +2492,10 @@ def load_text_encoder_gguf(path: str) -> tuple[str, dict, bool]:
 
     Packed weights stay :py:class:`diffusers.quantizers.gguf.utils.GGUFParameter`.
     Float embeddings, norms, and biases stay dense tensors. A file that already
-    stores Hugging Face or ComfyUI names, including the LTX-2.5 Gemma 4 GGUF,
-    is left as-is. Gemma 3 norms written by llama.cpp are converted back to the
-    Hugging Face values. Gemma 4 does not add one, so those norms stay as stored.
+    stores Hugging Face or ComfyUI names, including the LTX-2.5 Gemma 4 GGUF
+    and a Motif Video T5Gemma2 GGUF, is left as-is. Gemma 3 norms written by
+    llama.cpp are converted back to the Hugging Face values. Gemma 4 does not
+    add one, so those norms stay as stored.
     Sidecar tensors such as a packed tokenizer are skipped when Diffusers cannot
     decode their type.
 
@@ -2524,10 +2526,17 @@ def load_text_encoder_gguf(path: str) -> tuple[str, dict, bool]:
         key_map = _T5_GGUF_KEYS
     elif architecture in {'gemma3', 'gemma4'}:
         key_map = _GEMMA3_GGUF_KEYS
+    elif architecture == 't5gemma2':
+        # No llama.cpp map. The quantizer writes the Hugging Face names.
+        key_map = ()
     else:
         key_map = _LLAMA_GGUF_KEYS
 
     converted = not _huggingface_names(state, architecture)
+    if architecture == 't5gemma2' and converted:
+        raise ValueError(
+            f'GGUF file "{path}" is labeled t5gemma2 but does not store Hugging Face names. '
+            'A T5Gemma2 quant is written without --llama or --comfy.')
     if converted:
         if architecture == 'gemma4':
             state = _restore_gemma4_names(state)

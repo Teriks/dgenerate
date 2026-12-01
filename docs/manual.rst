@@ -562,7 +562,7 @@ Help Output
             of a "weight-name" file.
             
             A pre-quantized text encoder can be loaded with no "mode" and no "quantizer". Point "model" at a
-            .gguf file (a T5-XXL or UMT5-XXL GGUF, or a llama.cpp Qwen, Mistral, or Gemma GGUF) or at a ComfyUI
+            .gguf file (a T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, or a Motif Video T5Gemma2 GGUF) or at a ComfyUI
             quantized .safetensors file. Name the encoder class that matches the file. The configuration is one
             dgenerate ships, matched from the file's vocabulary, hidden size, and layer count. If none matches,
             the text encoder config from the pipeline is used: the --model repository or folder, or the
@@ -588,6 +588,7 @@ Help Output
             * Qwen3Model (Z-Image)
             * Qwen3VLForConditionalGeneration (Qwen-Image 2.1, FLUX.3, MiniMax-H3)
             * Qwen3VLModel (Krea 2)
+            * T5Gemma2Encoder (Motif Video)
             
             "weight-name" selects one file in a repository or a folder. "subfolder" is the directory of that
             file: "CLIPTextModel;model=org/repo;subfolder=folder;weight-name=encoder.safetensors". A .gguf text
@@ -5185,6 +5186,8 @@ text-to-video and image-to-video recipes.
 * `Text-to-video <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/motif_video/text_to_video/config.dgen>`_
 * `Image-to-video <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/motif_video/image_to_video/config.dgen>`_
 * `T2V GGUF transformer <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/motif_video/gguf/text-to-video-config.dgen>`_
+* `T2V GGUF text encoder <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/motif_video/gguf/text-encoder-config.dgen>`_
+* `I2V GGUF text encoder <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/motif_video/gguf/image-to-video-text-encoder-config.dgen>`_
 * `GGUF as the model <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/motif_video/gguf/as-model-config.dgen>`_
 
 MiniMax-H3
@@ -11199,8 +11202,10 @@ A pre-quantized text encoder loads with no ``mode`` and no ``quantizer``. Point
 ``model`` at a ``.gguf`` file or a ComfyUI quantized ``.safetensors`` file, and
 name the encoder class that matches the file. Quantized linears stay packed, so
 the encoder loads without its full-precision weights. This covers a city96
-T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, and a ComfyUI
-FP8, INT8, or NVFP4 safetensors file of those same encoders.
+T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, a Motif
+Video T5Gemma2 GGUF, and a ComfyUI FP8, INT8, or NVFP4 safetensors file of
+those same encoders. The T5Gemma2 file keeps Hugging Face names, including
+its vision tower.
 
 The configuration is one shipped with dgenerate, chosen from the file's
 vocabulary, hidden size, and layer count. If none matches, the text encoder
@@ -11250,6 +11255,7 @@ Available encoder classes are:
 * ``Qwen3Model`` (Z-Image)
 * ``Qwen3VLForConditionalGeneration`` (Qwen-Image 2.1)
 * ``Qwen3VLModel`` (Krea 2)
+* ``T5Gemma2Encoder`` (Motif Video)
 
 You can query the text encoder types and position for a model by passing ``help``
 as an argument to ``--text-encoders`` or ``--second-model-text-encoders``. This feature
@@ -15792,11 +15798,13 @@ is there. A blob link to an index also downloads the shards that index names.
 
 Point a diffusers-named file at the matching component option and leave the
 original repository as the model, so the config still comes from there. A GGUF
-text encoder is read for T5, UMT5, Qwen, Mistral, Gemma, and CLIP. CLIP GGUF
-and a Comfy CLIP safetensors quant keep Hugging Face names, so either file
-loads with ``--text-encoders``. ``--comfy`` leaves those safetensors names in
-place. It does not write a CLIP GGUF, because ComfyUI-GGUF has no CLIP
-architecture.
+text encoder is read for T5, UMT5, Qwen, Mistral, Gemma, CLIP, and T5Gemma2.
+CLIP and T5Gemma2 GGUFs keep Hugging Face names, and a Comfy CLIP safetensors
+quant does too, so those files load with ``--text-encoders``. ``--comfy``
+leaves those safetensors names in place. It does not write a CLIP or T5Gemma2
+GGUF, because ComfyUI-GGUF has no architecture for them. ``--llama`` does not
+write T5Gemma2 either. A T5Gemma2 GGUF written without those flags keeps the
+vision tower and the projector.
 
 A quantized GGUF keeps tensors that cannot take the block size. A matrix whose
 width is not a multiple of the quant block is stored as BF16, and biases and
