@@ -276,6 +276,7 @@ description = "High-level concurrency and networking framework on top of asyncio
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
+markers = "sys_platform != \"emscripten\""
 files = [
     {file = "anyio-4.14.2-py3-none-any.whl", hash = "sha256:9f505dda5ac9f0c8309b5e8bd445a8c2bf7246f3ce950121e45ea15bc41d1494"},
     {file = "anyio-4.14.2.tar.gz", hash = "sha256:cfa139f3ed1a23ee8f88a145ddb5ac7605b8bbfd8592baacd7ce3d8bb4313c7f"},
@@ -822,19 +823,6 @@ gs = ["google-cloud-storage"]
 s3 = ["boto3 (>=1.34.0)"]
 
 [[package]]
-name = "cloudpickle"
-version = "3.1.2"
-description = "Pickler class to extend the standard pickle.Pickler functionality"
-optional = false
-python-versions = ">=3.8"
-groups = ["main"]
-markers = "sys_platform == \"not_darwin\""
-files = [
-    {file = "cloudpickle-3.1.2-py3-none-any.whl", hash = "sha256:9acb47f6afd73f60dc1df93bb801b472f05ff42fa6c84167d25cb206be1fbf4a"},
-    {file = "cloudpickle-3.1.2.tar.gz", hash = "sha256:7fda9eb655c9c230dab534f1983763de5835249750e85fbcef43aaa30a9a2414"},
-]
-
-[[package]]
 name = "colorama"
 version = "0.4.6"
 description = "Cross-platform colored terminal text."
@@ -867,14 +855,14 @@ development = ["black", "flake8", "mypy", "pytest", "types-colorama"]
 
 [[package]]
 name = "confection"
-version = "1.3.3"
+version = "1.3.4"
 description = "The sweetest config system for Python"
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "confection-1.3.3-py3-none-any.whl", hash = "sha256:b9fef9ee84b237ef4611ec3eb5797b70e13063e6310ad9f15536373f5e313c82"},
-    {file = "confection-1.3.3.tar.gz", hash = "sha256:f0f6810d567ff73993fe74d218ca5e1ffb6a44fb03f391257fc5d033546cbfaa"},
+    {file = "confection-1.3.4-py3-none-any.whl", hash = "sha256:6c2e1ae87de7d989a79bdb62977eb9c43c28fb3371f3462492667eb0520e6796"},
+    {file = "confection-1.3.4.tar.gz", hash = "sha256:560aebbeabaaeee369c54e21afc97953165b2166909ea81e14e341838f4b260d"},
 ]
 
 [[package]]
@@ -2005,6 +1993,7 @@ description = "A pure-Python, bring-your-own-I/O implementation of HTTP/1.1"
 optional = false
 python-versions = ">=3.8"
 groups = ["main"]
+markers = "sys_platform != \"emscripten\""
 files = [
     {file = "h11-0.16.0-py3-none-any.whl", hash = "sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"},
     {file = "h11-0.16.0.tar.gz", hash = "sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1"},
@@ -2041,38 +2030,16 @@ files = [
 tests = ["pytest"]
 
 [[package]]
-name = "httpcore"
-version = "1.0.9"
-description = "A minimal low-level HTTP client."
-optional = false
-python-versions = ">=3.8"
-groups = ["main"]
-files = [
-    {file = "httpcore-1.0.9-py3-none-any.whl", hash = "sha256:2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"},
-    {file = "httpcore-1.0.9.tar.gz", hash = "sha256:6e34463af53fd2ab5d807f399a9b45ea31c3dfa2276f15a2c3f00afff6e176e8"},
-]
-
-[package.dependencies]
-certifi = "*"
-h11 = ">=0.16"
-
-[package.extras]
-asyncio = ["anyio (>=4.0,<5.0)"]
-http2 = ["h2 (>=3,<5)"]
-socks = ["socksio (==1.*)"]
-trio = ["trio (>=0.22.0,<1.0)"]
-
-[[package]]
 name = "httpcore2"
-version = "2.16.2"
+version = "2.18.1"
 description = "A minimal low-level HTTP client."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "sys_platform != \"emscripten\""
 files = [
-    {file = "httpcore2-2.16.2-py3-none-any.whl", hash = "sha256:16051ae2a42f776007543f32de9349a317b23d2cbb4e1456b4bac0e88b87419a"},
-    {file = "httpcore2-2.16.2.tar.gz", hash = "sha256:6c519d0f7b44f7269fa9bbb4d2763db395a4a2370f046d8e8e0a4b38227815d2"},
+    {file = "httpcore2-2.18.1-py3-none-any.whl", hash = "sha256:7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252"},
+    {file = "httpcore2-2.18.1.tar.gz", hash = "sha256:102fedc5041ea203b7776445c5a3a41566d8225b030a4bb33cd9c7486645cd5e"},
 ]
 
 [package.dependencies]
@@ -2086,45 +2053,20 @@ socks = ["socksio (==1.*)"]
 trio = ["trio (>=0.34.0,<1.0)"]
 
 [[package]]
-name = "httpx"
-version = "0.28.1"
-description = "The next generation HTTP client."
-optional = false
-python-versions = ">=3.8"
-groups = ["main"]
-files = [
-    {file = "httpx-0.28.1-py3-none-any.whl", hash = "sha256:d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad"},
-    {file = "httpx-0.28.1.tar.gz", hash = "sha256:75e98c5f16b0f35b567856f597f06ff2270a374470a5c2392242528e3e3e42fc"},
-]
-
-[package.dependencies]
-anyio = "*"
-certifi = "*"
-httpcore = "==1.*"
-idna = "*"
-
-[package.extras]
-brotli = ["brotli ; platform_python_implementation == \"CPython\"", "brotlicffi ; platform_python_implementation != \"CPython\""]
-cli = ["click (==8.*)", "pygments (==2.*)", "rich (>=10,<14)"]
-http2 = ["h2 (>=3,<5)"]
-socks = ["socksio (==1.*)"]
-zstd = ["zstandard (>=0.18.0)"]
-
-[[package]]
 name = "httpx2"
-version = "2.16.2"
+version = "2.18.1"
 description = "The next generation HTTP client."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "httpx2-2.16.2-py3-none-any.whl", hash = "sha256:f05c13aade4c45dbf1c9060647a1058f0acad62398fad96e741269edb33d46f5"},
-    {file = "httpx2-2.16.2.tar.gz", hash = "sha256:748b615678f07d8e3b183efe81ad13b655ca88bfc56ce4589219b2d442860574"},
+    {file = "httpx2-2.18.1-py3-none-any.whl", hash = "sha256:72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372"},
+    {file = "httpx2-2.18.1.tar.gz", hash = "sha256:f88c9d269efd0b6ee4a8e646a58d2729e91deca8573c99b735de5c9623cb58d6"},
 ]
 
 [package.dependencies]
 anyio = {version = ">=4.10", markers = "sys_platform != \"emscripten\""}
-httpcore2 = {version = "2.16.2", markers = "sys_platform != \"emscripten\""}
+httpcore2 = {version = "2.18.1", markers = "sys_platform != \"emscripten\""}
 httpx2-jsfetch = {version = "*", markers = "sys_platform == \"emscripten\" and python_version >= \"3.12\""}
 idna = ">=3.18"
 truststore = {version = ">=0.10", markers = "sys_platform != \"emscripten\""}
@@ -3721,7 +3663,7 @@ description = "Python Bindings for the NVIDIA Management Library"
 optional = false
 python-versions = "*"
 groups = ["main"]
-markers = "sys_platform == \"not_darwin\""
+markers = "sys_platform == \"not_darwin\" and platform_system != \"Darwin\""
 files = [
     {file = "nvidia_ml_py-13.610.43-py3-none-any.whl", hash = "sha256:f13c72698edef492f985cc225f14faafe68ae065a2e407f45bdf6f4b9b43fde8"},
     {file = "nvidia_ml_py-13.610.43.tar.gz", hash = "sha256:65437eb73d68d0c62c931ca4d45038472faff03bd0b8729abba4b899f70d60f2"},
@@ -4271,69 +4213,6 @@ groups = ["main"]
 files = [
     {file = "platformdirs-4.12.2-py3-none-any.whl", hash = "sha256:29dbf06d96c500bc6bdbce75fb0a14d63279c93b1842f97e72a135b33e856983"},
     {file = "platformdirs-4.12.2.tar.gz", hash = "sha256:eab5f70271a490ef74618bb314fbb86e3c7e82fa3b9c922c2ea0e0a1a155d329"},
-]
-
-[[package]]
-name = "polars"
-version = "1.34.0"
-description = "Blazingly fast DataFrame library"
-optional = false
-python-versions = ">=3.9"
-groups = ["main"]
-markers = "sys_platform == \"not_darwin\""
-files = [
-    {file = "polars-1.34.0-py3-none-any.whl", hash = "sha256:40d2f357b4d9e447ad28bd2c9923e4318791a7c18eb68f31f1fbf11180f41391"},
-    {file = "polars-1.34.0.tar.gz", hash = "sha256:5de5f871027db4b11bcf39215a2d6b13b4a80baf8a55c5862d4ebedfd5cd4013"},
-]
-
-[package.dependencies]
-polars-runtime-32 = "1.34.0"
-
-[package.extras]
-adbc = ["adbc-driver-manager[dbapi]", "adbc-driver-sqlite[dbapi]"]
-all = ["polars[async,cloudpickle,database,deltalake,excel,fsspec,graph,iceberg,numpy,pandas,plot,pyarrow,pydantic,style,timezone]"]
-async = ["gevent"]
-calamine = ["fastexcel (>=0.9)"]
-cloudpickle = ["cloudpickle"]
-connectorx = ["connectorx (>=0.3.2)"]
-database = ["polars[adbc,connectorx,sqlalchemy]"]
-deltalake = ["deltalake (>=1.0.0)"]
-excel = ["polars[calamine,openpyxl,xlsx2csv,xlsxwriter]"]
-fsspec = ["fsspec"]
-gpu = ["cudf-polars-cu12"]
-graph = ["matplotlib"]
-iceberg = ["pyiceberg (>=0.7.1)"]
-numpy = ["numpy (>=1.16.0)"]
-openpyxl = ["openpyxl (>=3.0.0)"]
-pandas = ["pandas", "polars[pyarrow]"]
-plot = ["altair (>=5.4.0)"]
-polars-cloud = ["polars_cloud (>=0.0.1a1)"]
-pyarrow = ["pyarrow (>=7.0.0)"]
-pydantic = ["pydantic"]
-rt64 = ["polars-runtime-64 (==1.34.0)"]
-rtcompat = ["polars-runtime-compat (==1.34.0)"]
-sqlalchemy = ["polars[pandas]", "sqlalchemy"]
-style = ["great-tables (>=0.8.0)"]
-timezone = ["tzdata ; platform_system == \"Windows\""]
-xlsx2csv = ["xlsx2csv (>=0.8.0)"]
-xlsxwriter = ["xlsxwriter"]
-
-[[package]]
-name = "polars-runtime-32"
-version = "1.34.0"
-description = "Blazingly fast DataFrame library"
-optional = false
-python-versions = ">=3.9"
-groups = ["main"]
-markers = "sys_platform == \"not_darwin\""
-files = [
-    {file = "polars_runtime_32-1.34.0-cp39-abi3-macosx_10_12_x86_64.whl", hash = "sha256:2878f9951e91121afe60c25433ef270b9a221e6ebf3de5f6642346b38cab3f03"},
-    {file = "polars_runtime_32-1.34.0-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:fbc329c7d34a924228cc5dcdbbd4696d94411a3a5b15ad8bb868634c204e1951"},
-    {file = "polars_runtime_32-1.34.0-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:93fa51d88a2d12ea996a5747aad5647d22a86cce73c80f208e61f487b10bc448"},
-    {file = "polars_runtime_32-1.34.0-cp39-abi3-manylinux_2_24_aarch64.whl", hash = "sha256:79e4d696392c6d8d51f4347f0b167c52eef303c9d87093c0c68e8651198735b7"},
-    {file = "polars_runtime_32-1.34.0-cp39-abi3-win_amd64.whl", hash = "sha256:2501d6b29d9001ea5ea2fd9b598787e10ddf45d8c4a87c2bead75159e8a15711"},
-    {file = "polars_runtime_32-1.34.0-cp39-abi3-win_arm64.whl", hash = "sha256:f9ed1765378dfe0bcd1ac5ec570dd9eab27ea728bbc980cc9a76eebc55586559"},
-    {file = "polars_runtime_32-1.34.0.tar.gz", hash = "sha256:ebe6f865128a0d833f53a3f6828360761ad86d1698bceb22bef9fd999500dc1c"},
 ]
 
 [[package]]
@@ -5957,6 +5836,7 @@ files = [
 ]
 
 [package.dependencies]
+requests = {version = "*", optional = true, markers = "extra == \"http\""}
 wrapt = "*"
 
 [package.extras]
@@ -6807,82 +6687,78 @@ files = [
 
 [[package]]
 name = "ultralytics-opencv-headless"
-version = "8.4.160"
+version = "8.4.245"
 description = "Ultralytics YOLO 🚀 for SOTA computer vision in server, container, and headless environments."
 optional = false
 python-versions = ">=3.8"
 groups = ["main"]
 markers = "sys_platform == \"not_darwin\""
 files = [
-    {file = "ultralytics_opencv_headless-8.4.160-py3-none-any.whl", hash = "sha256:69ce765d2fa19829356ed0e2be08e61d610f2b6cfa728fa4a7d8d46a37a9b7e3"},
-    {file = "ultralytics_opencv_headless-8.4.160.tar.gz", hash = "sha256:1b8f496a9d5d264e39bb8927b5eed8901736ae6fb76f11627797692be811ab45"},
+    {file = "ultralytics_opencv_headless-8.4.245-py3-none-any.whl", hash = "sha256:374d8efdde8587b59e8a049a3a2f8cb65c95ed14804f0e5ee54080b586719f9d"},
+    {file = "ultralytics_opencv_headless-8.4.245.tar.gz", hash = "sha256:6cc7b5ca532622ffe307b8e5984d45e85047db1eb95332a15ec59903d50a7475"},
 ]
 
 [package.dependencies]
-cloudpickle = ">=3.1.1"
-filelock = ">=3.16.1"
-matplotlib = ">=3.3.0"
 numpy = [
     {version = ">=1.23.0", markers = "platform_system != \"Darwin\""},
     {version = ">=1.23.0,<2.0 || >=2.3.dev0,!=2.3.0,!=2.3.1,!=2.3.2,!=2.3.3,!=2.3.4", markers = "platform_system == \"Darwin\""},
 ]
-nvidia-ml-py = ">=12.0.0"
+nvidia-ml-py = {version = ">=12.0.0", markers = "platform_system != \"Darwin\""}
 opencv-python-headless = ">=4.7.0,!=4.13.0.90"
 pillow = ">=7.1.2"
-polars = ">=0.20.0"
 psutil = ">=5.8.0"
-pyyaml = ">=5.3.1"
 requests = ">=2.23.0"
 torch = {version = ">=1.8.0", markers = "sys_platform != \"win32\""}
 torchvision = ">=0.9.0"
-ultralytics-platform = {version = ">=0.1.45", markers = "python_version >= \"3.11\""}
-ultralytics-thop = ">=2.1.6"
+ultralytics-platform = {version = ">=0.2.0", markers = "python_version >= \"3.11\""}
+ultralytics-thop = ">=2.2.6"
 
 [package.extras]
 dev = ["coverage[toml]", "ipython", "minijinja (>=2.0.0)", "pytest", "pytest-cov", "pytest-xdist (>=3.0.0)", "zensical (>=0.0.58) ; python_version >= \"3.10\""]
-export = ["torch (>=2.12.0,<2.13.0) ; platform_system == \"Linux\" and platform_machine == \"aarch64\" and python_version == \"3.11\"", "ultralytics[export-base]", "ultralytics[export-coreml]", "ultralytics[export-litert]", "ultralytics[export-openvino]", "ultralytics[export-tensorflow]"]
+export = ["torch (>=2.12.0,<2.15.0) ; platform_system == \"Linux\" and platform_machine == \"aarch64\" and python_version == \"3.11\"", "ultralytics[export-base]", "ultralytics[export-coreml]", "ultralytics[export-litert]", "ultralytics[export-openvino]", "ultralytics[export-tensorflow]"]
 export-base = ["onnx (>=1.12.0) ; platform_system != \"Darwin\"", "onnx (>=1.12.0,<1.18.0) ; platform_system == \"Darwin\" and python_version < \"3.13\"", "onnx (>=1.20.0) ; platform_system == \"Darwin\" and python_version >= \"3.13\"", "onnxruntime (<1.20.0) ; python_version < \"3.11\" and (platform_machine != \"aarch64\" or platform_system != \"Linux\")", "onnxruntime (>=1.20.0) ; python_version >= \"3.11\"", "onnxslim (>=0.1.82)"]
-export-coreai = ["coreai-torch (>=0.4.2) ; platform_system == \"Darwin\" and platform_machine == \"arm64\" and python_version >= \"3.11\" and python_version < \"3.14\""]
+export-coreai = ["coreai-torch (>=0.4.3) ; (platform_system == \"Darwin\" and platform_machine == \"arm64\" or platform_system == \"Linux\" and platform_machine == \"x86_64\") and python_version >= \"3.11\" and python_version < \"3.15\""]
 export-coreml = ["coremltools (>=9.0) ; platform_system != \"Windows\" and python_version <= \"3.13\"", "numpy (<=2.3.5) ; platform_system != \"Windows\" and python_version <= \"3.13\"", "scikit-learn (>=1.3.2) ; platform_system != \"Windows\" and python_version <= \"3.13\""]
-export-deepx = ["dx_com", "numpy (<2) ; python_version < \"3.13\""]
+export-deepx = ["dx_com (>=2.5.0)", "numpy (<2) ; python_version < \"3.13\""]
 export-executorch = ["executorch", "numpy (<=2.3.5)"]
 export-legacy-torch = ["nncf (<3.0.0) ; python_version >= \"3.9\"", "numpy (<2) ; python_version < \"3.13\"", "setuptools (<81.0.0) ; python_version >= \"3.9\""]
-export-litert = ["ai-edge-litert (>=2.1.4) ; (platform_system == \"Linux\" and platform_machine == \"x86_64\" or platform_system == \"Darwin\") and python_version >= \"3.10\"", "ai-edge-quantizer (>=0.6.0) ; (platform_system == \"Linux\" and platform_machine == \"x86_64\" or platform_system == \"Darwin\") and python_version >= \"3.10\"", "litert-torch (>=0.9.0) ; (platform_system == \"Linux\" and platform_machine == \"x86_64\" or platform_system == \"Darwin\") and python_version >= \"3.10\""]
+export-litert = ["litert-torch (>=0.11.0) ; (platform_system == \"Linux\" and platform_machine == \"x86_64\" or platform_system == \"Darwin\") and python_version >= \"3.10\""]
 export-openvino = ["nncf (>=2.14.0) ; python_version >= \"3.9\"", "openvino (>=2024.0.0)", "packaging (>=26.0) ; platform_machine == \"aarch64\" and platform_system == \"Linux\" and python_version >= \"3.9\""]
-export-tensorflow = ["googleapis-common-protos (<1.74.0) ; python_version <= \"3.12\"", "h5py (!=3.11.0) ; platform_machine == \"aarch64\"", "numpy (<2.0.0) ; python_version < \"3.13\"", "tensorflow (>2.19.0) ; python_version >= \"3.13\"", "tensorflow (>=2.0.0,<=2.19.0) ; python_version < \"3.13\"", "tensorstore (>=0.1.63) ; platform_machine == \"aarch64\" and python_version >= \"3.9\"", "ydf (<0.13.0) ; platform_machine != \"aarch64\" and python_version <= \"3.12\""]
+export-tensorflow = ["ai-edge-litert (>=1.2.0) ; python_version >= \"3.10\"", "googleapis-common-protos (<1.74.0) ; python_version <= \"3.12\"", "h5py (!=3.11.0) ; platform_machine == \"aarch64\"", "numpy (<2.0.0) ; python_version < \"3.13\"", "onnx2tf (>=1.26.3,<1.29.0) ; python_version >= \"3.10\"", "onnx_graphsurgeon (>=0.3.26) ; python_version >= \"3.10\"", "sng4onnx (>=1.0.1) ; python_version >= \"3.10\"", "tensorflow (>2.19.0) ; python_version >= \"3.13\"", "tensorflow (>=2.0.0,<=2.19.0) ; python_version < \"3.13\"", "tensorstore (>=0.1.63) ; platform_machine == \"aarch64\" and python_version >= \"3.9\"", "tf_keras (<=2.19.0) ; python_version >= \"3.10\" and python_version < \"3.13\"", "tf_keras (>2.19.0) ; python_version >= \"3.13\"", "ydf (<0.13.0) ; platform_machine != \"aarch64\" and python_version <= \"3.12\""]
+export-xilinx = ["amd-quark (>=0.13.0,<0.14.0) ; platform_system == \"Linux\" and python_version >= \"3.11\" and python_version < \"3.14\""]
 extra = ["albumentations (>=1.4.6)", "faster-coco-eval (>=1.6.7)", "ipython"]
 llm = ["openai (>=2.0.0)"]
 logging = ["mlflow", "tensorboard", "wandb"]
 solutions = ["flask (>=3.0.1)", "lap (>=0.5.12)", "shapely (>=2.0.0)", "streamlit (>=1.29.0,<1.51.0) ; python_version < \"3.10\" and (platform_machine != \"aarch64\" or platform_system != \"Linux\")", "streamlit (>=1.51.0) ; python_version >= \"3.10\""]
-typing = ["types-pillow", "types-psutil", "types-pyyaml", "types-requests", "types-shapely"]
+typing = ["types-pillow", "types-psutil", "types-requests", "types-shapely"]
 
 [[package]]
 name = "ultralytics-platform"
-version = "0.1.57"
+version = "0.2.11"
 description = "Typed Python SDK for the Ultralytics Platform API"
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "sys_platform == \"not_darwin\""
 files = [
-    {file = "ultralytics_platform-0.1.57-py3-none-any.whl", hash = "sha256:b694412663026bc421754c07d3f3e18a2c633a94fd13ccf61a7138c27220fac4"},
-    {file = "ultralytics_platform-0.1.57.tar.gz", hash = "sha256:7ba74a09cea05fc740172e8464fa9c724604c67a0e5c0a15b613393a40b6be93"},
+    {file = "ultralytics_platform-0.2.11-py3-none-any.whl", hash = "sha256:2f56a093262dbbe86637a146cde49976fc61aed45551bc019995cf6a7c806647"},
+    {file = "ultralytics_platform-0.2.11.tar.gz", hash = "sha256:710ae63025ce3dd27f82d5dffd4114c09a0f0b60cb04799020383cde39fcb685"},
 ]
 
 [package.dependencies]
-httpx = ">=0.28,<1"
+httpx2 = ">=2.18.1"
 
 [[package]]
 name = "ultralytics-thop"
-version = "2.1.6"
+version = "2.2.6"
 description = "Ultralytics THOP package for fast computation of PyTorch model FLOPs and parameters."
 optional = false
 python-versions = ">=3.8"
 groups = ["main"]
 markers = "sys_platform == \"not_darwin\""
 files = [
-    {file = "ultralytics_thop-2.1.6-py3-none-any.whl", hash = "sha256:23f7b8ad124fa3432c1a7de9279102c4fdda699216032a7dff49f87ec3d1a3af"},
-    {file = "ultralytics_thop-2.1.6.tar.gz", hash = "sha256:0ec2df8ebd3db35795e1f80cdc8bce6734446dbe989bca1b0c89396353f0f08c"},
+    {file = "ultralytics_thop-2.2.6-py3-none-any.whl", hash = "sha256:9e7c803a2b6bdc764b4ff9568afc7c0f88344e79dfa81dcfbb72e9c8ef77f10b"},
+    {file = "ultralytics_thop-2.2.6.tar.gz", hash = "sha256:fef78836b846c55f682d37c2e413aad481ecf996160b4f716edd9bc72de45bb0"},
 ]
 
 [package.dependencies]
@@ -6936,23 +6812,24 @@ files = [
 
 [[package]]
 name = "weasel"
-version = "1.0.0"
+version = "1.1.0"
 description = "Weasel: A small and easy workflow system"
 optional = false
-python-versions = ">=3.7"
+python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "weasel-1.0.0-py3-none-any.whl", hash = "sha256:89518acee027f49d743126c3502d35e6dd14f5768be5c37c9af47c171b6005cc"},
-    {file = "weasel-1.0.0.tar.gz", hash = "sha256:7b129b44c90cc543b760532974ca1e4eb30dad2aa2026f57bdce66354ae610fc"},
+    {file = "weasel-1.1.0-py3-none-any.whl", hash = "sha256:032e1df5a2d017689bbf1bc8e39cb33b521ea6eabf1f4c324ed02fcd961da884"},
+    {file = "weasel-1.1.0.tar.gz", hash = "sha256:9d7a05e976956a2506e9b0c7615187b0591f7922153070a98e8bb25272892639"},
 ]
 
 [package.dependencies]
+click = ">=8.0.0,<9.0.0"
 cloudpathlib = ">=0.7.0"
-confection = ">=1.0.0"
-httpx = ">=0.24.0"
+confection = ">=1.3.4,<2.0.0"
+httpx2 = ">=2.1.0"
 packaging = ">=20.0"
 pydantic = ">=2.0.0"
-smart-open = ">=5.2.1"
+smart-open = {version = ">=5.2.1", extras = ["http"]}
 srsly = ">=2.4.3"
 typer = ">=0.3.0"
 wasabi = ">=0.9.1"
@@ -7399,4 +7276,4 @@ type = ["pytest-mypy"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11.5,!=3.14.1,<3.15"
-content-hash = "9a9578c1a237296343625d671ab83df02417512371ca29048000069648016fff"
+content-hash = "2a5ebb8445caea32e8e2016860d68393eb0a5431d24623a6145b5c4b61d7ee22"
