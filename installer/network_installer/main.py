@@ -82,8 +82,8 @@ def run_silent_install(version=None, branch=None, extras=None, install_msvc=Fals
         # Import non-GUI components
         from network_installer.github_client import GitHubClient
         
-        # Use UV installer for all platforms with enhanced Linux font support
-        print("Using UV installer with enhanced Linux font support")
+        # Use the UV installer on every platform.
+        print("Using UV installer")
         from network_installer.uv_installer import UvInstaller
         installer_class = UvInstaller
 

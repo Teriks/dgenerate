@@ -34,6 +34,15 @@ from pathlib import Path
 
 from .base_uv_handler import BasePlatformHandler
 
+# Present in Tk when it was built with Xft, including the stripped
+# python-build-standalone libraries. That project enables Xft for Linux
+# (astral-sh/python-build-standalone#1485), which is the font rendering the
+# system-library swap below was substituting for.
+_TK_XFT_MARKER = b'XftFontOpen'
+
+# libtk8.6.so* and the Tk 9 name python-build-standalone uses, libtcl9tk9.0.so*.
+_BUNDLED_TK_LIBRARY = re.compile(r'^lib(?:tk\d+\.\d+|tcl\d+tk\d+\.\d+)\.so')
+
 
 class LinuxPlatformHandler(BasePlatformHandler):
     """
@@ -350,6 +359,14 @@ class LinuxPlatformHandler(BasePlatformHandler):
                 uv_version = self._tcl_tk_version_from_name(lib_name)
                 self.log_callback(f"Processing UV library: {lib_name}")
 
+                # libtcl9tk9.0.so is the Tk library, not a Tcl runtime. Its
+                # name does not parse as a Tcl version, so the age check below
+                # would not stop a system libtcl from replacing it.
+                if _BUNDLED_TK_LIBRARY.match(lib_name) and lib_name.startswith('libtcl'):
+                    self.log_callback(
+                        f"  Skipping {lib_name}: bundled Tk library")
+                    continue
+
                 system_lib_found = None
                 for system_lib_path in system_lib_paths:
                     if not system_lib_path.exists():
@@ -621,10 +638,96 @@ class LinuxPlatformHandler(BasePlatformHandler):
 
         return library_pairs
 
+    @staticmethod
+    def _elf_contains_xft(path: Path) -> bool | None:
+        """
+        Whether an ELF file references Xft.
+
+        :return: True or False for an ELF file, None when path is not ELF
+        """
+        try:
+            data = path.read_bytes()
+        except OSError:
+            return None
+        if not data.startswith(b'\x7fELF'):
+            return None
+        return _TK_XFT_MARKER in data
+
+    def _bundled_tk_has_xft(self) -> bool:
+        """
+        True when this venv's uv CPython shipped Tk with Xft.
+
+        A previous install may have replaced those libraries with system
+        symlinks. The ``.uv_backup`` files are the original uv libraries, so
+        they are what decide whether the workaround is still required.
+        """
+        install_dir = self._get_python_install_dir_from_venv()
+        if install_dir is None:
+            return False
+        lib_dir = install_dir / 'lib'
+        if not lib_dir.is_dir():
+            return False
+
+        tk_libraries = [
+            path for path in lib_dir.rglob('libt*.so*')
+            if 'stub' not in path.name and _BUNDLED_TK_LIBRARY.match(path.name)
+        ]
+        backups = [path for path in tk_libraries if '.uv_backup' in path.name]
+        if backups:
+            candidates = backups
+        else:
+            candidates = [
+                path for path in tk_libraries if '.uv_backup' not in path.name
+            ]
+
+        flags = []
+        seen = set()
+        for path in candidates:
+            try:
+                resolved = path.resolve()
+            except OSError:
+                continue
+            if resolved in seen:
+                continue
+            seen.add(resolved)
+            found = self._elf_contains_xft(resolved)
+            if found is None:
+                continue
+            flags.append(found)
+        return bool(flags) and all(flags)
+
+    def _restore_init_tcl_backups(self) -> None:
+        """Put back init.tcl files edited by an earlier system-Tcl workaround."""
+        install_dir = self._get_python_install_dir_from_venv()
+        if install_dir is None:
+            return
+        lib_dir = install_dir / 'lib'
+        if not lib_dir.is_dir():
+            return
+        for backup in lib_dir.glob('tcl*/init.tcl.dgenerate_backup'):
+            original = backup.with_name('init.tcl')
+            try:
+                shutil.copy2(backup, original)
+                self.log_callback(f"✓ Restored {original} from installer backup")
+            except OSError as e:
+                self.log_callback(f"Warning: Could not restore {original}: {e}")
+
+    def _retire_system_tcl_tk_workaround(self) -> None:
+        """Undo a previous system Tcl/Tk swap now that bundled Tk has Xft."""
+        install_dir = self._get_python_install_dir_from_venv()
+        if install_dir is not None:
+            self._restore_uv_tcl_tk_backups(install_dir / 'lib')
+        self._restore_init_tcl_backups()
+
     def apply_source_patches(self, source_dir: str, version: str | None = None) -> bool:
         """
-        Apply Linux-specific patches including Tcl/Tk library symlinking for better font support.
-        
+        Apply Linux-specific patches.
+
+        Managed CPython builds that link Tk with Xft already render
+        antialiased fonts, so the system Tcl/Tk library swap and init.tcl
+        edit from issue #63 are skipped for them. Older uv Pythons that
+        still ship classic X11 fonts keep that workaround.
+
         :param source_dir: Path to the dgenerate source directory
         :param version: Optional version string from SetupAnalyzer
         :return: True if successful, False if failed
@@ -636,6 +739,13 @@ class LinuxPlatformHandler(BasePlatformHandler):
             # Check if we're using system Python
             if self._is_using_system_python():
                 self.log_callback("Using system Python - skipping Tcl/Tk patches to avoid modifying system files")
+                return True
+
+            if self._bundled_tk_has_xft():
+                self.log_callback(
+                    "This Python's Tk includes Xft antialiased fonts; "
+                    "skipping the system Tcl/Tk library workaround")
+                self._retire_system_tcl_tk_workaround()
                 return True
 
             # Check if Tcl/Tk runtime libraries are installed

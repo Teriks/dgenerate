@@ -54,7 +54,7 @@ class DGenerateInstallerGUI:
 
     def _create_installer(self, log_callback=None, source_dir=None):
         """
-        Create the UV installer for all platforms with enhanced Linux font support.
+        Create the UV installer used on every platform.
         """
         from network_installer.uv_installer import UvInstaller
         return UvInstaller(log_callback=log_callback, source_dir=source_dir)
