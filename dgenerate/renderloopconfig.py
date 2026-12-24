@@ -2525,8 +2525,8 @@ class RenderLoopConfig(_types.SetFromMixin):
     * SD 1.5 models: Only stateless schedulers are supported (``EulerDiscreteScheduler``, 
       ``LMSDiscreteScheduler``, ``EDMEulerScheduler``, ``DPMSolverMultistepScheduler``, 
       ``DDIMScheduler``, ``DDPMScheduler``, ``PNDMScheduler``)
-    * SDXL models: All schedulers supported via native denoising_start/denoising_end
-    * SD3, Flux.1, Flux.2, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image:
+    * SDXL and Kolors models: All schedulers supported via native denoising_start/denoising_end
+    * SD3, Flux.1, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image:
       FlowMatchEulerDiscreteScheduler supported
     
     This corresponds to the ``--denoising-start`` argument of the dgenerate command line tool.
@@ -2543,8 +2543,8 @@ class RenderLoopConfig(_types.SetFromMixin):
     * SD 1.5 models: Only stateless schedulers are supported (``EulerDiscreteScheduler``, 
       ``LMSDiscreteScheduler``, ``EDMEulerScheduler``, ``DPMSolverMultistepScheduler``, 
       ``DDIMScheduler``, ``DDPMScheduler``, ``PNDMScheduler``)
-    * SDXL models: All schedulers supported via native denoising_start/denoising_end
-    * SD3, Flux.1, Flux.2, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image:
+    * SDXL and Kolors models: All schedulers supported via native denoising_start/denoising_end
+    * SD3, Flux.1, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image:
       FlowMatchEulerDiscreteScheduler supported
     
     This corresponds to the ``--denoising-end`` argument of the dgenerate command line tool.
@@ -3432,7 +3432,7 @@ class RenderLoopConfig(_types.SetFromMixin):
                 raise RenderLoopConfigError(
                     f'you cannot specify {a_namer("clip_skips")} for '
                     f'{a_namer("model_type")} values other than '
-                    f'"sd", "sdxl", or "sd3" when a '
+                    f'"sd", "sdxl", "sd3", or "sd3-pix2pix" when a '
                     f'{a_namer("prompt_weighter_uri")} is not specified, '
                     f'either as an argument or as "<weighter: ...>" in the prompt.')
 
@@ -4000,6 +4000,10 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     def _check_flux_model_requirements(self, a_namer: typing.Callable[[str], str]):
         """Check Flux model specific requirements."""
+        if _pipelinewrapper.model_type_is_flux_family(self.model_type) and self.unet_uri:
+            raise RenderLoopConfigError(
+                f'{a_namer("unet_uri")} cannot be used with Flux.1 model types. '
+                f'Use {a_namer("transformer_uri")} to replace the transformer.')
         if not _pipelinewrapper.model_type_is_flux_family(self.model_type):
             invalid_self = []
             for flux_self in self._non_null_attr_that_start_with('flux'):

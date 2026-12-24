@@ -225,9 +225,14 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
         if scale is not None and scale < 1:
             raise self.argument_error('Argument "scale" must be greater than or equal to 1.')
 
-        if isinstance(threads, int) and threads < 1:
+        if isinstance(threads, str):
+            threads = threads.lower()
+            if threads not in {'auto', 'half'}:
+                raise self.argument_error(
+                    'Argument "threads" must be an integer greater than or equal to 1, or "auto" or "half".')
+        elif not isinstance(threads, int) or threads < 1:
             raise self.argument_error(
-                'Argument "cpu-threads" must be greater than or equal to 1, or "auto" or "half".')
+                'Argument "threads" must be an integer greater than or equal to 1, or "auto" or "half".')
 
         if use_gpu:
             if winograd is not None:

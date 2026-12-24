@@ -60,6 +60,7 @@ def _vs_install_path() -> str | None:
             '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
             '-property', 'installationPath',
         ],
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -75,6 +76,7 @@ def _vcvars_environment(script: str) -> dict[str, str] | None:
     # around a path that contains spaces, and cmd then cannot find the script.
     completed = subprocess.run(
         f'cmd /u /c call "{script}" >nul && set',
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         check=False,

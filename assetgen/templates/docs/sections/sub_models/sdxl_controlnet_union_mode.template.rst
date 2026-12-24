@@ -41,10 +41,9 @@ Here is an example making use of ``depth`` and ``openpose``:
     # or dgenerate will throw a relevant error, the only URI arguments
     # that can vary are "mode", "scale", "start", and "end".
 
-    # The "start" and "end" arguments can be used with the first specification.
-    # Only the "start" and "end" values from the first specification are used
-    # and any further specifications are ignored.  These values apply to
-    # the ControlNet model globally, (technically it is one model being used)
+    # Each ControlNet URI can set its own "start" and "end" values.
+    # The main txt2img path passes every URI's start and end to the pipeline.
+    # The ADetailer and refiner paths use the first specification only.
 
     # The "scale" argument can be applied per "mode", to indicate the amount
     # that particular mode contributes to guidance

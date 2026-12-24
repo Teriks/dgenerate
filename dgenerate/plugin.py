@@ -906,14 +906,46 @@ Plugin paths that are considered by all :py:class:`PluginLoader` instances.
 This should be updated with :py:func:`import_plugins`
 """
 
+_PLUGIN_PATH_ABSOLUTE = {}
+"""Absolute filesystem paths captured when a plugin path is imported."""
+
+
+def _plugin_load_path(path: str) -> str:
+    """Return a loadable path for ``path``.
+
+    A path that exists in the current working directory is used as given, so a
+    relative plugin name still loads the local module after another directory
+    imported the same name. If the original path is gone, the absolute path
+    captured at import time is used.
+    """
+    if path and os.path.exists(path):
+        return path
+    return _PLUGIN_PATH_ABSOLUTE.get(path, path)
+
 
 def import_plugins(paths: collections.abc.Iterable[str]):
     """
     Add plugin paths that will be considered by all plugin loader instances.
 
+    The original path strings stay in :py:data:`PLUGIN_PATHS`. Filesystem paths
+    are also resolved to absolute paths at import time so a later working
+    directory change does not hide a plugin that was imported earlier.
+
     :param paths: environment modules, python script paths, directory paths
     """
-    PLUGIN_PATHS.update(paths)
+    for path in paths:
+        if not path:
+            continue
+        PLUGIN_PATHS.add(path)
+        looks_like_path = (
+            os.path.isabs(path)
+            or os.path.exists(path)
+            or os.path.sep in path
+            or (os.path.altsep and os.path.altsep in path)
+            or path.endswith('.py')
+        )
+        if looks_like_path:
+            _PLUGIN_PATH_ABSOLUTE[path] = os.path.abspath(path)
 
 
 class PluginLoader:
@@ -1029,10 +1061,17 @@ class PluginLoader:
         paths = set(paths)
         paths.update(PLUGIN_PATHS)
 
-        classes = self._load_classes(load_modules(
-            [path for path in paths if path not in self.__plugin_module_paths]))
+        pending = []
+        for path in paths:
+            load_path = _plugin_load_path(path)
+            if path in self.__plugin_module_paths or load_path in self.__plugin_module_paths:
+                continue
+            pending.append(load_path)
+
+        classes = self._load_classes(load_modules(pending))
 
         self.__plugin_module_paths.update(paths)
+        self.__plugin_module_paths.update(_plugin_load_path(path) for path in paths)
 
         for cls in classes:
             self.add_class(cls)

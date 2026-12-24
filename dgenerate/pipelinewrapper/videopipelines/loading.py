@@ -191,7 +191,8 @@ def _load_replacement_transformer(model_type, transformer_uri, dtype, variant,
                                   auth_token, local_files_only, quantizer_uri=None,
                                   quantizer_map=None, device=None, offload=False,
                                   component_name='transformer', config_repo=None,
-                                  family: str = 'ltx2', force_unquantized=False):
+                                  family: str = 'ltx2', force_unquantized=False,
+                                  torch_compile=False):
     if not isinstance(dtype, _enums.DataType):
         dtype = _enums.DataType.AUTO
     parsed = _uris.TransformerUri.parse(transformer_uri)
@@ -218,7 +219,8 @@ def _load_replacement_transformer(model_type, transformer_uri, dtype, variant,
         model_type=model_type,
         # LoRAs are fused into this copy, which packed ComfyUI weights cannot take.
         dequantize=force_unquantized,
-        transformer_class=_video_transformer_class(model_type, family))
+        transformer_class=_video_transformer_class(model_type, family),
+        no_cache=bool(parsed.compile) or _pipelines.torch_compile_enabled(torch_compile))
 
 
 def pipeline_for_mode(pipe, mode: str, family: str = 'ltx2'):
@@ -254,9 +256,21 @@ def pipeline_for_mode(pipe, mode: str, family: str = 'ltx2'):
         cls = _ltx._ltx_pipeline_class(mode, family)
     if type(pipe) is cls:
         return pipe
-    accepted = set(inspect.signature(cls.__init__).parameters)
+    signature = inspect.signature(cls.__init__)
+    accepted = set(signature.parameters)
     accepted.discard('self')
     kwargs = {name: value for name, value in pipe.components.items() if name in accepted}
+    missing = [
+        name for name, param in signature.parameters.items()
+        if name != 'self'
+        and param.default is inspect.Parameter.empty
+        and param.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY)
+        and name not in kwargs
+    ]
+    if missing:
+        raise _pipelines.UnsupportedPipelineConfigError(
+            f'This checkpoint cannot run as {cls.__name__}: missing {", ".join(missing)}. '
+            f'Use a checkpoint whose model_index.json matches that pipeline.')
     # ``boundary_ratio`` is pipeline config, not a module. Wan 2.2 stores the
     # expert switch there. Copy config values the target constructor accepts
     # so video-to-video keeps the low-noise split.
@@ -373,7 +387,7 @@ def _text_encoder_slots(index: dict | None) -> list[str]:
 def _load_video_text_encoder(name, uri, dtype, auth_token, local_files_only,
                              device, offload, force_unquantized,
                              pipeline_repo=None, pipeline_subfolder=None,
-                             pipeline_revision=None):
+                             pipeline_revision=None, torch_compile=False):
     parsed = _uris.TextEncoderUri.parse(uri)
     if force_unquantized:
         parsed.quantizer = None
@@ -389,7 +403,9 @@ def _load_video_text_encoder(name, uri, dtype, auth_token, local_files_only,
         device_map=device_map,
         pipeline_repo=pipeline_repo,
         pipeline_subfolder=pipeline_subfolder,
-        pipeline_revision=pipeline_revision)
+        pipeline_revision=pipeline_revision,
+        no_cache=bool(getattr(parsed, 'compile', False))
+        or _pipelines.torch_compile_enabled(torch_compile))
 
 
 def _check_video_text_encoder_uris(index, text_encoder_uris) -> None:
@@ -794,7 +810,7 @@ def _create_cached_video_pipeline(model_path,
                 model_type, transformer_uri, dtype, variant, auth_token, local_files_only,
                 quantizer_uri=quantizer_uri, quantizer_map=quantizer_map, device=device,
                 offload=offload, config_repo=pretrained_repo, family=family,
-                force_unquantized=_force),
+                force_unquantized=_force, torch_compile=torch_compile),
             injected, pending_modules)
     if wan_second_transformer_uri:
         force_unquantized = preflight_loras and 'transformer_2' in lora_component_quantizers
@@ -805,7 +821,7 @@ def _create_cached_video_pipeline(model_path,
                 local_files_only,
                 quantizer_uri=quantizer_uri, quantizer_map=quantizer_map, device=device,
                 offload=offload, component_name='transformer_2', config_repo=pretrained_repo,
-                family=family, force_unquantized=_force),
+                family=family, force_unquantized=_force, torch_compile=torch_compile),
             injected, pending_modules)
     if vae_uri:
         def _load_vae():
@@ -820,7 +836,8 @@ def _create_cached_video_pipeline(model_path,
             return parsed_vae.load(
                 dtype_fallback=vae_dtype_fallback,
                 auth_token=auth_token,
-                local_files_only=local_files_only)
+                local_files_only=local_files_only,
+                no_cache=bool(parsed_vae.compile) or _pipelines.torch_compile_enabled(torch_compile))
         _stage_loader('vae', _load_vae, injected, pending_modules)
     text_force = lora_component_quantizers if preflight_loras else ()
     for slot, uri in zip(te_slots, te_uris):
@@ -835,7 +852,8 @@ def _create_cached_video_pipeline(model_path,
                 _slot in text_force,
                 pipeline_repo=pretrained_repo,
                 pipeline_subfolder=os.path.join(load_subfolder, _slot) if load_subfolder else _slot,
-                pipeline_revision=None if aux_repo else revision),
+                pipeline_revision=None if aux_repo else revision,
+                torch_compile=torch_compile),
             injected, pending_modules)
     fused_lora_components = {}
     if not stream_from_disk and preflight_loras:
@@ -950,7 +968,7 @@ def _create_cached_video_pipeline(model_path,
     _quantization._pin_video_8bit_modules(pipe)
     _enable_vae_tiling(pipe)
     model_mode = None
-    if family == 'kandinsky5-video':
+    if family in ('kandinsky5-video', 'hyvideo-15'):
         model_mode = 'image-to-video' if isinstance(pipe, _single_image_video._single_image_video_pipeline_class(
             family, 'image-to-video')) else 'text-to-video'
     held = _VideoPipeline(pipe, family, moe=moe, model_mode=model_mode)

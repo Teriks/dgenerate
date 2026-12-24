@@ -444,6 +444,13 @@ class TestFeatureDefaultsInStepText(unittest.TestCase):
             types.SimpleNamespace(config={}))
         self.assertEqual(base.inference_steps, 40)
 
+        hyimage = _arguments.GenerationArguments()
+        _wrapper._resolve_omitted_sampling(
+            hyimage, _pipelinewrapper.ModelType.HYIMAGE_21,
+            types.SimpleNamespace(config={}))
+        self.assertEqual(hyimage.guidance_scale, 3.5)
+        self.assertEqual(hyimage.inference_steps, 50)
+
     def test_sada_schedule_follows_a_numeric_sigma_list(self):
         args = self._args()
         args.sada = True

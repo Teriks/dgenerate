@@ -234,6 +234,8 @@ class BatchProcessor:
         self._current_line = 0
         self._executing_text = None
         self._running_template_continuation = False
+        self._template_continuation_start_line = 0
+        self._template_continuation_end_line = 0
 
         if isinstance(version, str):
             self.version = _textprocessing.parse_version(version)

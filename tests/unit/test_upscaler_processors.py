@@ -79,6 +79,11 @@ class TestUpscalerNCNNProcessor(unittest.TestCase):
         with self.assertRaises(ImageProcessorArgumentError):
             self._create(tile='auto')
 
+    def test_invalid_threads_are_an_argument_error(self):
+        with self.assertRaises(ImageProcessorArgumentError) as error:
+            self._create(threads='bogus')
+        self.assertIn('threads', str(error.exception))
+
     def test_gpu_index_equal_to_gpu_count(self):
         model = _ncnn_model.NCNNUpscaleModel.__new__(_ncnn_model.NCNNUpscaleModel)
         model.net = Mock()

@@ -1,4 +1,7 @@
+import os
 import sys
+import tempfile
+import textwrap
 import typing
 import unittest
 
@@ -570,6 +573,74 @@ class TestPluginLoading(unittest.TestCase):
         loader.load('typed-arguments;arg7="string";pos1=pos1;pos2="reserved"')
         loader.load('typed-arguments;arg7=string', pos1='pos1', pos2='reserved')
         loader.load('typed-arguments;arg7=\'string\';pos2="reserved"', pos1='pos1', pos2='overriden')
+
+
+class TestPluginPathResolution(unittest.TestCase):
+    def setUp(self):
+        self._previous_cwd = os.getcwd()
+        self._saved_paths = set(_plugin.PLUGIN_PATHS)
+        self._saved_absolute = dict(_plugin._PLUGIN_PATH_ABSOLUTE)
+
+    def tearDown(self):
+        os.chdir(self._previous_cwd)
+        _plugin.PLUGIN_PATHS.clear()
+        _plugin.PLUGIN_PATHS.update(self._saved_paths)
+        _plugin._PLUGIN_PATH_ABSOLUTE.clear()
+        _plugin._PLUGIN_PATH_ABSOLUTE.update(self._saved_absolute)
+
+    @staticmethod
+    def _write_plugin(path, class_name, plugin_name):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as handle:
+            handle.write(textwrap.dedent(f'''
+                import dgenerate.plugin as plugin
+
+                class {class_name}(plugin.Plugin):
+                    NAMES = [{plugin_name!r}]
+
+                    def __init__(self, **kwargs):
+                        super().__init__(**kwargs)
+            '''))
+
+    def test_relative_plugin_path_survives_cwd_change(self):
+        with tempfile.TemporaryDirectory() as root:
+            self._write_plugin(
+                os.path.join(root, 'plugins', 'cwd_plugin.py'),
+                'CwdPlugin',
+                'cwd-plugin')
+            os.chdir(root)
+            _plugin.import_plugins(['plugins/cwd_plugin.py'])
+            self.assertIn('plugins/cwd_plugin.py', _plugin.PLUGIN_PATHS)
+
+            os.chdir(self._previous_cwd)
+            loader = _plugin.PluginLoader()
+            instance = loader.load('cwd-plugin')
+            self.assertEqual(instance.loaded_by_name, 'cwd-plugin')
+
+    def test_local_plugin_name_wins_over_earlier_directory(self):
+        with tempfile.TemporaryDirectory() as root:
+            first = os.path.join(root, 'first')
+            second = os.path.join(root, 'second')
+            self._write_plugin(
+                os.path.join(first, 'demo_plugin', '__init__.py'),
+                'FirstPlugin',
+                'first-plugin')
+            self._write_plugin(
+                os.path.join(second, 'demo_plugin', '__init__.py'),
+                'SecondPlugin',
+                'second-plugin')
+
+            os.chdir(first)
+            _plugin.import_plugins(['demo_plugin'])
+            first_loader = _plugin.PluginLoader()
+            self.assertEqual(first_loader.load('first-plugin').loaded_by_name, 'first-plugin')
+
+            os.chdir(second)
+            second_loader = _plugin.PluginLoader()
+            self.assertEqual(second_loader.load('second-plugin').loaded_by_name, 'second-plugin')
+            with self.assertRaises(_plugin.PluginNotFoundError):
+                second_loader.load('first-plugin')
+            os.chdir(self._previous_cwd)
 
 
 if __name__ == '__main__':

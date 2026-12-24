@@ -111,7 +111,8 @@ Multiple controlnet images, and input image batching
 The ``--*-image-processors`` options have a special additional syntax, which is used to
 describe which processor or processor chain is affecting which input image in an
 ``--image-seeds`` specification. The exceptions are ``--last-frame-image-processors`` and the
-``--wan-*-image-processors`` options, which only accept one chain.
+``--wan-*-image-processors`` options, which only accept one chain. Video models
+also accept only one control or mask processor chain.
 
 For instance, if you have multiple control guidance images, and multiple controlnets which are going
 to use those images, or frames etc. and you want to process each guidance image with a separate

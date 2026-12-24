@@ -61,7 +61,7 @@ Install dgenerate:
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant)
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
@@ -112,8 +112,7 @@ Install dgenerate:
     pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu
+    # Intel Arc uses the XPU section.
 
     pipx install "dgenerate[xllamacpp]" ^
     --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
@@ -157,8 +156,7 @@ Install dgenerate:
     pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu
+    # Intel Arc uses the XPU section.
 
     pip install "dgenerate[xllamacpp]==@VERSION" --extra-index-url https://download.pytorch.org/whl/cu126/
 
@@ -182,7 +180,7 @@ a cloned repository like this:
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant)
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
@@ -225,8 +223,7 @@ a cloned repository like this:
     pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu
+    # Intel Arc uses the XPU section.
 
     pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
 

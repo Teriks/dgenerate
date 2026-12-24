@@ -427,7 +427,7 @@ FP8: --transformer https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/
 NVFP4: --transformer https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-nvfp4/blob/main/flux-2-klein-4b-nvfp4.safetensors. \
 Klein 9B base GGUF, hidden width 4096: --transformer https://huggingface.co/unsloth/FLUX.2-klein-base-9B-GGUF/blob/main/flux-2-klein-base-9b-Q4_K_S.gguf \
 on black-forest-labs/FLUX.2-klein-base-9B.
-- Z-Image Turbo: Tongyi-MAI/Z-Image-Turbo, --model-type z-image --dtype bfloat16, 8 steps, guidance 0. \
+- Z-Image Turbo: Tongyi-MAI/Z-Image-Turbo, --model-type z-image --dtype bfloat16, 9 steps, guidance 0. \
 Public. Img2img strength 0.6. Inpaint strength 1.
 - Z-Image Turbo SDNQ: Disty0/Z-Image-Turbo-SDNQ-uint4-svd-r32, --model-type z-image --dtype bfloat16, \
 9 steps, guidance 0. Public. Do not pass --quantizer; it is already uint4 SVDQuant.
@@ -440,7 +440,7 @@ INT8: --transformer https://huggingface.co/Comfy-Org/Z-Image/blob/main/split_fil
 The loader uses the Turbo transformer config because the shapes match.
 - Z-Image Turbo GGUF: parent Tongyi-MAI/Z-Image-Turbo, \
 --transformer https://huggingface.co/jayn7/Z-Image-Turbo-GGUF/blob/main/z_image_turbo-Q4_K_S.gguf, \
-8 steps, guidance 0. Public. \
+9 steps, guidance 0. Public. \
 INT8: --transformer https://huggingface.co/Comfy-Org/z_image_turbo/blob/main/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors. \
 NVFP4: --transformer https://huggingface.co/Comfy-Org/z_image_turbo/blob/main/split_files/diffusion_models/z_image_turbo_nvfp4.safetensors.
 - Z-Image ControlNet union: --control-nets on z-image, one union file, scale 0.75. \

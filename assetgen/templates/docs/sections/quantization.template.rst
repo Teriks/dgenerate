@@ -35,9 +35,11 @@ There are a few ways to utilize quantization with dgenerate, the easiest
 way being the ``--quantizer`` and ``--quantizer-map`` arguments.
 
 The ``--quantizer`` argument takes a dgenerate quantizer URI to define
-the quantization backend and settings, and applies the quantization
-pre-process to the unet/transformer, and all text encoders of the
-diffusion pipeline as it loads.
+the quantization backend and settings. On an image pipeline it quantizes
+the UNet or transformer and every text encoder as the pipeline loads.
+On a video pipeline the default set also includes ``transformer_2``,
+``transformer_ref``, ``image_encoder``, and ``connectors`` when those
+modules are present. ``--quantizer-map`` replaces that default set.
 
 When ``--loras`` and ``--quantizer`` are used together, the LoRAs stay active on
 the quantized weights, and no fused copy is cached. Add ``--lora-disk-fuse`` to fuse

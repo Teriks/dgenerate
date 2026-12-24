@@ -1808,6 +1808,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     * CLIPTextModel
                     * CLIPTextModelWithProjection
                     * T5EncoderModel
+                    * BertModel (Hunyuan-DiT)
                     * UMT5EncoderModel (Wan)
                     * DistillT5EncoderModel (see: LifuWang/DistillT5)
                     * ChatGLMModel (Kolors)
@@ -2046,7 +2047,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     If you wish to load a weights file directly from disk, the simplest
                     way is: --vae "AutoencoderKL;model=my_vae.safetensors", or with a dtype "AutoencoderKL;model=my_vae.safetensors;dtype=float16".
-                    All loading arguments except "dtype" are unused in this case and may produce an error message if used.
+                    All loading arguments except "dtype" and "compile" are unused in this case and may produce an error message if used.
                     
                     "weight-name" selects one file in a Hugging Face repository or a folder.
                     "subfolder" is the directory that contains that file:
@@ -6512,7 +6513,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     * DDPMScheduler
                     * PNDMScheduler
                     
-                    For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
+                    For SDXL and Kolors models, all schedulers are supported via native denoising_start/denoising_end.
                     
                     For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2,
                     HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported.
@@ -6551,7 +6552,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     * DDPMScheduler
                     * PNDMScheduler
                     
-                    For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
+                    For SDXL and Kolors models, all schedulers are supported via native denoising_start/denoising_end.
                     
                     For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2,
                     HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported.

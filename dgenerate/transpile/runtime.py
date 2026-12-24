@@ -97,8 +97,8 @@ class _Line:
         if runner is None:
             return self
         self.runner_span = (
-            runner._template_continuation_start_line,
-            runner._template_continuation_end_line,
+            getattr(runner, '_template_continuation_start_line', 0),
+            getattr(runner, '_template_continuation_end_line', 0),
         )
         script._template_span = (self.line, self.line)
         runner._template_continuation_start_line = self.line
@@ -164,6 +164,7 @@ class Script:
         """
         paths = [str(path) for path in plugin_module_paths] if plugin_module_paths else []
         previous_paths = set(plugin.PLUGIN_PATHS)
+        previous_absolute = dict(plugin._PLUGIN_PATH_ABSOLUTE)
         if paths:
             plugin.import_plugins(paths)
         level = messages.DEBUG if verbose else messages.INFO
@@ -173,6 +174,8 @@ class Script:
         finally:
             plugin.PLUGIN_PATHS.clear()
             plugin.PLUGIN_PATHS.update(previous_paths)
+            plugin._PLUGIN_PATH_ABSOLUTE.clear()
+            plugin._PLUGIN_PATH_ABSOLUTE.update(previous_absolute)
 
     def run(self, config, line=None):
         """Run one prepared arguments object on this script's render loop."""

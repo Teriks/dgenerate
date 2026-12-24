@@ -537,6 +537,11 @@ def _resolve_omitted_sampling(
               and (_enums.model_type_is_hyimage_21_refiner(model_type)
                    or _loaded_pipeline_config_flag(pipeline, 'guidance_embeds', False))):
             user_args.guidance_scale = 3.25
+        elif _enums.model_type_is_hyimage_21_family(model_type):
+            # Base HunyuanImage 2.1 keeps guidance on AdaptiveProjectedMixGuidance.
+            # The pipeline call has no guidance_scale default, so the generic
+            # fallback of 5.0 would replace the guider default of 3.5.
+            user_args.guidance_scale = 3.5
         else:
             _sampling.resolved_guidance_scale(source, user_args)
 
@@ -2124,6 +2129,39 @@ class PipelineWrapper:
 
         return inputs
 
+    def _decode_reference_image_tensors(self, user_args: _arguments.GenerationArguments):
+        """
+        Decode tensor condition images with the VAE.
+
+        Condition-image model types store an unmasked seed on
+        ``reference_images``. Those tensors never pass through
+        :meth:`_get_pipeline_img2img_inputs`, so they are decoded here.
+        """
+        references = user_args.reference_images
+        if not references or not any(_torchutil.is_tensor(item) for item in references):
+            return
+
+        if _enums.model_type_is_qwen_image_layered(self._model_type):
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Qwen-Image Layered does not support accepting latents as input.')
+
+        images, tensors = self._separate_images_and_tensors(references)
+        if images and tensors:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Cannot mix PIL Images and latents tensors in condition image inputs. '
+                'All inputs must be either images or latents tensors, not both.')
+
+        if not hasattr(self._pipeline, 'vae') or self._pipeline.vae is None:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Cannot decode tensor condition images because the pipeline does not have a VAE. '
+                'Use images instead.')
+
+        decoded = self.decode_latents(self._stack_latents(tensors))
+        if user_args.decoded_latents_image_processor_uris:
+            decoded = self._process_decoded_latents_images(
+                decoded, user_args.decoded_latents_image_processor_uris, user_args)
+        user_args.reference_images = decoded
+
     # noinspection PyMethodMayBeStatic
     def _output_align(self) -> int:
         """
@@ -2675,6 +2713,10 @@ class PipelineWrapper:
             raise _pipelines.UnsupportedPipelineConfigError(
                 'image_seed_strength requires an input image.')
 
+        # Condition-image models store the seed on reference_images. Decode
+        # tensor seeds before crop, resize, or the pipeline call sees them.
+        self._decode_reference_image_tensors(user_args)
+
         # Apply inpaint crop if enabled and we have the necessary inputs
         # This must happen first so all downstream methods work with cropped images
         self._prepare_inpaint_crop(user_args)
@@ -2822,7 +2864,7 @@ class PipelineWrapper:
 
     def _get_controlnet_conditioning_scale(self):
         if not self._parsed_controlnet_uris:
-            return 1.0
+            return 0.75 if _enums.model_type_is_z_image(self.model_type) else 1.0
         return [p.scale for p in self._parsed_controlnet_uris] if \
             len(self._parsed_controlnet_uris) > 1 else self._parsed_controlnet_uris[0].scale
 
@@ -6016,6 +6058,20 @@ class PipelineWrapper:
                     'Deep Floyd model types do not support accepting latents as input.'
                 )
 
+            if _enums.model_type_is_s_cascade_family(self.model_type):
+                raise _pipelines.UnsupportedPipelineConfigError(
+                    'Stable Cascade does not support accepting latents as input.'
+                )
+
+        if args.reference_images and any(_torchutil.is_tensor(i) for i in args.reference_images):
+            if _enums.model_type_is_qwen_image_layered(self.model_type):
+                raise _pipelines.UnsupportedPipelineConfigError(
+                    'Qwen-Image Layered does not support accepting latents as input.'
+                )
+            if _enums.model_type_is_floyd_family(self.model_type):
+                raise _pipelines.UnsupportedPipelineConfigError(
+                    'Deep Floyd model types do not support accepting latents as input.'
+                )
             if _enums.model_type_is_s_cascade_family(self.model_type):
                 raise _pipelines.UnsupportedPipelineConfigError(
                     'Stable Cascade does not support accepting latents as input.'

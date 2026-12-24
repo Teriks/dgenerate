@@ -2,6 +2,7 @@
   "_class_name": "LTX2VideoDiffusionDecoderModel",
   "_diffusers_version": "0.40.0.dev0",
   "decoder_head_dim": 64,
+  "decoder_keyframe_type_embedding": true,
   "decoder_model_output_type": "x0",
   "decoder_num_inference_steps": 1,
   "decoder_stage5_kernel": [

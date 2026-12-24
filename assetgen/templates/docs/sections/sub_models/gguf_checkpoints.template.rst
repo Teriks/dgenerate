@@ -86,6 +86,9 @@ selects task and resolution.
   ``krea/Krea-2-Raw``, or Turbo when the file name says turbo.
 * Kandinsky 5 video is recognized from ``visual_transformer_blocks``. Hidden
   width 1792 is Lite and 4096 is Pro.
+* Kandinsky 5 image is recognized from the same ``visual_transformer_blocks``
+  check when the hidden width is 2560. The patch embedding then selects
+  text-to-image or image-to-image.
 * Kandinsky 6 is recognized from its audio embedder. The same two widths select
   ``kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers`` and
   ``kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers``.

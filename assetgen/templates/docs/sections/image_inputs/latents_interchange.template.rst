@@ -10,10 +10,10 @@ allowing for creative combinations and enhanced control over the generation proc
 
 In addition to this, latents can also be passed into the ``--image-seeds`` arguments ``img2img``
 position, and they will be decoded by the receiving VAE (converted back into an image) prior
-to use. This works for every model type listed below except Qwen-Image Layered, and for
-MiniMax-H3-Image. For models that take
-the image as a condition, such as Qwen-Image 2.1 and the HunyuanImage 2.1 refiner, the decoded
-image is the condition image.
+to use. This works for every model type listed below except Qwen-Image Layered.
+MiniMax-H3-Image is included. For models that take the image as a condition,
+such as Qwen-Image 2.1 and the HunyuanImage 2.1 refiner, the decoded image is
+the condition image.
 
 Supported Model Types:
 

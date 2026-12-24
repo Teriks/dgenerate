@@ -6,7 +6,7 @@
   ],
   "Lightricks/LTX-2.5-Diffusers": [
     "Lightricks/LTX-2.5-Diffusers",
-    "b5a5b838599e6eee1fa310b3282705fe1fe79cc4",
+    "6c8059af7e66620e0c6bab3237cd591e2fdf61b7",
     "744ffacdd97c7c00"
   ],
   "Lightricks/LTX-Video": [
@@ -306,17 +306,17 @@
   ],
   "stabilityai/stable-diffusion-3-medium-diffusers": [
     "stabilityai/stable-diffusion-3-medium-diffusers",
-    "ea42f8cef0f178587cf766dc8129abd379c90671",
+    "48ad66399a15a33cbfc6bbe215aa68881f8ad0be",
     "744ffacdd97c7c00"
   ],
   "stabilityai/stable-diffusion-3.5-large": [
     "stabilityai/stable-diffusion-3.5-large",
-    "ceddf0a7fdf2064ea28e2213e3b84e4afa170a0f",
+    "371acb7e6e7999a3f8b9e17e4582105f3633a0ef",
     "744ffacdd97c7c00"
   ],
   "stabilityai/stable-diffusion-3.5-medium": [
     "stabilityai/stable-diffusion-3.5-medium",
-    "b940f670f0eda2d07fbb75229e779da1ad11eb80",
+    "176701ef482b98425535f17ec987630f110c313c",
     "744ffacdd97c7c00"
   ],
   "stabilityai/stable-diffusion-x4-upscaler": [

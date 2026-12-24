@@ -3623,6 +3623,9 @@ def get_pipeline_class(
 
     # Flux model restrictions
     if _enums.model_type_is_flux_family(model_type):
+        if unet_uri:
+            raise UnsupportedPipelineConfigError(
+                'Flux --model-type values use a transformer, not a UNet. Use --transformer instead.')
         if t2i_adapter_uris:
             raise UnsupportedPipelineConfigError(
                 'Flux --model-type values are not compatible with --t2i-adapters.')
@@ -4276,6 +4279,9 @@ def _create_pipeline(
     _reject_mixed_offload(model_cpu_offload, sequential_cpu_offload, model_group_offload)
     submodules_on_pipeline = modules_live_on_pipeline(
         model_cpu_offload, sequential_cpu_offload, model_group_offload)
+    # Compile mutates module.forward in place. Keep compiled modules out of
+    # the component caches so a later eager load does not reuse them.
+    compile_skips_component_cache = torch_compile_enabled(torch_compile)
 
     # Device check
     if not _torchutil.is_valid_device_string(device):
@@ -4286,9 +4292,11 @@ def _create_pipeline(
     quantizer_map_vals = [
         'unet',
         'transformer',
+        'transformer_2',
         'text_encoder',
         'text_encoder_2',
         'text_encoder_3',
+        'image_encoder',
         'controlnet',
         'connectors',
         'transformer_ref',
@@ -4738,7 +4746,8 @@ def _create_pipeline(
             original_config=original_config,
             auth_token=auth_token,
             local_files_only=local_files_only,
-            no_cache=bool(lora_uris) or submodules_on_pipeline,
+            no_cache=bool(lora_uris) or submodules_on_pipeline
+                     or compile_skips_component_cache or bool(getattr(uri, 'compile', False)),
             missing_ok=missing_submodules_ok,
             device_map=get_device_map_for_quantizer(uri.quantizer),
             pipeline_repo=pipeline_repo,
@@ -4752,7 +4761,8 @@ def _create_pipeline(
             original_config=original_config,
             auth_token=auth_token,
             local_files_only=local_files_only,
-            no_cache=submodules_on_pipeline,
+            no_cache=submodules_on_pipeline
+                     or compile_skips_component_cache or bool(getattr(uri, 'compile', False)),
             missing_ok=missing_submodules_ok
         )
         if sdnq_cast_hack:
@@ -4824,7 +4834,9 @@ def _create_pipeline(
             local_files_only=local_files_only,
             no_cache=bool(lora_uris) or
                      bool(ip_adapter_uris) or
-                     submodules_on_pipeline,
+                     submodules_on_pipeline or
+                     compile_skips_component_cache or
+                     bool(getattr(uri, 'compile', False)),
             device_map=get_device_map_for_quantizer(uri.quantizer),
             unet_class=unet_class
         )
@@ -4848,7 +4860,8 @@ def _create_pipeline(
             original_config=original_config,
             auth_token=auth_token,
             local_files_only=local_files_only,
-            no_cache=bool(lora_uris) or submodules_on_pipeline,
+            no_cache=bool(lora_uris) or submodules_on_pipeline
+                     or compile_skips_component_cache or bool(getattr(uri, 'compile', False)),
             device_map=get_device_map_for_quantizer(uri.quantizer),
             config=transformer_config,
             config_subfolder=_transformer_config_subfolder(model_type, model_path),
@@ -5152,9 +5165,11 @@ def _create_pipeline(
 
         if _enums.model_type_is_sd3_family(model_type):
             # image encoder does not participate in sequential offloading for SD3
-            no_cache_image_encoder = model_cpu_offload or model_group_offload
+            no_cache_image_encoder = (
+                model_cpu_offload or model_group_offload or compile_skips_component_cache)
         else:
-            no_cache_image_encoder = submodules_on_pipeline
+            no_cache_image_encoder = (
+                submodules_on_pipeline or compile_skips_component_cache)
 
         loaded_image_encoder = parsed_image_encoder_uri.load(
             dtype_fallback=dtype,
@@ -5190,7 +5205,7 @@ def _create_pipeline(
                 auth_token=auth_token,
                 dtype_fallback=dtype,
                 local_files_only=local_files_only,
-                no_cache=submodules_on_pipeline
+                no_cache=submodules_on_pipeline or compile_skips_component_cache
             )
 
             _messages.debug_log(lambda:
@@ -5248,7 +5263,9 @@ def _create_pipeline(
                 dtype_fallback=dtype,
                 local_files_only=local_files_only,
                 no_cache=controlnet_is_owned_by_pipeline(
-                    model_type, model_cpu_offload, sequential_cpu_offload, model_group_offload),
+                    model_type, model_cpu_offload, sequential_cpu_offload, model_group_offload)
+                         or compile_skips_component_cache
+                         or bool(getattr(parsed_controlnet_uri, 'compile', False)),
                 device_map=get_device_map_for_quantizer(controlnet_uri_to_load.quantizer)
             )
 

@@ -176,6 +176,10 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
                 raise self.argument_error(
                     f'Could not download argument "model": "{model_path}", error: {e}') from e
 
+        if not os.path.isfile(model_path):
+            raise self.argument_error(
+                f'Could not find argument "model": "{og_path}".')
+
         # use the model file size as a heuristic
         self.set_size_estimate(os.path.getsize(model_path))
 
@@ -213,7 +217,7 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
         return model
 
     def _auto_tile_size(self, img: PIL.Image.Image) -> int:
-        if self.modules_device.type == 'cpu':
+        if self.modules_device.type != 'cuda' or not torch.cuda.is_available():
             # default
             return 512
 

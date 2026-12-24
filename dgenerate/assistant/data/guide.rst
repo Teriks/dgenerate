@@ -440,12 +440,12 @@ rejects ``--video-lengths``. Trim with ``frame-end=``.
 ``Wan-AI/Wan2.1-VACE-1.3B-diffusers``.
 Wan 2.2 text and video to video are ``Wan-AI/Wan2.2-T2V-A14B-Diffusers``,
 guidance 4 and ``--wan-low-noise-guidance-scales 3``. GGUF experts:
-``Wan2.2-T2V-A14B-HighNoise-Q4_K_S.gguf`` on ``--transformer`` and
-``Wan2.2-T2V-A14B-LowNoise-Q4_K_S.gguf`` on ``--wan-second-transformer``,
+``HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_K_S.gguf`` on ``--transformer`` and
+``LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_K_S.gguf`` on ``--wan-second-transformer``,
 both from ``QuantStack/Wan2.2-T2V-A14B-GGUF``. A Wan 2.2 still is
 ``Wan-AI/Wan2.2-I2V-A14B-Diffusers`` with that guidance. Its experts are
-``Wan2.2-I2V-A14B-HighNoise-Q4_K_S.gguf`` and
-``Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf`` from
+``HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_S.gguf`` and
+``LowNoise/Wan2.2-I2V-A14B-LowNoise-Q4_K_S.gguf`` from
 ``QuantStack/Wan2.2-I2V-A14B-GGUF``.
 The Wan VAE defaults to ``float32``. Override with ``--vae`` and
 ``AutoencoderKLWan`` plus ``dtype=``. The VAE is not a ``--quantizer-map``
@@ -490,11 +490,11 @@ are text and keyframes. ref2va ``MiniMax-H3-ref2va-curve-Q4_0.gguf`` and
 ``minimax_h3_ref2va_pruned_int8_convrot`` are references. Image quants are
 ``minimax_h3_image_pruned-Q4_K_M.gguf`` and ``minimax_h3_image_pruned_int8_convrot``.
 Kandinsky 6 video is ``--model-type kandinsky6-video``, not Kandinsky 5.
-Lite distilled is ``Kandinsky-6.0-Lite-distill-5s-Diffusers``, 10 steps,
+Lite distilled is ``kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers``, 10 steps,
 guidance 1, audio, 864x480, 24 fps. Lite, full Lite, and Pro distilled are
-public. Pro ``Kandinsky-6.0-Pro-5s-Diffusers`` is gated and needs HF_TOKEN.
+public. Pro ``kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers`` is gated and needs HF_TOKEN.
 50 steps, guidance 5.
-Full Lite ``Kandinsky-6.0-Lite-5s-Diffusers`` is 50 steps, guidance 5. Its GGUF
+Full Lite ``kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers`` is 50 steps, guidance 5. Its GGUF
 is ``transformer-Q4_K.gguf`` from ``Teriks/Kandinsky-6.0-Lite-5s-quants`` and
 its INT8 is ``Kandinsky-6.0-Lite-5s-int8-convrot.safetensors`` from
 ``kabachuha/Kandinsky-6.0-Lite-5s-int8-convrot``. Both stay on that parent.
@@ -554,7 +554,7 @@ Flux.2 Klein, Qwen-Image, Z-Image, LTX-2, LTX-2.5, and Wan need no
 (public), 4096 is Klein 9B, and 6144 is Flux.2 dev. Z-Image base and Turbo
 share a shape, so a base GGUF still uses the Turbo module config. The parent
 is the checkpoint: ``Tongyi-MAI/Z-Image`` (guidance about 4, 28 to 50 steps)
-or ``Tongyi-MAI/Z-Image-Turbo`` (8 steps, guidance 0). Qwen-Image Edit uses
+or ``Tongyi-MAI/Z-Image-Turbo`` (9 steps, guidance 0). Qwen-Image Edit uses
 the Qwen-Image module. Layered is selected by ``addition_t_embedding``.
 Klein KV is width 4096, the Klein 9B module.
 

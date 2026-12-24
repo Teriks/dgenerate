@@ -26,8 +26,8 @@ config.model_type = ModelType.KREA2
 
 config.dtype = DataType.BFLOAT16
 config.transformer_uri = 'https://huggingface.co/realrebelai/KREA-2_GGUFs/blob/main/BASE/Krea-2-Base-Q4_K_M.gguf'
-config.inference_steps = [30]
-config.guidance_scales = [4]
+config.inference_steps = [28]
+config.guidance_scales = [4.5]
 config.output_size = (1024, 1024)
 
 config.prompts = [Prompt.parse('A small red fox reading a map beside a mossy forest stream, soft morning light')]

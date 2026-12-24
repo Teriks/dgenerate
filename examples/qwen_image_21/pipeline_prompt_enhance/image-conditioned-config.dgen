@@ -18,8 +18,8 @@ Qwen/Qwen-Image-2.1
 --model-type qwen-image-21 {{ optimization }}
 --dtype bfloat16
 --scheduler FlowMatchEulerDiscreteScheduler
---inference-steps 8
---guidance-scales 4
+--inference-steps 40
+--guidance-scales 1
 --qwen21-resolution 1024
 --image-seeds "../../media/man-fighting-pose.jpg"
 --pipeline-prompt-enhance

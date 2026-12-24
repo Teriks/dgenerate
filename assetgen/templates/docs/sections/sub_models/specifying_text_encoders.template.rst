@@ -110,6 +110,7 @@ Available encoder classes are:
 * ``CLIPTextModel``
 * ``CLIPTextModelWithProjection``
 * ``T5EncoderModel``
+* ``BertModel`` (Hunyuan-DiT)
 * ``UMT5EncoderModel`` (Wan)
 * ``DistillT5EncoderModel`` (see: `LifuWang/DistillT5 <https://huggingface.co/LifuWang/DistillT5>`_)
 * ``ChatGLMModel`` (Kolors)

@@ -577,6 +577,7 @@ Help Output
             * CLIPTextModel
             * CLIPTextModelWithProjection
             * T5EncoderModel
+            * BertModel (Hunyuan-DiT)
             * UMT5EncoderModel (Wan)
             * DistillT5EncoderModel (see: LifuWang/DistillT5)
             * ChatGLMModel (Kolors)
@@ -775,8 +776,8 @@ Help Output
             
             If you wish to load a weights file directly from disk, the simplest way is: --vae
             "AutoencoderKL;model=my_vae.safetensors", or with a dtype
-            "AutoencoderKL;model=my_vae.safetensors;dtype=float16". All loading arguments except "dtype" are
-            unused in this case and may produce an error message if used.
+            "AutoencoderKL;model=my_vae.safetensors;dtype=float16". All loading arguments except "dtype" and
+            "compile" are unused in this case and may produce an error message if used.
             
             "weight-name" selects one file in a Hugging Face repository or a folder. "subfolder" is the
             directory that contains that file: --vae
@@ -3426,7 +3427,7 @@ Help Output
             * DDPMScheduler
             * PNDMScheduler
             
-            For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
+            For SDXL and Kolors models, all schedulers are supported via native denoising_start/denoising_end.
             
             For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5
             Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported. --model-type minimax-h3-image does
@@ -3455,7 +3456,7 @@ Help Output
             * DDPMScheduler
             * PNDMScheduler
             
-            For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
+            For SDXL and Kolors models, all schedulers are supported via native denoising_start/denoising_end.
             
             For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5
             Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported. --model-type minimax-h3-image does
@@ -3599,7 +3600,7 @@ Install dgenerate:
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant)
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
@@ -3650,8 +3651,7 @@ Install dgenerate:
     pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu
+    # Intel Arc uses the XPU section.
 
     pipx install "dgenerate[xllamacpp]" ^
     --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
@@ -3695,8 +3695,7 @@ Install dgenerate:
     pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu
+    # Intel Arc uses the XPU section.
 
     pip install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu126/
 
@@ -3720,7 +3719,7 @@ a cloned repository like this:
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant)
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
@@ -3763,8 +3762,7 @@ a cloned repository like this:
     pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu
+    # Intel Arc uses the XPU section.
 
     pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
 
@@ -3864,7 +3862,7 @@ Install dgenerate
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant)
     # * bitsandbytes
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
     # * console_ui_vulkan (default Console UI preview on Linux; plays video and audio.
@@ -3916,8 +3914,7 @@ Install dgenerate
     pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu. AMD on Linux uses the ROCm section.
+    # AMD on Linux uses the ROCm section. Intel Arc uses the XPU section.
 
     pipx install "dgenerate[xllamacpp]" \
     --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
@@ -3956,8 +3953,7 @@ Install dgenerate
     pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu. AMD on Linux uses the ROCm section.
+    # AMD on Linux uses the ROCm section. Intel Arc uses the XPU section.
 
     pip3 install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu126/
 
@@ -4013,8 +4009,7 @@ virtual environment you can do so like this:
     pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
-    # https://download.pytorch.org/whl/xpu. AMD on Linux uses the ROCm section.
+    # AMD on Linux uses the ROCm section. Intel Arc uses the XPU section.
 
     pip3 install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
 
@@ -4108,7 +4103,7 @@ Install dgenerate
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant)
     # * bitsandbytes (needed for --quantizer bnb; sdnq is always installed)
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
     # * console_ui_vulkan (default Console UI preview; plays video and audio.
@@ -4173,7 +4168,8 @@ Linux with opencv-python-headless (libGL.so.1 issues)
 =====================================================
 
 This section applies if OpenCV cannot load ``libGL.so.1`` because your system
-is headless and you are using the ``ncnn`` extra.
+is headless. A default install already pulls ``opencv-python`` through
+``facexlib``. The ``ncnn`` extra pulls the same package again.
 
 If you can install system packages, install these: ``libgl1 libglib2.0-0``
 
@@ -4196,8 +4192,9 @@ then reinstall ``opencv-python-headless``.
     pip install opencv-python-headless~=5.0.0.93
 
 
-This workaround is needed because ``ncnn`` depends on ``opencv-python`` and pip
-gives no way to prevent it from being installed when installing from a wheel.
+This workaround is needed because ``facexlib`` and ``ncnn`` depend on
+``opencv-python``, and pip gives no way to prevent that wheel from being
+installed.
 
 ``opencv-python`` expects you to probably have a window manager and GL, maybe mesa.
 
@@ -4267,7 +4264,7 @@ global python site packages.
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant; the PyPI wheel is the Metal build on macOS)
     # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
@@ -4332,7 +4329,7 @@ of your own creation.
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant; the PyPI wheel is the Metal build on macOS)
     # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
@@ -4390,6 +4387,8 @@ Make sure you select a GPU runtime for your notebook, such as the T4 runtime.
     # https://download.pytorch.org/whl/cu130
     # CUDA 12.6 through 12.9 uses https://download.pytorch.org/whl/cu126
     # Extras combine inside the brackets, for example dgenerate[ncnn,xllamacpp]==6.0.0
+    # The xllamacpp extra installs the CPU PyPI wheel. A Colab GPU runtime needs
+    # the CUDA xllamacpp reinstall from the Linux CUDA instructions.
     !source /content/.venv/bin/activate; pip install dgenerate==6.0.0 --extra-index-url https://download.pytorch.org/whl/cu132
 
 4.) Finally you can run dgenerate, you must prefix all calls to dgenerate with an activation of the virtual environment, as
@@ -4439,6 +4438,12 @@ Note that the ``pip`` executable may be named ``pip3`` on some systems.
     # Any of those names combine inside the brackets.
 
     pip install "dgenerate[ncnn,console_ui_vulkan] @ git+https://github.com/Teriks/dgenerate@BRANCH_NAME" --extra-index-url https://download.pytorch.org/whl/cu132
+
+``pip install dgenerate[xllamacpp]`` installs the PyPI xllamacpp wheel, which is
+CPU-only on Linux and Windows. CUDA, ROCm, and Vulkan builds use the same
+package name on other indexes, so a second
+``pip install --force-reinstall --no-deps --index-url ... xllamacpp==...``
+is required. The Windows, Linux, and ROCm install sections show that command.
 
 
 ``pipx install`` accepts the same package specifiers. Pass the index URL inside ``--pip-args``,
@@ -4695,9 +4700,13 @@ and the ``resize``, ``aspect``, and ``align`` arguments of the image seed are ig
 Latents can be generated by using the
 option ``--image-format`` with the value ``pt``, ``pth``,  or ``safetensors``.
 
-These latents will be decoded by the receiving VAE and used as the img2img input.
+These latents will be decoded by the receiving VAE and used as the img2img input,
+or as the condition image on model types that take the seed as a condition.
 ``--output-size`` and ``--seed-image-processors`` are applied to the decoded image.
-``--model-type upscaler-x2`` uses the latents directly, without a VAE decode. For passing raw latents without a VAE decode, see: `Latents Interchange`_ for details.
+``--model-type upscaler-x2`` uses the latents directly, without a VAE decode.
+Decode is also skipped when the pipeline supports native denoising start and
+``--denoising-start`` is greater than 0. Qwen-Image Layered does not accept
+latent seeds. For passing raw latents without a VAE decode, see: `Latents Interchange`_ for details.
 
 Latent ``img2img`` input is not supported for ``--model-type s-cascade`` as Stable Cascade
 cannot perform traditional ``img2img``, and will result in an error if attempted. Latent input
@@ -5185,9 +5194,11 @@ steps.
 Hunyuan opening still
 ~~~~~~~~~~~~~~~~~~~~~
 
-With no image seed, a prompt generates a clip from noise. With one still in
-``--image-seeds``, that image is the opening frame. A video seed, more than
-one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
+With no image seed, a prompt generates a clip from noise on a T2V checkpoint.
+An opening still needs an I2V checkpoint. With one still in ``--image-seeds``,
+that image is the opening frame. A T2V checkpoint with an image seed is an
+error. A video seed, more than one reference, ``last-frame=``, and the Wan
+VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
 are aligned down to a multiple of 16. With an opening still, the pipeline picks
@@ -5209,8 +5220,11 @@ original-layout checkpoints and Musubi ``lora_unet_`` files. A ComfyUI quantized
 transformer keeps those adapters active instead of fusing them into the packed
 weights.
 
-The examples use ``bfloat16``, sequential CPU offload, 50 steps, and an
-``848x480`` canvas. Sequential offload reduces peak GPU memory by moving
+The T2V examples use ``bfloat16``, sequential CPU offload, 50 steps, and an
+``848x480`` canvas. The I2V example also sets ``--output-size 848x480``, but
+that size resizes the opening still. The pipeline then picks the clip canvas
+from the still and the checkpoint ``target_size``.
+Sequential offload reduces peak GPU memory by moving
 components between CPU and GPU. ``--model-cpu-offload`` and
 ``--model-group-offload`` are also available. ``--torch-compile`` compiles
 the repeated transformer blocks. The first run can take longer while
@@ -6498,11 +6512,11 @@ These ``--model-type`` values are the later flow-matching image models:
 
 The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family. ``flux3`` has no section below. See `examples/flux3 <https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/flux3>`_.
 
-The prompt is encoded with a chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
+Most of these models encode the prompt with a chat template. MiniMax-H3-Image tokenizes the prompt verbatim, with no chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
 Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``.
 
-LoRAs use ``--loras`` and fuse the same way as Flux.1.
+LoRAs use ``--loras`` and fuse the same way as Flux.1, except HunyuanImage 2.1, the HunyuanImage 2.1 refiner, and MiniMax-H3-Image, which have no LoRA loader.
 
 :ref:`specifying-a-transformer` replaces the diffusion transformer, including a ``.gguf`` file. See :ref:`gguf-checkpoints`.
 
@@ -6535,7 +6549,7 @@ Generated images are under `examples/adetailer/post_processor <examples/adetaile
 
 ``--model-cpu-offload``, ``--model-sequential-offload``, and ``--model-group-offload`` are mutually exclusive.
 
-Group offload keeps weights in CPU memory, so the pipeline cache still counts them. BitsAndBytes, SDNQ, and other quantized modules stay where they were loaded.
+Group offload keeps weights in CPU memory, so the pipeline cache still counts them. Packed BitsAndBytes, SDNQ, and GGUF modules are not hooked, but they are moved to the execution device. Only 8-bit bitsandbytes stays where it was loaded.
 
 ``--torch-compile`` compiles the repeated transformer blocks. Quantized weights stay eager, and dgenerate warns.
 
@@ -6636,7 +6650,7 @@ A negative prompt is optional. Classifier-free guidance is on when guidance is g
 
 ``--z-image-cfg-normalization`` turns on CFG normalization. ``--z-image-cfg-truncation`` replaces the default of ``1``, which applies guidance for the whole schedule. Each is one value. Omitting one leaves the pipeline default, and it does not multiply the number of images. Z-Image Omni uses these same flags.
 
-* Turbo: ``Tongyi-MAI/Z-Image-Turbo``. 8 steps, ``--guidance-scales 0``. Public.
+* Turbo: ``Tongyi-MAI/Z-Image-Turbo``. 9 steps (8 DiT forwards), ``--guidance-scales 0``. Public.
 * Base: ``Tongyi-MAI/Z-Image``. Public. Guidance around 4, and 28 to 50 steps.
   The 2-step LoRA is a normal ``--loras`` load, not a new model type:
 
@@ -6659,7 +6673,7 @@ Do not pass ``--quantizer sdnq`` to that checkpoint. That quantizes again. A ful
 
 A GGUF transformer stays on ``--model-type z-image``. The parent repository supplies the text encoder and VAE.
 
-Base and Turbo share one transformer shape, so a base GGUF still uses the Turbo module config. Sampling stays with the checkpoint: Turbo is 8 steps and guidance 0, base is the longer schedule.
+Base and Turbo share one transformer shape, so a base GGUF still uses the Turbo module config. Sampling stays with the checkpoint: Turbo is 9 steps and guidance 0, base is the longer schedule.
 
 See `examples/z_image <https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/z_image>`_.
 
@@ -6776,7 +6790,7 @@ The two checkpoints use different sampling defaults:
 * ``krea/Krea-2-Raw`` uses 28 steps and guidance 4.5. A negative prompt goes after ``;`` in the prompt.
 * ``krea/Krea-2-Turbo`` is distilled. It uses 8 steps and guidance 0. It does not take a negative prompt. Use those short-step settings, not the Raw defaults.
 
-``--output-size`` in the examples is a square 1024 image.
+The Raw, Turbo, LoRA, and cooperative-denoising examples set ``--output-size 1024``. The GGUF transformer example omits it, and this family still defaults to 1024.
 
 Krea 2 supports transformer LoRAs and a GGUF transformer with ``--transformer``. It also supports PyTorch latent output and input, and FlowMatch cooperative denoising. The cooperative-denoising example uses the Raw model.
 
@@ -7045,10 +7059,10 @@ allowing for creative combinations and enhanced control over the generation proc
 
 In addition to this, latents can also be passed into the ``--image-seeds`` arguments ``img2img``
 position, and they will be decoded by the receiving VAE (converted back into an image) prior
-to use. This works for every model type listed below except Qwen-Image Layered, and for
-MiniMax-H3-Image. For models that take
-the image as a condition, such as Qwen-Image 2.1 and the HunyuanImage 2.1 refiner, the decoded
-image is the condition image.
+to use. This works for every model type listed below except Qwen-Image Layered.
+MiniMax-H3-Image is included. For models that take the image as a condition,
+such as Qwen-Image 2.1 and the HunyuanImage 2.1 refiner, the decoded image is
+the condition image.
 
 Supported Model Types:
 
@@ -8478,6 +8492,7 @@ VAEs are supported for these model types:
     * ``--model-type sdxl-pix2pix``
     * ``--model-type kolors``
     * ``--model-type sd3``
+    * ``--model-type sd3-pix2pix``
     * ``--model-type flux``
     * ``--model-type flux-fill``
     * ``--model-type flux-kontext``
@@ -10143,6 +10158,9 @@ selects task and resolution.
   ``krea/Krea-2-Raw``, or Turbo when the file name says turbo.
 * Kandinsky 5 video is recognized from ``visual_transformer_blocks``. Hidden
   width 1792 is Lite and 4096 is Pro.
+* Kandinsky 5 image is recognized from the same ``visual_transformer_blocks``
+  check when the hidden width is 2560. The patch embedding then selects
+  text-to-image or image-to-image.
 * Kandinsky 6 is recognized from its audio embedder. The same two widths select
   ``kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers`` and
   ``kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers``.
@@ -10740,6 +10758,8 @@ ControlNet models are supported for these model types:
     * ``--model-type minimax-h3-video`` (one MiniMax-H3 Fun control branch, see :ref:`video-generation`)
 
 You can provide a huggingface repository slug / blob link, .pt, .pth, .bin, .ckpt, or .safetensors files.
+MiniMax-H3-Video loads one weights file. A folder or repository needs ``weight-name=``.
+That model accepts ``scale`` and ``quantizer``. It rejects ``start``, ``end``, ``mode``, and ``compile``.
 
 Control images for the ControlNets can be provided using ``--image-seeds``
 
@@ -10776,7 +10796,8 @@ Arguments pertaining to the loading of each ControlNet model specified with ``--
 declared in the same way as when using ``--vae`` with the addition of a ``scale`` argument.
 
 Available arguments are: ``scale``, ``start``, ``end``, ``mode``, ``revision``, ``variant``, ``subfolder``,
-``weight-name``, ``dtype``, ``quantizer``, and ``compile``
+``weight-name``, ``dtype``, ``quantizer``, and ``compile``.
+``minimax-h3-video`` accepts ``scale`` and ``quantizer`` only.
 
 Most named arguments apply to loading from a huggingface repository or folder
 that may or may not be a local git repository on disk. When loading directly from a .safetensors file
@@ -10984,10 +11005,9 @@ Here is an example making use of ``depth`` and ``openpose``:
     # or dgenerate will throw a relevant error, the only URI arguments
     # that can vary are "mode", "scale", "start", and "end".
 
-    # The "start" and "end" arguments can be used with the first specification.
-    # Only the "start" and "end" values from the first specification are used
-    # and any further specifications are ignored.  These values apply to
-    # the ControlNet model globally, (technically it is one model being used)
+    # Each ControlNet URI can set its own "start" and "end" values.
+    # The main txt2img path passes every URI's start and end to the pipeline.
+    # The ADetailer and refiner paths use the first specification only.
 
     # The "scale" argument can be applied per "mode", to indicate the amount
     # that particular mode contributes to guidance
@@ -11466,6 +11486,7 @@ Available encoder classes are:
 * ``CLIPTextModel``
 * ``CLIPTextModelWithProjection``
 * ``T5EncoderModel``
+* ``BertModel`` (Hunyuan-DiT)
 * ``UMT5EncoderModel`` (Wan)
 * ``DistillT5EncoderModel`` (see: `LifuWang/DistillT5 <https://huggingface.co/LifuWang/DistillT5>`_)
 * ``ChatGLMModel`` (Kolors)
@@ -14542,7 +14563,8 @@ Kandinsky 5, HunyuanImage 2.1, or MiniMax-H3-Image.
     
         The secondary prompt option for Flux --second-prompts is supported by this prompt weighter.
     
-        Flux does not support negative prompting in either prompt.
+        Flux.1 and Flux Kontext accept a negative prompt when the pipeline exposes negative embeddings. Flux Fill
+        does not.
     
     ==============================================================================================================
 
@@ -14983,8 +15005,10 @@ Here is an example of ``img2img`` usage:
     --output-path batching \
     --prompts "A detailed view of the planet mars"
 
-    # The --batch-size must be divisible by the number of provided images
-    # this results in 4 images being produced, 2 variations of each input image
+    # If --batch-size does not divide evenly by the number of provided images,
+    # dgenerate sets the batch size to the image count and warns.
+    # This example uses a batch size of 4, which produces 4 images:
+    # 2 variations of each input image
 
     dgenerate sd2-community/stable-diffusion-2 \
     --inference-steps 30 \
@@ -15190,7 +15214,8 @@ Multiple controlnet images, and input image batching
 The ``--*-image-processors`` options have a special additional syntax, which is used to
 describe which processor or processor chain is affecting which input image in an
 ``--image-seeds`` specification. The exceptions are ``--last-frame-image-processors`` and the
-``--wan-*-image-processors`` options, which only accept one chain.
+``--wan-*-image-processors`` options, which only accept one chain. Video models
+also accept only one control or mask processor chain.
 
 For instance, if you have multiple control guidance images, and multiple controlnets which are going
 to use those images, or frames etc. and you want to process each guidance image with a separate
@@ -15329,7 +15354,9 @@ Processing Img2Img Latents
 --------------------------
 
 When using latents as ``img2img`` input, they will be decoded by the receiving VAE, for
-this usage you should use ``--img2img-latents-processors``.
+this usage you should use ``--img2img-latents-processors``. Decode is skipped for
+``--model-type upscaler-x2``, and when the pipeline supports native denoising start
+and ``--denoising-start`` is greater than 0.
 
 There is a separate option for this use, as latents can be used for ``img2img`` input and
 as raw latents input simultaneously if desired.
@@ -15609,10 +15636,10 @@ Overview of specifying ``image-process`` inputs and outputs
     # image-process on an image with no other arguments writes a copy at the same
     # size, because --align defaults to 1, meaning no alignment
 
-    # More file formats than .png are supported for static image output, all
+    # More file formats than .png are supported for static image output. All
     # extensions mentioned in the image-process --help documentation for --frame-format
-    # are supported, the supported formats are identical to that mentioned in the --image-format
-    # option help section of dgenerate's --help output
+    # are supported. Those are the static image formats. Tensor formats such as
+    # pt, pth, and safetensors belong to dgenerate --image-format, not image-process.
 
     # my_file.png -> my_file_processed_1.png
 
@@ -15732,7 +15759,7 @@ which can be read by this sub-command.
 Alternatively, you can use the dgenerate option ``--output-metadata`` to write the metadata directly to the image file,
 which can then be read out of the PNG metadata (DgenerateConfig), or EXIF UserComment if you are using jpeg.
 
-This sub-command supports PNG and JPEG files only.
+This sub-command can read any supported input image format. Output is PNG or JPEG only.
 
 This sub-command also exists as the config directive: ``\auto1111_metadata``.
 
@@ -17182,8 +17209,8 @@ Full Flux.2, Flux.2 Klein KV, Z-Image Omni, Qwen-Image Layered, and Qwen
 edit-plus are not supported because they have no inpaint pipeline. DeepFloyd
 is not supported either. Qwen guidance in the adetailer processor is true
 CFG, the same value as ``--guidance-scales``. Flux.2 Klein has no negative
-prompt. With Flux.2 Klein, Z-Image, and Qwen-Image models, a detection crop is
-aligned to a multiple of 16 before the inpaint call.
+prompt. With Flux.2 Klein, Z-Image, Qwen-Image, and Qwen-Image Edit, a detection
+crop is aligned to a multiple of 16 before the inpaint call.
 
 dgenerate's adetailer implementation can be used to very selectively detail specific detections, the
 implementation includes features that allow using different prompts and settings on different faces / hands in
@@ -17654,14 +17681,16 @@ generating masks.
 This can be used to determine what is being classified in an image when
 preparing to use the ``adetailer`` image processor.
 
-The detection behavior mimics that of the ``adetailer`` image processor
-and adetailer pipeline mode.
+The detection behavior follows the ``adetailer`` image processor and
+adetailer pipeline mode. The ``yolo`` and ``yolo-sam`` processors also drop
+boxes smaller than 3x3 after class and index filtering. The adetailer
+detector does not apply that tiny-box filter.
 
 This processor also supports generating black and white masks from
-detections, in an identical way to the ``adetailer`` image processor's
-internal inpaint mask generation, minus the gaussian blur and dilation
-steps, which can be applied using separate image processors and image
-processor chaining if desired.
+detections. Blur and dilation are separate from the ``adetailer`` image
+processor's internal mask generation and can be applied with later
+processors. Because ``yolo`` drops boxes smaller than 3x3, the remaining
+mask set can differ from adetailer.
 
 .. code-block:: text
 
@@ -18338,9 +18367,11 @@ There are a few ways to utilize quantization with dgenerate, the easiest
 way being the ``--quantizer`` and ``--quantizer-map`` arguments.
 
 The ``--quantizer`` argument takes a dgenerate quantizer URI to define
-the quantization backend and settings, and applies the quantization
-pre-process to the unet/transformer, and all text encoders of the
-diffusion pipeline as it loads.
+the quantization backend and settings. On an image pipeline it quantizes
+the UNet or transformer and every text encoder as the pipeline loads.
+On a video pipeline the default set also includes ``transformer_2``,
+``transformer_ref``, ``image_encoder``, and ``connectors`` when those
+modules are present. ``--quantizer-map`` replaces that default set.
 
 When ``--loras`` and ``--quantizer`` are used together, the LoRAs stay active on
 the quantized weights, and no fused copy is cached. Add ``--lora-disk-fuse`` to fuse
@@ -19695,7 +19726,7 @@ The ``\templates_help`` output from the above example is:
             Value: []
         Name: "last_seeds"
             Type: collections.abc.Sequence[int]
-            Value: [21738973394934]
+            Value: [32490567306325]
         Name: "last_seeds_to_images"
             Type: <class 'bool'>
             Value: False
@@ -22335,8 +22366,11 @@ directly.
 Hugging Face Cache
 ------------------
 
-Files downloaded from huggingface by the diffusers/huggingface_hub library will be cached under
-``~/.cache/huggingface/``, on Windows this equates to ``%USERPROFILE%\.cache\huggingface\``.
+Files downloaded from huggingface by the diffusers/huggingface_hub library are cached under
+``HF_HOME`` when that variable is set. Otherwise the cache is
+``$XDG_CACHE_HOME/huggingface`` when ``XDG_CACHE_HOME`` is set, and
+``~/.cache/huggingface/`` when it is not. On Windows, with those variables unset,
+that default is ``%USERPROFILE%\.cache\huggingface\``.
 
 This is controlled by the environmental variable ``HF_HOME``
 
@@ -22379,7 +22413,8 @@ Torch Compile
 VAE decoder blocks. The first use of each waits while the graph builds. A
 later change of resolution or frame count compiles once more, then reuses
 that graph. A compiled pipeline and an eager pipeline are separate cache
-entries. TorchDynamo, Inductor, and Triton stay quiet unless ``-v`` is
+entries, and a compiled run does not leave compiled modules in the component
+caches used by a later eager run. TorchDynamo, Inductor, and Triton stay quiet unless ``-v`` is
 set. Compile errors still print.
 
 Module names on ``--torch-compile`` choose which components are compiled.

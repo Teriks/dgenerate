@@ -778,6 +778,14 @@ def _run_side(source: str, work: Path, which: str, **transpile_options):
         return 0
 
     def fake_run(self):
+        # Relaxed scripts leave a RenderLoopConfig on the loop. The config
+        # interpreter replaces that with parsed arguments, which adds
+        # plugin_module_paths, verbose, and global_config to templates_help.
+        if not isinstance(self.config, dgenerate.arguments.DgenerateArguments):
+            promoted = dgenerate.arguments.DgenerateArguments()
+            for name in _snapshot(self.config):
+                setattr(promoted, name, getattr(self.config, name))
+            self.config = promoted
         trace.invoke(self.config)
         _plant(self)
 
@@ -821,9 +829,12 @@ def _config_failed(events) -> bool:
     return False
 
 
-def _restore_plugins(saved):
+def _restore_plugins(saved, saved_absolute=None):
     plugin.PLUGIN_PATHS.clear()
     plugin.PLUGIN_PATHS.update(saved)
+    if saved_absolute is not None:
+        plugin._PLUGIN_PATH_ABSOLUTE.clear()
+        plugin._PLUGIN_PATH_ABSOLUTE.update(saved_absolute)
 
 
 def compare(source: str, work: Path, **transpile_options):
@@ -834,6 +845,7 @@ def compare(source: str, work: Path, **transpile_options):
     ``transpile_options`` are passed to ``transpile`` for the script side.
     """
     saved_plugins = set(plugin.PLUGIN_PATHS)
+    saved_absolute = dict(plugin._PLUGIN_PATH_ABSOLUTE)
     try:
         try:
             config_events = _run_side(source, work, 'config')
@@ -850,7 +862,7 @@ def compare(source: str, work: Path, **transpile_options):
         except Exception:
             return traceback.format_exc().splitlines()[-1]
     finally:
-        _restore_plugins(saved_plugins)
+        _restore_plugins(saved_plugins, saved_absolute)
 
 
 def main(echo=True):
@@ -883,6 +895,39 @@ _STUBBED = {
 }
 
 
+def _stub_image_process(argv):
+    """Copy the input media to ``-o`` so later size checks can read the file."""
+    args = [str(arg) for arg in argv]
+    if any(arg in ('-h', '--help') for arg in args):
+        return 0
+    output = None
+    inputs = []
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in ('-o', '--output') and index + 1 < len(args):
+            output = args[index + 1]
+            index += 2
+            continue
+        if arg.startswith('-'):
+            index += 1
+            continue
+        inputs.append(arg)
+        index += 1
+    if output:
+        source = next((path for path in inputs if os.path.isfile(path)), None)
+        if source:
+            parent = os.path.dirname(output)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            shutil.copyfile(source, output)
+            _STUBBED_OUTPUTS.append(output)
+    return 0
+
+
+_STUBBED_OUTPUTS = []
+
+
 def run_examples(echo=True, **transpile_options):
     import dgenerate.batchprocess.configrunnerbuiltins as builtins_module
 
@@ -892,12 +937,16 @@ def run_examples(echo=True, **transpile_options):
     original_download = builtins_module.download
     original_init = configrunner.ConfigRunner.__init__
     builtins_module.download = lambda *_args, **_kwargs: str(IMAGE)
+    saved_civit = os.environ.pop('CIVIT_AI_TOKEN', None)
+    _STUBBED_OUTPUTS.clear()
 
     def init(self, *args, **kwargs):
         original_init(self, *args, **kwargs)
         for name in list(self.directives):
             if name in _STUBBED:
                 def run(argv, directive_name=name):
+                    if directive_name == 'image_process':
+                        return _stub_image_process(argv)
                     return 0
                 self.directives[name] = run
 
@@ -926,6 +975,14 @@ def run_examples(echo=True, **transpile_options):
     finally:
         configrunner.ConfigRunner.__init__ = original_init
         builtins_module.download = original_download
+        if saved_civit is not None:
+            os.environ['CIVIT_AI_TOKEN'] = saved_civit
+        for output in _STUBBED_OUTPUTS:
+            try:
+                os.remove(output)
+            except OSError:
+                pass
+        _STUBBED_OUTPUTS.clear()
     if echo:
         print(f'examples {len(files)} broken {len(broken)}')
     return broken

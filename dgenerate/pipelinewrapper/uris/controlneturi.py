@@ -149,9 +149,16 @@ class ControlNetUri:
     @property
     def scale(self) -> float:
         """
-        ControlNet guidance scale
+        ControlNet guidance scale.
+
+        An omitted ``scale=`` is 0.75 for Z-Image, matching the pipeline
+        default, and 1.0 for every other model type.
         """
-        return self._scale
+        if self._scale is not None:
+            return self._scale
+        if _enums.model_type_is_z_image(self._model_type):
+            return 0.75
+        return 1.0
 
     @property
     def start(self) -> float:
@@ -200,7 +207,7 @@ class ControlNetUri:
                  subfolder: _types.OptionalPath,
                  weight_name: _types.OptionalName = None,
                  dtype: _enums.DataType | str | None = None,
-                 scale: float = 1.0,
+                 scale: float | None = None,
                  start: float = 0.0,
                  end: float = 1.0,
                  mode: int | str | FluxControlNetUnionUriModes | SDXLControlNetUnionUriModes | None = None,
@@ -472,7 +479,7 @@ class ControlNetUri:
             r = _controlnet_uri_parser.parse(uri)
 
             dtype = r.args.get('dtype')
-            scale = r.args.get('scale', 1.0)
+            scale = r.args.get('scale', None)
             start = r.args.get('start', 0.0)
             end = r.args.get('end', 1.0)
             mode = r.args.get('mode', None)
@@ -483,11 +490,12 @@ class ControlNetUri:
                     f'Torch ControlNet "dtype" must be {", ".join(supported_dtypes)}, '
                     f'or left undefined, received: {dtype}')
 
-            try:
-                scale = float(scale)
-            except ValueError:
-                raise _exceptions.InvalidControlNetUriError(
-                    f'Torch ControlNet "scale" must be a floating point number, received: {scale}')
+            if scale is not None:
+                try:
+                    scale = float(scale)
+                except ValueError:
+                    raise _exceptions.InvalidControlNetUriError(
+                        f'Torch ControlNet "scale" must be a floating point number, received: {scale}')
 
             try:
                 start = float(start)

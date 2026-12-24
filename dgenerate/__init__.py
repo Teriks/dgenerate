@@ -596,6 +596,9 @@ def _run_init_dgen(runner):
         dgenerate.messages.log(f'Error processing init config: {str(e).strip()}',
                              level=dgenerate.messages.DEBUG)
 
+    # init.dgen shares this runner. User configs should report their own line numbers.
+    runner._current_line = 0
+
     # is_offline_mode() covers a variable set before startup, which was applied by main()
     if _offline_mode_variable() or is_offline_mode():
         enable_offline_mode()

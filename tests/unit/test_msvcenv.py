@@ -28,6 +28,7 @@ class TestMsvcEnv(unittest.TestCase):
 
         def run(args, **kwargs):
             calls.append(args)
+            self.assertIs(kwargs.get('stdin'), subprocess.DEVNULL)
             if isinstance(args, list) and str(args[0]).endswith('vswhere.exe'):
                 return subprocess.CompletedProcess(args, 0, stdout=install.encode('utf-8'))
             return subprocess.CompletedProcess(

@@ -50,6 +50,15 @@ class _ImageProcessUnknownArgumentError(Exception):
     pass
 
 
+def _type_frame_format(val):
+    val = val.lower()
+    supported = _mediaoutput.get_supported_static_image_formats()
+    if val not in supported:
+        raise argparse.ArgumentTypeError(
+            f'Must be one of {_textprocessing.oxford_comma(supported, "or")}')
+    return val
+
+
 def _type_align(val):
     try:
         val = int(val)
@@ -124,7 +133,7 @@ def _create_arg_parser(prog, description):
         output are equal to those listed under --frame-format."""))
 
     actions.append(parser.add_argument(
-        '-ff', '--frame-format', default='png', type=_arguments._type_image_format,
+        '-ff', '--frame-format', default='png', type=_type_frame_format,
         help=f'Image format for animation frames. '
              f'Must be one of: {_textprocessing.oxford_comma(_mediaoutput.get_supported_static_image_formats(), "or")}.'))
 

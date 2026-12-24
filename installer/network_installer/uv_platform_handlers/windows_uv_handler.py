@@ -618,8 +618,8 @@ class WindowsPlatformHandler(BasePlatformHandler):
     def _remove_from_path(self):
         """Remove from Windows PATH using registry."""
         try:
-            scripts_dir_str = str(self.scripts_dir)
-            self.log_callback(f"Removing {scripts_dir_str} from system PATH...")
+            bin_dir_str = str(self.bin_dir)
+            self.log_callback(f"Removing {bin_dir_str} from system PATH...")
 
             # Open the user environment variables registry key
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
@@ -637,20 +637,20 @@ class WindowsPlatformHandler(BasePlatformHandler):
                 # Remove our directory from PATH
                 path_parts = [p.strip() for p in current_path.split(os.pathsep) if p.strip()]
 
-                if scripts_dir_str in path_parts:
-                    path_parts.remove(scripts_dir_str)
+                if bin_dir_str in path_parts:
+                    path_parts.remove(bin_dir_str)
                     new_path = os.pathsep.join(path_parts)
 
                     # Set the new PATH value
                     winreg.SetValueEx(key, 'PATH', 0, winreg.REG_EXPAND_SZ, new_path)
 
-                    self.log_callback(f"✓ Removed {scripts_dir_str} from system PATH")
+                    self.log_callback(f"✓ Removed {bin_dir_str} from system PATH")
 
                     # Notify the system of the environment change
                     self._broadcast_environment_change()
 
                 else:
-                    self.log_callback(f"Directory {scripts_dir_str} not found in PATH")
+                    self.log_callback(f"Directory {bin_dir_str} not found in PATH")
 
         except Exception as e:
             self.log_callback(f"Error removing from Windows PATH: {e}")
@@ -833,9 +833,9 @@ class WindowsPlatformHandler(BasePlatformHandler):
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Environment', 0, winreg.KEY_READ) as key:
                 try:
                     current_path, _ = winreg.QueryValueEx(key, 'PATH')
-                    scripts_dir_str = str(self.scripts_dir)
+                    bin_dir_str = str(self.bin_dir)
 
-                    if scripts_dir_str in current_path:
+                    if bin_dir_str in current_path:
                         self.log_callback("✓ PATH verification successful - dgenerate is now available globally")
                         self.log_callback("  You can run 'dgenerate' from any new command prompt")
                     else:

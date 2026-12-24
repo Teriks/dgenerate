@@ -76,7 +76,8 @@ class SdEmbedPromptWeighter(_promptweighter.PromptWeighter):
 
     The secondary prompt option for Flux --second-prompts is supported by this prompt weighter.
 
-    Flux does not support negative prompting in either prompt.
+    Flux.1 and Flux Kontext accept a negative prompt when the pipeline
+    exposes negative embeddings. Flux Fill does not.
     """
 
     NAMES = ['sd-embed']

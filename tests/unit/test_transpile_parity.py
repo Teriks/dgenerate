@@ -55,6 +55,7 @@ class TestTranspileParity(unittest.TestCase):
         # missing module fails both sides the same way. Restore afterwards so
         # the rest of the suite does not try to import those names.
         saved = set(plugin.PLUGIN_PATHS)
+        saved_absolute = dict(plugin._PLUGIN_PATH_ABSOLUTE)
         try:
             for mode in MODES:
                 with self.subTest(mode=_mode_label(mode)):
@@ -66,7 +67,7 @@ class TestTranspileParity(unittest.TestCase):
                         ),
                     )
         finally:
-            parity._restore_plugins(saved)
+            parity._restore_plugins(saved, saved_absolute)
 
 
 if __name__ == '__main__':

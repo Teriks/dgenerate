@@ -167,8 +167,11 @@ class IPAdapterUri:
                 else:
                     ip_adapter_uri = uris[0]
 
-                models = ip_adapter_uri.model
-                subfolders = ip_adapter_uri.subfolder
+                models = _hfhub.download_non_hf_slug_model(
+                    ip_adapter_uri.model,
+                    local_files_only=local_files_only,
+                    auth_token=auth_token)
+                subfolders = ip_adapter_uri.subfolder if ip_adapter_uri.subfolder is not None else '.'
                 weight_names = ip_adapter_uri.weight_name
                 revision = ip_adapter_uri.revision
             else:

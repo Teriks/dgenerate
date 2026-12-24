@@ -63,7 +63,10 @@ class GenerationArguments(_types.SetFromMixin):
 
     second_model_scheduler_uri: _types.OptionalUri = None
     """
-    SDXL refiner / Stable Cascade Decoder scheduler URI, if not specified, defaults to :py:attr:`GenerationArguments.scheduler_uri`
+    SDXL refiner / Stable Cascade Decoder scheduler URI. If not specified, those
+    secondary models default to :py:attr:`GenerationArguments.scheduler_uri`.
+    ``--model-type minimax-h3-video`` uses this field as the audio scheduler and
+    does not inherit ``--scheduler``.
     """
 
     prompt_weighter_uri: _types.OptionalUri = None

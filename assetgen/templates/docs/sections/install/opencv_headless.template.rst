@@ -2,7 +2,8 @@ Linux with opencv-python-headless (libGL.so.1 issues)
 =====================================================
 
 This section applies if OpenCV cannot load ``libGL.so.1`` because your system
-is headless and you are using the ``ncnn`` extra.
+is headless. A default install already pulls ``opencv-python`` through
+``facexlib``. The ``ncnn`` extra pulls the same package again.
 
 If you can install system packages, install these: ``libgl1 libglib2.0-0``
 
@@ -25,8 +26,9 @@ then reinstall ``opencv-python-headless``.
     pip install opencv-python-headless~=@COMMAND_OUTPUT[{"command": "python ../../../../scripts/get_cur_headless_opencv_ver.py", "block":false}]
 
 
-This workaround is needed because ``ncnn`` depends on ``opencv-python`` and pip
-gives no way to prevent it from being installed when installing from a wheel.
+This workaround is needed because ``facexlib`` and ``ncnn`` depend on
+``opencv-python``, and pip gives no way to prevent that wheel from being
+installed.
 
 ``opencv-python`` expects you to probably have a window manager and GL, maybe mesa.
 

@@ -47,7 +47,9 @@ Processing Img2Img Latents
 --------------------------
 
 When using latents as ``img2img`` input, they will be decoded by the receiving VAE, for
-this usage you should use ``--img2img-latents-processors``.
+this usage you should use ``--img2img-latents-processors``. Decode is skipped for
+``--model-type upscaler-x2``, and when the pipeline supports native denoising start
+and ``--denoising-start`` is greater than 0.
 
 There is a separate option for this use, as latents can be used for ``img2img`` input and
 as raw latents input simultaneously if desired.

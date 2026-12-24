@@ -25,6 +25,22 @@ class TestImageSeedParser(unittest.TestCase):
             _mi.parse_image_seed_uri('examples/media/earth.jpg;floyd=not_found')
         self.assertIn('not_found', str(e.exception))
 
+    def test_tensor_files_are_rejected_for_pixel_slots(self):
+        import tempfile
+        import torch
+
+        with tempfile.TemporaryDirectory() as directory:
+            tensor = f'{directory}/latents.pt'
+            torch.save(torch.ones(1, 4, 8, 8), tensor)
+            for uri in (
+                    f'examples/media/earth.jpg;control={tensor}',
+                    f'examples/media/earth.jpg;mask={tensor}',
+                    f'examples/media/earth.jpg;floyd={tensor}'):
+                with self.subTest(uri=uri):
+                    with self.assertRaises(_mi.ImageSeedError) as raised:
+                        _mi.parse_image_seed_uri(uri)
+                    self.assertIn('tensor file', str(raised.exception))
+
     def test_vace_mask_without_seed_image(self):
         parsed = _mi.parse_image_seed_uri(
             'control=examples/media/rickroll-roll.gif;'

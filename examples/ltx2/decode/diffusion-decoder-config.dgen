@@ -16,7 +16,7 @@
     \exit
 {% endif %}
 
-{% if not have_cuda() or gpu_memory_gib < 16 %}
+{% if not have_cuda() or gpu_memory_gib < 15.5 %}
     \print Skipping the LTX diffusion decoder example. It needs a CUDA GPU with at least 16 GiB.
     \exit
 {% endif %}

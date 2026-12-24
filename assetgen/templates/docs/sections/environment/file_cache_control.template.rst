@@ -72,8 +72,11 @@ directly.
 Hugging Face Cache
 ------------------
 
-Files downloaded from huggingface by the diffusers/huggingface_hub library will be cached under
-``~/.cache/huggingface/``, on Windows this equates to ``%USERPROFILE%\.cache\huggingface\``.
+Files downloaded from huggingface by the diffusers/huggingface_hub library are cached under
+``HF_HOME`` when that variable is set. Otherwise the cache is
+``$XDG_CACHE_HOME/huggingface`` when ``XDG_CACHE_HOME`` is set, and
+``~/.cache/huggingface/`` when it is not. On Windows, with those variables unset,
+that default is ``%USERPROFILE%\.cache\huggingface\``.
 
 This is controlled by the environmental variable ``HF_HOME``
 

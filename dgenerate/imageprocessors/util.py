@@ -44,7 +44,7 @@ def yolo_filters_parse(
                 val = int(i)
             except ValueError:
                 return i  # It's a non-numeric string
-            
+
             if val < 0:
                 raise argument_error('class-filter ID values must be greater than or equal to 0.')
             return val
@@ -61,8 +61,13 @@ def yolo_filters_parse(
                 except Exception as e:
                     raise argument_error(f'Argument "class-filter": {e}')
             else:
-                # a lone string is converted like the items of a comma separated one
-                class_filter = [filter_t(class_filter) if isinstance(class_filter, str) else class_filter]
+                # A lone quoted number is a class name. The URI parser turns
+                # class-filter="0" into the string '0' and class-filter=0 into
+                # the integer 0, so a lone string stays a name.
+                if isinstance(class_filter, str) and _textprocessing.is_quoted(class_filter):
+                    class_filter = [_textprocessing.unquote(class_filter)]
+                else:
+                    class_filter = [class_filter]
 
         class_filter_out = set()
         for item in class_filter:

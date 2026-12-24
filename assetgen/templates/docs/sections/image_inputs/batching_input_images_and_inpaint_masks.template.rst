@@ -27,8 +27,10 @@ Here is an example of ``img2img`` usage:
     --output-path batching \
     --prompts "A detailed view of the planet mars"
 
-    # The --batch-size must be divisible by the number of provided images
-    # this results in 4 images being produced, 2 variations of each input image
+    # If --batch-size does not divide evenly by the number of provided images,
+    # dgenerate sets the batch size to the image count and warns.
+    # This example uses a batch size of 4, which produces 4 images:
+    # 2 variations of each input image
 
     dgenerate sd2-community/stable-diffusion-2 \
     --inference-steps 30 \

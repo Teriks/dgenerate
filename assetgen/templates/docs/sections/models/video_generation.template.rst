@@ -71,9 +71,11 @@ steps.
 Hunyuan opening still
 ~~~~~~~~~~~~~~~~~~~~~
 
-With no image seed, a prompt generates a clip from noise. With one still in
-``--image-seeds``, that image is the opening frame. A video seed, more than
-one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
+With no image seed, a prompt generates a clip from noise on a T2V checkpoint.
+An opening still needs an I2V checkpoint. With one still in ``--image-seeds``,
+that image is the opening frame. A T2V checkpoint with an image seed is an
+error. A video seed, more than one reference, ``last-frame=``, and the Wan
+VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
 are aligned down to a multiple of 16. With an opening still, the pipeline picks
@@ -95,8 +97,11 @@ original-layout checkpoints and Musubi ``lora_unet_`` files. A ComfyUI quantized
 transformer keeps those adapters active instead of fusing them into the packed
 weights.
 
-The examples use ``bfloat16``, sequential CPU offload, 50 steps, and an
-``848x480`` canvas. Sequential offload reduces peak GPU memory by moving
+The T2V examples use ``bfloat16``, sequential CPU offload, 50 steps, and an
+``848x480`` canvas. The I2V example also sets ``--output-size 848x480``, but
+that size resizes the opening still. The pipeline then picks the clip canvas
+from the still and the checkpoint ``target_size``.
+Sequential offload reduces peak GPU memory by moving
 components between CPU and GPU. ``--model-cpu-offload`` and
 ``--model-group-offload`` are also available. ``--torch-compile`` compiles
 the repeated transformer blocks. The first run can take longer while

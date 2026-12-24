@@ -65,7 +65,6 @@ TransformerModel = (
 
 _transformer_uri_parser = _textprocessing.ConceptUriParser(
     'Transformer', [
-        'model',
         'revision',
         'variant',
         'subfolder',

@@ -13,6 +13,7 @@ VAEs are supported for these model types:
     * ``--model-type sdxl-pix2pix``
     * ``--model-type kolors``
     * ``--model-type sd3``
+    * ``--model-type sd3-pix2pix``
     * ``--model-type flux``
     * ``--model-type flux-fill``
     * ``--model-type flux-kontext``

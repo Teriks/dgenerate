@@ -1715,6 +1715,10 @@ These flow image models do not support textual inversions,
 IP adapters, T2I adapters, prompt weighters, PAG, DeepCache, TeaCache, SADA, Microsoft RAS,
 or Hi-Diffusion, except where noted for ``hydit`` above.
 
+``flux`` textual inversions load on text-to-image. Img2img, inpaint, and
+ControlNet reject them. ``flux-fill`` and ``flux-kontext`` still accept
+textual inversions.
+
 PAG Support Caveats
 -------------------
 

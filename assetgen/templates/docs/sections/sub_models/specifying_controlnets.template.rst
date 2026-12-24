@@ -18,6 +18,8 @@ ControlNet models are supported for these model types:
     * ``--model-type minimax-h3-video`` (one MiniMax-H3 Fun control branch, see :ref:`video-generation`)
 
 You can provide a huggingface repository slug / blob link, .pt, .pth, .bin, .ckpt, or .safetensors files.
+MiniMax-H3-Video loads one weights file. A folder or repository needs ``weight-name=``.
+That model accepts ``scale`` and ``quantizer``. It rejects ``start``, ``end``, ``mode``, and ``compile``.
 
 Control images for the ControlNets can be provided using ``--image-seeds``
 
@@ -54,7 +56,8 @@ Arguments pertaining to the loading of each ControlNet model specified with ``--
 declared in the same way as when using ``--vae`` with the addition of a ``scale`` argument.
 
 Available arguments are: ``scale``, ``start``, ``end``, ``mode``, ``revision``, ``variant``, ``subfolder``,
-``weight-name``, ``dtype``, ``quantizer``, and ``compile``
+``weight-name``, ``dtype``, ``quantizer``, and ``compile``.
+``minimax-h3-video`` accepts ``scale`` and ``quantizer`` only.
 
 Most named arguments apply to loading from a huggingface repository or folder
 that may or may not be a local git repository on disk. When loading directly from a .safetensors file

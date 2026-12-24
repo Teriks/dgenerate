@@ -31,6 +31,10 @@ class TestTransformerUri(unittest.TestCase):
         self.assertEqual(result.dtype, _enums.DataType.FLOAT16)
         self.assertEqual(result.quantizer, "bnb")
 
+    def test_model_argument_is_rejected(self):
+        with self.assertRaises(InvalidTransformerUriError):
+            _transformeruri.TransformerUri.parse('foo/bar;model=other/path')
+
     def test_dtype_validation(self):
         # Test dtype validation
         

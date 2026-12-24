@@ -89,6 +89,12 @@ class TestImageProcessConfigErrors(unittest.TestCase):
                 ['a.gif', '--frame-start', '5', '--frame-end', '2'], log_error=False)
         self.assertIn('--frame-start', str(error.exception))
 
+    def test_frame_format_rejects_tensor_names(self):
+        with self.assertRaises(_image_process.ImageProcessUsageError) as error:
+            _image_process.parse_args(
+                ['a.gif', '--frame-format', 'pt'], log_error=False)
+        self.assertIn('png', str(error.exception))
+
     def test_frame_slice_error_from_the_library(self):
         config = _image_process.ImageProcessRenderLoopConfig()
         config.frame_start = 5

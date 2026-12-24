@@ -25,6 +25,12 @@ Note that the ``pip`` executable may be named ``pip3`` on some systems.
 
     pip install "dgenerate[ncnn,console_ui_vulkan] @ git+https://github.com/Teriks/dgenerate@BRANCH_NAME" --extra-index-url https://download.pytorch.org/whl/cu132
 
+``pip install dgenerate[xllamacpp]`` installs the PyPI xllamacpp wheel, which is
+CPU-only on Linux and Windows. CUDA, ROCm, and Vulkan builds use the same
+package name on other indexes, so a second
+``pip install --force-reinstall --no-deps --index-url ... xllamacpp==...``
+is required. The Windows, Linux, and ROCm install sections show that command.
+
 
 ``pipx install`` accepts the same package specifiers. Pass the index URL inside ``--pip-args``,
 as shown in the install sections above. Both ``pip`` and ``pipx`` need ``git`` installed.

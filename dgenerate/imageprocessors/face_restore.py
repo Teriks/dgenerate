@@ -322,6 +322,10 @@ class FaceRestoreProcessor(_imageprocessor.ImageProcessor):
                 raise self.argument_error(
                     f'Could not download argument "model": "{og_path}", error: {e}') from e
 
+        if not os.path.isfile(model_path):
+            raise self.argument_error(
+                f'Could not find argument "model": "{og_path}".')
+
         self.set_size_estimate(os.path.getsize(model_path))
 
         def load_method():

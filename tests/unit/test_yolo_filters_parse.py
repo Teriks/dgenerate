@@ -27,6 +27,7 @@ class TestYoloSamFilters(unittest.TestCase):
                 ('class-filter=0,hand', {0, 'hand'}, None),
                 ('class-filter=[0, "hand"]', {0, 'hand'}, None),
                 ('class-filter=2', {2}, None),
+                ('class-filter="0"', {'0'}, None),
                 ('class-filter=person', {'person'}, None),
                 ('index-filter=1,3', None, {1, 3}),
                 ('index-filter=0', None, {0})):
@@ -48,9 +49,13 @@ class TestYoloFiltersParse(unittest.TestCase):
         self.assertEqual(class_filter, {0})
         self.assertIsNone(index_filter)
 
-        # Test with a single numeric string, as from class-filter="2"
+        # A lone numeric string is a class name, as from class-filter="2"
         class_filter, index_filter = _util.yolo_filters_parse('2', None, argument_error)
-        self.assertEqual(class_filter, {2})
+        self.assertEqual(class_filter, {'2'})
+        self.assertIsNone(index_filter)
+
+        class_filter, index_filter = _util.yolo_filters_parse('"0"', None, argument_error)
+        self.assertEqual(class_filter, {'0'})
         self.assertIsNone(index_filter)
 
         # Test with string

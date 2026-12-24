@@ -53,7 +53,7 @@ global python site packages.
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant; the PyPI wheel is the Metal build on macOS)
     # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
@@ -118,7 +118,7 @@ of your own creation.
     # possible dgenerate package extras:
 
     # * ncnn
-    # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * xllamacpp (llama prompt upscaler, assistant sub-command, and Console UI Assistant; the PyPI wheel is the Metal build on macOS)
     # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and

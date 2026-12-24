@@ -101,6 +101,7 @@ class TestTranspileRelaxed(unittest.TestCase):
 
         previous_level = messages.LEVEL
         previous_paths = set(plugin.PLUGIN_PATHS)
+        previous_absolute = dict(plugin._PLUGIN_PATH_ABSOLUTE)
         script = Script()
         try:
             with script.options(verbose=True, plugin_module_paths=['plugins/extra.py']):
@@ -108,10 +109,13 @@ class TestTranspileRelaxed(unittest.TestCase):
                 self.assertIn('plugins/extra.py', plugin.PLUGIN_PATHS)
             self.assertEqual(messages.LEVEL, previous_level)
             self.assertEqual(set(plugin.PLUGIN_PATHS), previous_paths)
+            self.assertEqual(dict(plugin._PLUGIN_PATH_ABSOLUTE), previous_absolute)
         finally:
             messages.LEVEL = previous_level
             plugin.PLUGIN_PATHS.clear()
             plugin.PLUGIN_PATHS.update(previous_paths)
+            plugin._PLUGIN_PATH_ABSOLUTE.clear()
+            plugin._PLUGIN_PATH_ABSOLUTE.update(previous_absolute)
 
 
 if __name__ == '__main__':

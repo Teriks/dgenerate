@@ -23,6 +23,14 @@ class TestControlNetUri(unittest.TestCase):
         self.assertEqual(result.dtype, None)
         self.assertEqual(result.model_type, _enums.ModelType.SD)
 
+    def test_z_image_omitted_scale_matches_pipeline_default(self):
+        result = _controlneturi.ControlNetUri.parse(
+            'path/to/model', model_type=_enums.ModelType.Z_IMAGE)
+        self.assertEqual(result.scale, 0.75)
+        explicit = _controlneturi.ControlNetUri.parse(
+            'path/to/model;scale=1.0', model_type=_enums.ModelType.Z_IMAGE)
+        self.assertEqual(explicit.scale, 1.0)
+
     def test_full_options_parsing(self):
         # Test parsing with all options
         uri = "path/to/model;revision=v1.0;variant=fp16;subfolder=models;" \

@@ -279,8 +279,10 @@ def _video_pipeline(wrapper, mode: str, scheduler_uri=None, prompt_upsampler_uri
     model_mode = getattr(held, 'model_mode', None)
     if model_mode is not None and mode != model_mode:
         expected = 'an image seed' if model_mode == 'image-to-video' else 'no image seed'
+        family_name = (
+            'HunyuanVideo 1.5' if held.family == 'hyvideo-15' else 'Kandinsky 5.0 video')
         raise _pipelines.UnsupportedPipelineConfigError(
-            f'This Kandinsky 5.0 video checkpoint requires {expected}; '
+            f'This {family_name} checkpoint requires {expected}; '
             f'model_index.json selected {type(held.pipeline).__name__}.')
     # Same as still pipelines: scheduler is not a cache key.
     # Overlay the URI on the cached object, then wrap for mode.

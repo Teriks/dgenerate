@@ -1646,6 +1646,10 @@ class RenderLoop:
             if image_seed.reference_images:
                 references.extend(image_seed.reference_images)
             args.reference_images = references
+            if self._c_config.seed_image_processors and \
+                    any(_torchutil.is_tensor(img) for img in references):
+                args.decoded_latents_image_processor_uris = \
+                    self._c_config.seed_image_processors
         else:
             if image_seed.images is not None:
                 args.images = image_seed.images

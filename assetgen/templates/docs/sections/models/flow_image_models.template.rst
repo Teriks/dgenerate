@@ -18,11 +18,11 @@ These ``--model-type`` values are the later flow-matching image models:
 
 The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family. ``flux3`` has no section below. See `examples/flux3 <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/flux3>`_.
 
-The prompt is encoded with a chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
+Most of these models encode the prompt with a chat template. MiniMax-H3-Image tokenizes the prompt verbatim, with no chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
 Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``.
 
-LoRAs use ``--loras`` and fuse the same way as Flux.1.
+LoRAs use ``--loras`` and fuse the same way as Flux.1, except HunyuanImage 2.1, the HunyuanImage 2.1 refiner, and MiniMax-H3-Image, which have no LoRA loader.
 
 :ref:`specifying-a-transformer` replaces the diffusion transformer, including a ``.gguf`` file. See :ref:`gguf-checkpoints`.
 
@@ -55,7 +55,7 @@ Generated images are under `examples/adetailer/post_processor <https://github.co
 
 ``--model-cpu-offload``, ``--model-sequential-offload``, and ``--model-group-offload`` are mutually exclusive.
 
-Group offload keeps weights in CPU memory, so the pipeline cache still counts them. BitsAndBytes, SDNQ, and other quantized modules stay where they were loaded.
+Group offload keeps weights in CPU memory, so the pipeline cache still counts them. Packed BitsAndBytes, SDNQ, and GGUF modules are not hooked, but they are moved to the execution device. Only 8-bit bitsandbytes stays where it was loaded.
 
 ``--torch-compile`` compiles the repeated transformer blocks. Quantized weights stay eager, and dgenerate warns.
 
@@ -156,7 +156,7 @@ A negative prompt is optional. Classifier-free guidance is on when guidance is g
 
 ``--z-image-cfg-normalization`` turns on CFG normalization. ``--z-image-cfg-truncation`` replaces the default of ``1``, which applies guidance for the whole schedule. Each is one value. Omitting one leaves the pipeline default, and it does not multiply the number of images. Z-Image Omni uses these same flags.
 
-* Turbo: ``Tongyi-MAI/Z-Image-Turbo``. 8 steps, ``--guidance-scales 0``. Public.
+* Turbo: ``Tongyi-MAI/Z-Image-Turbo``. 9 steps (8 DiT forwards), ``--guidance-scales 0``. Public.
 * Base: ``Tongyi-MAI/Z-Image``. Public. Guidance around 4, and 28 to 50 steps.
   The 2-step LoRA is a normal ``--loras`` load, not a new model type:
 
@@ -179,7 +179,7 @@ Do not pass ``--quantizer sdnq`` to that checkpoint. That quantizes again. A ful
 
 A GGUF transformer stays on ``--model-type z-image``. The parent repository supplies the text encoder and VAE.
 
-Base and Turbo share one transformer shape, so a base GGUF still uses the Turbo module config. Sampling stays with the checkpoint: Turbo is 8 steps and guidance 0, base is the longer schedule.
+Base and Turbo share one transformer shape, so a base GGUF still uses the Turbo module config. Sampling stays with the checkpoint: Turbo is 9 steps and guidance 0, base is the longer schedule.
 
 See `examples/z_image <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/z_image>`_.
 
@@ -296,7 +296,7 @@ The two checkpoints use different sampling defaults:
 * ``krea/Krea-2-Raw`` uses 28 steps and guidance 4.5. A negative prompt goes after ``;`` in the prompt.
 * ``krea/Krea-2-Turbo`` is distilled. It uses 8 steps and guidance 0. It does not take a negative prompt. Use those short-step settings, not the Raw defaults.
 
-``--output-size`` in the examples is a square 1024 image.
+The Raw, Turbo, LoRA, and cooperative-denoising examples set ``--output-size 1024``. The GGUF transformer example omits it, and this family still defaults to 1024.
 
 Krea 2 supports transformer LoRAs and a GGUF transformer with ``--transformer``. It also supports PyTorch latent output and input, and FlowMatch cooperative denoising. The cooperative-denoising example uses the Raw model.
 

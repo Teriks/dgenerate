@@ -46,10 +46,10 @@ Overview of specifying ``image-process`` inputs and outputs
     # image-process on an image with no other arguments writes a copy at the same
     # size, because --align defaults to 1, meaning no alignment
 
-    # More file formats than .png are supported for static image output, all
+    # More file formats than .png are supported for static image output. All
     # extensions mentioned in the image-process --help documentation for --frame-format
-    # are supported, the supported formats are identical to that mentioned in the --image-format
-    # option help section of dgenerate's --help output
+    # are supported. Those are the static image formats. Tensor formats such as
+    # pt, pth, and safetensors belong to dgenerate --image-format, not image-process.
 
     # my_file.png -> my_file_processed_1.png
 
@@ -169,7 +169,7 @@ which can be read by this sub-command.
 Alternatively, you can use the dgenerate option ``--output-metadata`` to write the metadata directly to the image file,
 which can then be read out of the PNG metadata (DgenerateConfig), or EXIF UserComment if you are using jpeg.
 
-This sub-command supports PNG and JPEG files only.
+This sub-command can read any supported input image format. Output is PNG or JPEG only.
 
 This sub-command also exists as the config directive: ``\auto1111_metadata``.
 

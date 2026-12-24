@@ -751,6 +751,13 @@ def get_supported_tensor_mimetypes() -> list[str]:
     return ['application/octet-stream']
 
 
+def _reject_tensor_pixel_path(path: str, kind: str) -> None:
+    if is_tensor_file(path):
+        raise ImageSeedError(
+            f'{kind} path "{path}" is a tensor file. This input expects images in pixel space, '
+            f'tensor files are not supported.')
+
+
 def is_tensor_file(path: str) -> bool:
     """
     Check if a file path appears to be a tensor file based on extension.
@@ -1769,8 +1776,10 @@ def parse_image_seed_uri(uri: str, align: int | None = 8) -> ImageSeedParseResul
 
             for i in mask_images:
                 _ensure_exists(i, 'Inpaint mask')
+                _reject_tensor_pixel_path(i, 'Inpaint mask')
         else:
             _ensure_exists(mask_images, 'Inpaint mask')
+            _reject_tensor_pixel_path(mask_images, 'Inpaint mask')
             if result.multi_image_mode:
                 mask_images = [mask_images] * len(result.images)
 
@@ -1794,9 +1803,11 @@ def parse_image_seed_uri(uri: str, align: int | None = 8) -> ImageSeedParseResul
                     raise ImageSeedParseError('Missing control image definition, stray comma?')
 
                 _ensure_exists(f, 'Control image')
+                _reject_tensor_pixel_path(f, 'Control image')
             result.control_images = control_images
         else:
             _ensure_exists(control_images, 'Control image')
+            _reject_tensor_pixel_path(control_images, 'Control image')
             result.control_images = [control_images]
 
     latents = parse_result.args.get('latents', None)
@@ -1840,6 +1851,7 @@ def parse_image_seed_uri(uri: str, align: int | None = 8) -> ImageSeedParseResul
                 'Image seed latent tensors not supported with floyd stage image.')
 
         _ensure_exists(floyd_image, 'Floyd image')
+        _reject_tensor_pixel_path(floyd_image, 'Floyd image')
         if control_images is not None:
             raise ImageSeedArgumentError(
                 'The image seed "control" argument cannot be used with the "floyd" argument.')
@@ -3437,6 +3449,7 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
             error_title='inpaint mask')
 
         for idx, mask_path in enumerate(mask_paths):
+            _reject_tensor_pixel_path(mask_path, 'Inpaint mask')
             reader_specs.append(
                 MediaReaderSpec(
                     path=mask_path,
@@ -3459,6 +3472,7 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
             error_title='control guidance')
 
         for idx, control_path in enumerate(control_paths):
+            _reject_tensor_pixel_path(control_path, 'Control image')
             reader_specs.append(
                 MediaReaderSpec(
                     path=control_path,
@@ -3702,10 +3716,7 @@ def iterate_control_image(uri: str | ImageSeedParseResult,
 
     # Check for tensor files
     for path in control_guidance_image_paths:
-        if is_tensor_file(path):
-            raise ImageSeedError(
-                f'Control image path "{path}" is a tensor file. ControlNet/T2I-Adapter expect images in pixel space, '
-                f'tensor files are not supported for control images.')
+        _reject_tensor_pixel_path(path, 'Control image')
 
     _validate_image_processor_count(
         processors=image_processor,

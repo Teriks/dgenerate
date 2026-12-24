@@ -5,7 +5,8 @@ Torch Compile
 VAE decoder blocks. The first use of each waits while the graph builds. A
 later change of resolution or frame count compiles once more, then reuses
 that graph. A compiled pipeline and an eager pipeline are separate cache
-entries. TorchDynamo, Inductor, and Triton stay quiet unless ``-v`` is
+entries, and a compiled run does not leave compiled modules in the component
+caches used by a later eager run. TorchDynamo, Inductor, and Triton stay quiet unless ``-v`` is
 set. Compile errors still print.
 
 Module names on ``--torch-compile`` choose which components are compiled.

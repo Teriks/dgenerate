@@ -28,8 +28,8 @@ Full Flux.2, Flux.2 Klein KV, Z-Image Omni, Qwen-Image Layered, and Qwen
 edit-plus are not supported because they have no inpaint pipeline. DeepFloyd
 is not supported either. Qwen guidance in the adetailer processor is true
 CFG, the same value as ``--guidance-scales``. Flux.2 Klein has no negative
-prompt. With Flux.2 Klein, Z-Image, and Qwen-Image models, a detection crop is
-aligned to a multiple of 16 before the inpaint call.
+prompt. With Flux.2 Klein, Z-Image, Qwen-Image, and Qwen-Image Edit, a detection
+crop is aligned to a multiple of 16 before the inpaint call.
 
 dgenerate's adetailer implementation can be used to very selectively detail specific detections, the
 implementation includes features that allow using different prompts and settings on different faces / hands in
@@ -274,14 +274,16 @@ generating masks.
 This can be used to determine what is being classified in an image when
 preparing to use the ``adetailer`` image processor.
 
-The detection behavior mimics that of the ``adetailer`` image processor
-and adetailer pipeline mode.
+The detection behavior follows the ``adetailer`` image processor and
+adetailer pipeline mode. The ``yolo`` and ``yolo-sam`` processors also drop
+boxes smaller than 3x3 after class and index filtering. The adetailer
+detector does not apply that tiny-box filter.
 
 This processor also supports generating black and white masks from
-detections, in an identical way to the ``adetailer`` image processor's
-internal inpaint mask generation, minus the gaussian blur and dilation
-steps, which can be applied using separate image processors and image
-processor chaining if desired.
+detections. Blur and dilation are separate from the ``adetailer`` image
+processor's internal mask generation and can be applied with later
+processors. Because ``yolo`` drops boxes smaller than 3x3, the remaining
+mask set can differ from adetailer.
 
 @COMMAND_OUTPUT[dgenerate --image-processor-help yolo]
 
