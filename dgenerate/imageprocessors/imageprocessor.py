@@ -643,7 +643,7 @@ class ImageProcessor(_plugin.Plugin, abc.ABC):
         Inheritor must implement.
 
         This method should not be invoked directly, use the class method
-        :py:meth:`.ImageProcessor.call_pre_resize` to invoke it.
+        :py:meth:`.ImageProcessor.pre_resize` to invoke it.
 
         :param image: image to process
         :param resize_resolution: image will be resized to this resolution
@@ -661,7 +661,7 @@ class ImageProcessor(_plugin.Plugin, abc.ABC):
         Inheritor must implement.
 
         This method should not be invoked directly, use the class method
-        :py:meth:`.ImageProcessor.call_post_resize` to invoke it.
+        :py:meth:`.ImageProcessor.post_resize` to invoke it.
 
         :param image: image to process
         :return: the processed image
@@ -675,9 +675,7 @@ class ImageProcessor(_plugin.Plugin, abc.ABC):
         """
         Register :py:class:`torch.nn.Module` objects.
 
-        These will be brought on to the cpu during finalization.
-
-        All of these modules can be cast to a specific device with :py:attr:`.ImageProcessor.to`
+        All of these modules can be cast to a specific device with :py:meth:`.ImageProcessor.to`
 
         :param module: the module
         """

@@ -44,6 +44,9 @@ class TranslatePromptUpscaler(_promptupscaler.PromptUpscaler):
     The "output" argument indicates the output language code (IETF), or literal
     name of the language, this value defaults to "en" (English).
 
+    The "part" argument indicates which parts of the prompt to act on,
+    possible values are: "both", "positive", and "negative"
+
     The "provider" argument indicates the translation provider, which may be one of "argos"
     or "mariana". The default value is "argos", indicating argostranslate. argos will only
     ever use the "cpu" regardless of the current --device or "device" argument value. Mariana
@@ -60,7 +63,7 @@ class TranslatePromptUpscaler(_promptupscaler.PromptUpscaler):
     many prompts can be processed by the model simultaneously,
     processing too many prompts at once will run your system
     out of memory (specifically for the mariana translation provider),
-    processing too little prompts at once will be slow.
+    processing too few prompts at once will be slow.
     Specifying "None" indicates unlimited batch size. This argument
     has no effect on argostranslate performance.
     """
@@ -125,6 +128,7 @@ class TranslatePromptUpscaler(_promptupscaler.PromptUpscaler):
         else:
             return self._translator.translate(texts)
 
+    @property
     def accepts_batch(self) -> bool:
         return self._accepts_batch
 

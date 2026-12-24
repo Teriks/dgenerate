@@ -6,6 +6,13 @@
 # 4-bit weights per layer. ComfyUI does not publish a 4-bit Qwen3-VL text
 # encoder for Krea 2; the GGUF example uses Q4_K_M.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 krea/Krea-2-Turbo
 --model-type krea2
 --transformer https://huggingface.co/Comfy-Org/Krea-2/blob/main/diffusion_models/krea2_turbo_nvfp4.safetensors

@@ -32,6 +32,7 @@ import dgenerate.textprocessing as _textprocessing
 import dgenerate.types as _types
 from dgenerate.memoize import memoize as _memoize
 import dgenerate.pipelinewrapper.uris.exceptions as _exceptions
+import dgenerate.pipelinewrapper.uris.singlefileadapter as _singlefileadapter
 import dgenerate.pipelinewrapper.uris.util as _util
 
 _t2i_adapter_uri_parser = _textprocessing.ConceptUriParser(
@@ -62,7 +63,7 @@ class T2IAdapterUri:
     }
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -84,7 +85,7 @@ class T2IAdapterUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -129,6 +130,7 @@ class T2IAdapterUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
         :param dtype: model data type (precision)
         :param scale: t2i adapter scale
 
@@ -226,7 +228,8 @@ class T2IAdapterUri:
 
             self._enforce_cache_size(estimated_memory_usage)
 
-            new_adapter = diffusers.T2IAdapter.from_single_file(
+            new_adapter = _singlefileadapter.load_single_file(
+                diffusers.T2IAdapter,
                 model_path,
                 revision=self.revision,
                 torch_dtype=torch_dtype,

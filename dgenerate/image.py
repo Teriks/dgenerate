@@ -52,7 +52,7 @@ def resize_image_calc(old_size: _types.Size,
                       aspect_correct: bool = False,
                       align: int | None = None):
     """
-    Calculate the new dimensions for a requested resize of an image..
+    Calculate the new dimensions for a requested resize of an image.
 
 
     :param old_size: The old image size
@@ -337,8 +337,6 @@ def cv2_resize_image(img: numpy.ndarray,
     The new image dimension will always be forcefully aligned by ``align``,
     specifying ``None`` or ``1`` indicates no alignment.
 
-    The filename attribute is preserved.
-
     :param img: the image to resize
     :param size: requested new size for the image, may be ``None``.
     :param aspect_correct: preserve aspect ratio?
@@ -353,7 +351,7 @@ def cv2_resize_image(img: numpy.ndarray,
                                  new_size=size,
                                  aspect_correct=aspect_correct,
                                  align=align)
-    if img.size == new_size:
+    if (in_width, in_height) == new_size:
         # probably less costly
         return numpy.copy(img)
 
@@ -423,13 +421,13 @@ def paste_with_feather(
     :param background: The background image to paste onto. Will be converted to RGBA mode.
     :param foreground: The foreground image to paste. Will be resized to fit the specified location.
     :param location: Specifies where to place the image. 2 elements (x, y) for top-left corner
-                     offset using input_img original size, 4 elements (x0, y0, x1, y1) for
-                     bounding box coordinates, or None to center with margin based on feather width.
+                     offset using the original size of ``foreground``, or 4 elements (x0, y0, x1, y1)
+                     for bounding box coordinates.
     :param feather: The desired width of the feathered edge in pixels.
     :param shape: The shape of the mask. ``r`` / ``rect`` / ``rectangle`` for rectangular
         mask, ``c`` / ``circle`` / ``ellipse`` for circular.
     :returns: The composite image with feathered edges in the mode (channels) of the background image.
-    :raises ValueError: If location is provided but doesn't contain 2 or 4 elements.
+    :raises ValueError: If location doesn't contain 2 or 4 elements.
                         If shape is not recognized.
     """
 
@@ -519,13 +517,18 @@ def letterbox_image(img: PIL.Image,
 
     :param img: The image to letterbox
     :param box_size: Size of the outer letterbox, or padding values.
+
         - If ``box_is_padding=False``:
+
             - (int) both width and height equal to this integer
             - (width, height) tuple for final letterbox size
-        - If ``box_is_padding=True``: Can be either:
-            - (padding) for uniform padding
-            - (horizontal_padding, vertical_padding) for uniform padding
+
+        - If ``box_is_padding=True``: Can be one of:
+
+            - (int) uniform padding on all sides
+            - (horizontal_padding, vertical_padding) for uniform padding on each axis
             - (left, top, right, bottom) for individual padding on each side
+
     :param box_is_padding: The ``box_size`` argument should be interpreted as padding?
     :param box_color: What color to use for the letter box background, the default is black.
         This should be specified as a HEX color code, or as a 3 tuple of integer or floating
@@ -646,6 +649,7 @@ def create_jpeg_exif_with_user_comment(comment: str) -> bytes:
 
     This function is specifically for saving JPEG files only.
 
+    :param comment: user comment string
     :return: EXIF data (bytes)
     """
     exif_dict = {"0th": {}, "Exif": {}, "GPS": {}, "1st": {}, "thumbnail": None}
@@ -658,12 +662,12 @@ def create_jpeg_exif_with_user_comment(comment: str) -> bytes:
 
 def read_jpeg_exif_user_comment(img: PIL.Image.Image) -> str | None:
     """
-    Read the user comment field from a JPEG EXIF data, this can be used with ``PIL.Image.open(img)``.
+    Read the user comment field from JPEG EXIF data, this can be used with ``PIL.Image.open(img)``.
 
     This function is specifically for JPEG files only.
 
     :param img: :py:class:`PIL.Image.Image`
-    :return: user comment string or empty string if not found
+    :return: user comment string or ``None`` if not found
     """
     if "exif" not in img.info:
         return None

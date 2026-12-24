@@ -28,7 +28,6 @@ web cache expiry selectors use these lists instead of keeping their own.
 
 # Extensions are returned without a leading period.
 # List functions return a new list. Set functions return one memoized frozenset.
-# ``.cpkt`` appears in some file dialogs as a typo for ``.ckpt`` and is not loaded.
 
 _MODEL_EXTENSIONS = (
     'safetensors',

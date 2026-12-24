@@ -38,7 +38,7 @@ import dgenerate.memory as _memory
 class SdEmbedPromptWeighter(_promptweighter.PromptWeighter):
     r"""
     Implements prompt weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL,
-    and Stable Diffusion 3, and Flux using sd_embed.
+    Stable Cascade, Stable Diffusion 3, and Flux using sd_embed.
 
     sd_embed uses a Stable Diffusion Web UI compatible prompt syntax.
 
@@ -62,6 +62,7 @@ class SdEmbedPromptWeighter(_promptweighter.PromptWeighter):
     --model-type sdxl-pix2pix
     --model-type s-cascade
     --model-type sd3
+    --model-type sd3-pix2pix
     --model-type flux
     --model-type flux-fill
     --model-type flux-kontext

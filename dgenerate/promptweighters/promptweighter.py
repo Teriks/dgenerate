@@ -147,6 +147,7 @@ class PromptWeighter(_plugin.Plugin, abc.ABC):
     def size_estimate(self) -> int:
         """
         Estimated size of the models / objects used by this prompt weighter.
+
         :return: size in bytes
         """
         return self.__size_estimate
@@ -160,8 +161,8 @@ class PromptWeighter(_plugin.Plugin, abc.ABC):
         is occurring for.
 
         This can be used to make use of the ``--second-prompts``, ``--third-prompts``,
-        ``--second-model-second-prompts``, or ``--second-model-third-prompts`` arguments
-        for additional textual inputs to the prompt weighter plugin.
+        or ``--second-model-second-prompts`` arguments for additional textual inputs
+        to the prompt weighter plugin.
 
         This works even if the model you are generating embeds for would
         normally reject these inputs.
@@ -265,8 +266,8 @@ class PromptWeighter(_plugin.Plugin, abc.ABC):
         """
         Load a potentially large object into the CPU side ``prompt_weighter`` object cache.
 
-        :param tag: A unique string within the context of the image
-            processor implementation constructor.
+        :param tag: A unique string within the context of the prompt
+            weighter implementation constructor.
         :param estimated_size: Estimated size in bytes of the object in RAM.
         :param method: A method which loads and returns the object.
         :param memory_guard_device: call :py:meth:`PromptWeighter.memory_guard_device` on the
@@ -288,7 +289,7 @@ class PromptWeighter(_plugin.Plugin, abc.ABC):
     @staticmethod
     def move_text_encoders(pipeline, device: str):
         """
-        Utility for moving all of a pipelines text encoders to a device.
+        Utility for moving all of a pipeline's text encoders to a device.
 
         :param pipeline: The diffusion pipeline.
         :param device: The desired device.

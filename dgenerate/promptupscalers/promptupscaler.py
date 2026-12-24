@@ -62,6 +62,10 @@ class PromptUpscaler(_plugin.Plugin, abc.ABC):
                 'The "device" argument can be used to set the device '
                 'the prompt upscaler will run any models on, for example: cpu, cuda, cuda:1. '
                 'this argument will default to the value of the dgenerate argument --device.'
+            ),
+            'auth-token': (
+                'The "auth-token" argument is a Hugging Face token used when this prompt upscaler '
+                'downloads a model. It defaults to --auth-token.'
             )
         }
         return help_messages
@@ -176,8 +180,8 @@ class PromptUpscaler(_plugin.Plugin, abc.ABC):
         """
         Load a potentially large object into the CPU side ``prompt_upscaler`` object cache.
 
-        :param tag: A unique string within the context of the image
-            processor implementation constructor.
+        :param tag: A unique string within the context of the prompt
+            upscaler implementation constructor.
         :param estimated_size: Estimated size in bytes of the object in RAM.
         :param method: A method which loads and returns the object.
         :param memory_guard_device: call :py:meth:`PromptUpscaler.memory_guard_device` on the
@@ -221,6 +225,7 @@ class PromptUpscaler(_plugin.Plugin, abc.ABC):
     def size_estimate(self) -> int:
         """
         Estimated size of the models / objects used by this prompt upscaler.
+
         :return: size in bytes
         """
         return self.__size_estimate

@@ -149,8 +149,8 @@ class _InpaintCropInfo:
 
 class GenerationArgumentsHelpException(Exception):
     """
-    Thrown when a :py:class:`_arguments.GenerationArguments` attribute that supports
-    passing a help request value (such as :py:attr:`_arguments.GenerationArguments.scheduler_uri`)
+    Thrown when a :py:class:`.GenerationArguments` attribute that supports
+    passing a help request value (such as :py:attr:`.GenerationArguments.scheduler_uri`)
     is passed its help value.
 
     This exception returns the help string to the caller.
@@ -650,9 +650,9 @@ class PipelineWrapper:
         :param unet_uri: main model UNet URI string
         :param second_model_unet_uri: secondary model unet uri (SDXL Refiner, Stable Cascade decoder)
         :param transformer_uri: Optional transformer URI string for specifying a specific Transformer,
-            currently this is only supported for Stable Diffusion 3, Flux, flow-image, and video models.
+            currently this is only supported for Stable Diffusion 3, Flux, flow-image, Hunyuan-DiT, and video models.
         :param wan_second_transformer_uri: Optional ``--wan-second-transformer`` URI for the
-            Wan 2.2 MoE low-noise expert.
+            Wan 2.2 MoE low-noise expert. Only supported for ``--model-type wan``.
         :param vae_uri: main model VAE URI string
         :param lora_uris: One or more LoRA URI strings
         :param lora_fuse_scale: Optional global LoRA fuse scale value. Once all LoRAs are merged with
@@ -661,7 +661,7 @@ class PipelineWrapper:
         :param lora_disk_fuse: When true, fuse LoRAs to disk before ``--quantizer``.
         :param ltx_ic_lora_uri: Optional ``--ltx-ic-lora`` URI string, an LTX-2 in-context LoRA
             that reads the image seed control clip as its reference video.
-        :param image_encoder_uri: One or more Image Encoder URI strings,
+        :param image_encoder_uri: Optional Image Encoder URI string,
             Image Encoders are used with IP Adapters and Stable Cascade
         :param ip_adapter_uris: One or more IP Adapter URI strings
         :param textual_inversion_uris: One or more Textual Inversion URI strings
@@ -681,9 +681,10 @@ class PipelineWrapper:
         :param quantizer_uri: Global --quantizer URI value
         :param quantizer_map: Collection of pipeline submodule names to which quantization should be applied when
             ``quantizer_uri`` is provided. Valid values are ``unet``, ``transformer``, ``transformer_2``,
-            ``text_encoder``, ``text_encoder_2``, ``text_encoder_3``, ``image_encoder``,
+            ``transformer_ref``, ``text_encoder``, ``text_encoder_2``, ``text_encoder_3``, ``image_encoder``,
             ``controlnet``, and ``connectors``. If ``None``, the UNet or transformer and every text encoder
-            are quantized. Video models also quantize ``transformer_2``, ``image_encoder``, and ``connectors``.
+            are quantized. Video models also quantize ``transformer_2``, ``transformer_ref``,
+            ``image_encoder``, and ``connectors``.
             ControlNet stays full precision unless named here. The VAE is never quantized.
         :param second_model_quantizer_uri: Global --second-model-quantizer URI value
         :param second_model_quantizer_map: Collection of pipeline submodule names to which quantization should be
@@ -725,6 +726,7 @@ class PipelineWrapper:
 
         :raises UnsupportedPipelineConfigError:
         :raises InvalidModelUriError:
+        :raises ValueError: if ``model_path`` is ``None``
         """
 
         # Normalize URI arguments - convert strings to lists where needed
@@ -831,12 +833,13 @@ class PipelineWrapper:
                     'qwen-image-layered, qwen-image-21, krea2, kandinsky5-image, hydit, hyimage-21, '
                     'hyimage-21-refiner, ltx2, ltx-video, wan, wan-animate, '
                     'wan-animate-2, hyvideo-15, motif-video, kandinsky5-video, '
-                'kandinsky6-video, minimax-h3-video, and flux3.')
+                    'kandinsky6-video, minimax-h3-video, minimax-h3-image, and flux3.')
 
         if wan_second_transformer_uri:
-            if not (_enums.model_type_is_wan(model_type) or _enums.model_type_is_wan_animate(model_type)):
+            if not _enums.model_type_is_wan(model_type):
+                # Wan-Animate has a single transformer.
                 raise _pipelines.UnsupportedPipelineConfigError(
-                    '--wan-second-transformer is only supported for --model-type wan and wan-animate.')
+                    '--wan-second-transformer is only supported for --model-type wan.')
             try:
                 _uris.TransformerUri.parse(wan_second_transformer_uri)
             except _uris.InvalidTransformerUriError as e:
@@ -1187,7 +1190,7 @@ class PipelineWrapper:
     @property
     def transformer_uri(self) -> _types.OptionalUri:
         """
-        Model URI for the SD3 Transformer or ``None``.
+        Selected ``--transformer`` URI for the main model or ``None``.
         """
         return self._transformer_uri
 
@@ -1449,7 +1452,7 @@ class PipelineWrapper:
 
         :param overrides: pipeline wrapper keyword arguments, these will override values derived from
             any :py:class:`.GenerationArguments` object given to the *args* argument. See:
-            :py:class:`._arguments.GenerationArguments.get_pipeline_wrapper_kwargs`
+            :py:meth:`.GenerationArguments.get_pipeline_wrapper_kwargs`
 
         :return: List of tuples of length 1 or 2 representing the option
         """
@@ -1485,7 +1488,7 @@ class PipelineWrapper:
             the default device is, which is generally ``cuda``
         :param overrides: pipeline wrapper keyword arguments, these will override values derived from
             any :py:class:`.GenerationArguments` object given to the *args* argument. See:
-            :py:class:`._arguments.GenerationArguments.get_pipeline_wrapper_kwargs`
+            :py:meth:`.GenerationArguments.get_pipeline_wrapper_kwargs`
         :return: The configuration as a string
         """
         import dgenerate.pipelinewrapper.argreconstruct as _a
@@ -1517,7 +1520,7 @@ class PipelineWrapper:
             the default device is, which is generally ``cuda``
         :param overrides: pipeline wrapper keyword arguments, these will override values derived from
             any :py:class:`.GenerationArguments` object given to the *args* argument. See:
-            :py:class:`._arguments.GenerationArguments.get_pipeline_wrapper_kwargs`
+            :py:meth:`.GenerationArguments.get_pipeline_wrapper_kwargs`
         :return: A string containing the dgenerate command line needed to reproduce this result.
         """
         import dgenerate.pipelinewrapper.argreconstruct as _a
@@ -1586,11 +1589,19 @@ class PipelineWrapper:
         elif _enums.model_type_is_sd3_family(self.model_type):
             expected_channels = self._pipeline.transformer.config.in_channels
             family = 'SD3'
+        elif _enums.model_type_is_hyimage_21_refiner(self.model_type):
+            # The refiner folds two latent frames into its channels, so this
+            # is twice the channel count of the VAE.
+            expected_channels = getattr(self._pipeline, 'latent_channels', 64)
+            family = 'HunyuanImage 2.1 refiner'
         else:
             expected_channels = 4
             if hasattr(self._pipeline.vae, 'config'):
                 if hasattr(self._pipeline.vae.config, 'latent_channels'):
                     expected_channels = self._pipeline.vae.config.latent_channels
+                elif hasattr(self._pipeline.vae.config, 'z_dim'):
+                    # Qwen-Image 2.1 and Krea 2
+                    expected_channels = self._pipeline.vae.config.z_dim
                 elif hasattr(self._pipeline.vae.config, 'in_channels'):
                     expected_channels = self._pipeline.vae.config.in_channels
             family = self.model_type_string
@@ -3134,6 +3145,25 @@ class PipelineWrapper:
         """Pack spatial Qwen-Image 2.1 latents [B, C, H, W] as [B, H*W, C]."""
         return latents.flatten(2).transpose(1, 2)
 
+    def _latents_use_hyimage_refiner_layout(self) -> bool:
+        """The HunyuanImage 2.1 refiner uses [B, C, 1, H, W] latents."""
+        return _enums.model_type_is_hyimage_21_refiner(self._model_type)
+
+    @staticmethod
+    def _unpack_hyimage_refiner_latents(latents: torch.Tensor) -> torch.Tensor:
+        """Drop the frame dimension of refiner latents [B, C, 1, H, W], giving [B, C, H, W]."""
+        if latents.ndim == 4:
+            latents = latents.unsqueeze(0)
+        if latents.ndim != 5 or latents.shape[2] != 1:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'Unexpected HunyuanImage 2.1 refiner latent shape: {tuple(latents.shape)}.')
+        return latents.squeeze(2)
+
+    @staticmethod
+    def _repack_hyimage_refiner_latents(latents: torch.Tensor) -> torch.Tensor:
+        """Restore the frame dimension of spatial refiner latents [B, C, H, W]."""
+        return latents.unsqueeze(2)
+
     @staticmethod
     def _unpack_kandinsky5_image_latents(latents: torch.Tensor) -> torch.Tensor:
         """Convert Kandinsky [B, 1, H, W, C] latents to [B, C, H, W]."""
@@ -3339,6 +3369,8 @@ class PipelineWrapper:
         """Convert pipeline latent output to the external spatial storage layout."""
         if self._latents_use_kandinsky5_image_layout():
             return self._unpack_kandinsky5_image_latents(latents)
+        if self._latents_use_hyimage_refiner_layout():
+            return self._unpack_hyimage_refiner_latents(latents)
         if self._latents_use_flux3_packing():
             return self._unpack_flux3_latents(latents, height, width)
         if self._latents_use_flux2_packing():
@@ -3354,6 +3386,8 @@ class PipelineWrapper:
         """Convert external spatial latents to the layout expected by ``latents=``."""
         if self._latents_use_kandinsky5_image_layout():
             return self._repack_kandinsky5_image_latents(latents)
+        if self._latents_use_hyimage_refiner_layout():
+            return self._repack_hyimage_refiner_latents(latents)
         if self._latents_use_flux3_packing():
             return self._repack_flux3_latents(latents)
         if self._latents_use_flux2_packing():
@@ -3501,17 +3535,19 @@ class PipelineWrapper:
             raise _pipelines.UnsupportedPipelineConfigError(
                 f'--model-type {_enums.get_model_type_string(self._model_type)} does not support clip skip.')
 
-        if user_args.prompt_weighter_uri:
+        prompt: _prompt.Prompt = _types.default(user_args.prompt, _prompt.Prompt())
+
+        if user_args.prompt_weighter_uri or prompt.weighter:
             raise _pipelines.UnsupportedPipelineConfigError(
-                f'--model-type {_enums.get_model_type_string(self._model_type)} does not support --prompt-weighter. '
+                f'--model-type {_enums.get_model_type_string(self._model_type)} does not support --prompt-weighter '
+                f'or a "<weighter: ...>" in the prompt. '
                 f'These models encode a chat template, not CLIP tokens.')
 
-        prompt: _prompt.Prompt = _types.default(user_args.prompt, _prompt.Prompt())
         second_prompt: _prompt.Prompt = _types.default(user_args.second_prompt, _prompt.Prompt())
         if second_prompt.positive or second_prompt.negative:
             raise _pipelines.UnsupportedPipelineConfigError(
-                f'--model-type {_enums.get_model_type_string(self._model_type)} has one text encoder. '
-                f'Do not pass --second-prompts.')
+                f'--model-type {_enums.get_model_type_string(self._model_type)} does not support --second-prompts. '
+                f'Every text encoder it has receives the main prompt.')
 
         pipeline_args['prompt'] = prompt.positive if prompt.positive else ''
 
@@ -3949,8 +3985,8 @@ class PipelineWrapper:
             mask_padding = _types.default(user_args.adetailer_mask_padding, _constants.DEFAULT_ADETAILER_MASK_PADDING)
             if detector_uri.mask_padding is not None:
                 mask_padding = detector_uri.mask_padding
-                _messages.log(f'Overriding global adetailer mask-dilation '
-                              f'value with adetailer detector URI value: {mask_dilation}')
+                _messages.log(f'Overriding global adetailer mask-padding '
+                              f'value with adetailer detector URI value: {mask_padding}')
 
             detector_padding = _types.default(user_args.adetailer_detector_padding,
                                               _constants.DEFAULT_ADETAILER_DETECTOR_PADDING)
@@ -4042,8 +4078,9 @@ class PipelineWrapper:
         self._check_for_invalid_model_specific_opts(user_args)
 
         if user_args.clip_skip is not None and user_args.clip_skip > 0:
-            prompt_weighter_name = getattr(user_args, 'prompt_weighter', None)
-            if not prompt_weighter_name:
+            # the prompt can also name a weighter with an embedded argument
+            if not user_args.prompt_weighter_uri and not (
+                    user_args.prompt is not None and user_args.prompt.weighter):
                 raise _pipelines.UnsupportedPipelineConfigError(
                     'Stable Cascade only supports clip skip through '
                     'prompt weighters (such as compel or sd-embed).')
@@ -4784,7 +4821,12 @@ class PipelineWrapper:
                                   enabled=user_args.sada,
                                   **self._get_sada_args(user_args)), \
                     self._forced_schedule_context(self._pipeline), \
-                    _denoise_range_mod.denoise_range(self._pipeline, user_args.denoising_start, user_args.denoising_end):
+                    _denoise_range_mod.denoise_range(
+                        self._pipeline,
+                        user_args.denoising_start,
+                        user_args.denoising_end,
+                        image_is_latents=bool(
+                            user_args.images and _torchutil.is_tensor(user_args.images[0]))):
 
                 if self._parsed_adetailer_detector_uris:
                     return generate_asdff()
@@ -5039,10 +5081,10 @@ class PipelineWrapper:
         with _freeu(self._sdxl_refiner_pipeline, user_args.sdxl_refiner_freeu_params), \
                 _deep_cache_context(self._sdxl_refiner_pipeline,
                                     cache_interval=_types.default(
-                                        user_args.deep_cache_interval,
+                                        user_args.sdxl_refiner_deep_cache_interval,
                                         _constants.DEFAULT_SDXL_REFINER_DEEP_CACHE_INTERVAL),
                                     cache_branch_id=_types.default(
-                                        user_args.deep_cache_branch_id,
+                                        user_args.sdxl_refiner_deep_cache_branch_id,
                                         _constants.DEFAULT_SDXL_REFINER_DEEP_CACHE_BRANCH_ID),
                                     enabled=user_args.sdxl_refiner_deep_cache):
 
@@ -5083,7 +5125,7 @@ class PipelineWrapper:
                     user_args.ras_skip_num_step, _constants.DEFAULT_RAS_SKIP_NUM_STEP),
                 skip_num_step_length=_types.default(
                     user_args.ras_skip_num_step_length, _constants.DEFAULT_RAS_SKIP_NUM_STEP_LENGTH),
-                replace_with_flash_attn=importlib.util.find_spec('flash-attn') is not None
+                replace_with_flash_attn=_ras.flash_attn_usable()
             )
         else:
             ras_args = None
@@ -5706,6 +5748,7 @@ class PipelineWrapper:
             if (self._latents_use_flux_style_packing()
                     or self._latents_use_qwen21_packing()
                     or self._latents_use_kandinsky5_image_layout()
+                    or self._latents_use_hyimage_refiner_layout()
                     or self._latents_use_flux2_packing()
                     or self._latents_use_flux3_packing()):
                 # Resolve each dimension in priority order: pipeline kwargs,
@@ -5802,7 +5845,7 @@ class PipelineWrapper:
         help_text = []
         model_path = self.model_path
 
-        if scheduler_help or second_model_scheduler_help:
+        if scheduler_help or text_encoder_help:
             pipe_class = _pipelines.get_pipeline_class(
                 model_type=self.model_type,
                 pipeline_type=self._resolve_pipeline_type(
@@ -6472,6 +6515,9 @@ class PipelineWrapper:
         Given a latent tensor return the expected decoded image (width, height) in pixels.
 
         :param latents: Latent tensor of shape [B, C, H, W] or [C, H, W].
+
+        :raises UnsupportedPipelineConfigError: If no generation has occurred yet, or the pipeline has no VAE.
+
         :return: width, height
         """
         if self._pipeline is None:
@@ -6492,9 +6538,15 @@ class PipelineWrapper:
 
         # The scale factor is fixed at 8 due to the VAE architecture having 3 downsampling blocks
         # This is true for SD1.5, SDXL, and most other stable diffusion VAEs.
-        # MiniMax-H3-Image compresses each side by 16.
+        # MiniMax-H3-Image, Qwen-Image 2.1, and the HunyuanImage 2.1 refiner
+        # compress each side by 16. HunyuanImage 2.1 compresses each side by 32.
         if _enums.model_type_is_minimax_h3_image(self.model_type):
             scale_factor = getattr(self._pipeline, 'vae_spatial_compression_ratio', 16)
+        elif (_enums.model_type_is_qwen_image_21(self.model_type)
+                or _enums.model_type_is_hyimage_21_refiner(self.model_type)):
+            scale_factor = getattr(self._pipeline, 'vae_scale_factor', 16)
+        elif _enums.model_type_is_hyimage_21_family(self.model_type):
+            scale_factor = getattr(self._pipeline, 'vae_scale_factor', 32)
         else:
             scale_factor = 8
 
@@ -6515,7 +6567,7 @@ class PipelineWrapper:
         A generation must have occurred at least once for this method to be usable.
 
         You must be using a model type that utilizes a VAE, Stable Cascade and Deep Floyd model types
-        are not supported by this method.
+        are not supported by this method. Qwen-Image layered is not supported either.
 
         :param latents: Latents to decode, can be a sequence of tensors (batched), or a single tensor.
             A single tensor with a batch dimension [B, C, H, W] will be assumed to be a batch of latents
@@ -6523,7 +6575,7 @@ class PipelineWrapper:
             For Flux.1 / Qwen / Z-Image / Flux.2 / FLUX.3, latents should be spatial
             ``[B, C, H, W]`` in the external unpacked storage layout.
 
-        :raise dgenerate.pipelinewrapper.UnsupportedPipelineConfigError: If the decoding the latents is not supported.
+        :raise dgenerate.pipelinewrapper.UnsupportedPipelineConfigError: If decoding the latents is not supported.
         """
 
         if self._pipeline is None:
@@ -6594,10 +6646,22 @@ class PipelineWrapper:
                 else:
                     latents = latents / vae.config.scaling_factor
                 decoded_images = vae.decode(latents).sample
-            elif _enums.model_type_is_sd15_family(self.model_type) or _enums.model_type_is_sd2_family(self.model_type):
-                # SD15 and SD2
+            elif (_enums.model_type_is_sd15_family(self.model_type)
+                    or _enums.model_type_is_sd2_family(self.model_type)
+                    or _enums.model_type_is_hydit(self.model_type)
+                    or _enums.model_type_is_kandinsky5_image(self.model_type)):
+                # SD15, SD2, Hunyuan-DiT and Kandinsky 5 Image
                 latents = latents / vae.config.scaling_factor
                 decoded_images = vae.decode(latents).sample
+            elif _enums.model_type_is_hyimage_21_refiner(self.model_type):
+                # Stored [B, 2C, H, W]; the pipeline folds the channels into a
+                # second frame and drops the first one before the VAE sees them.
+                latents = latents.unsqueeze(2) / vae.config.scaling_factor
+                latents = self._pipeline._restore_image_tokens_order(latents)
+                decoded_images = vae.decode(latents, return_dict=False)[0][:, :, 0]
+            elif _enums.model_type_is_hyimage_21(self.model_type):
+                latents = latents / vae.config.scaling_factor
+                decoded_images = vae.decode(latents, return_dict=False)[0]
             elif _enums.model_type_is_sd3_family(self.model_type):
                 # SD3
                 latents = (latents / vae.config.scaling_factor) + vae.config.shift_factor
@@ -6633,9 +6697,12 @@ class PipelineWrapper:
                 latents = latents * latents_bn_std + latents_bn_mean
                 latents = self._unpatchify_flux2_latents(latents)
                 decoded_images = vae.decode(latents, return_dict=False)[0]
-            elif _enums.model_type_is_qwen_image_family(self.model_type):
-                # Qwen VAE expects a frame dim. Match pipeline denorm:
-                # latents_std is inverted so latents / (1/std) == latents * std.
+            elif (_enums.model_type_is_qwen_image_family(self.model_type)
+                    or _enums.model_type_is_qwen_image_21(self.model_type)
+                    or _enums.model_type_is_krea2(self.model_type)):
+                # Qwen, Qwen-Image 2.1 and Krea 2 VAEs expect a frame dim.
+                # Match pipeline denorm: latents_std is inverted so
+                # latents / (1/std) == latents * std.
                 latents = latents.unsqueeze(2)  # [B, C, 1, H, W]
                 z_dim = getattr(vae.config, 'z_dim', latents.shape[1])
                 latents_mean = (
@@ -6674,6 +6741,8 @@ class PipelineWrapper:
         :raises InvalidModelFileError:
         :raises InvalidModelUriError:
         :raises InvalidSchedulerNameError:
+        :raises SchedulerArgumentError:
+        :raises GenerationArgumentsHelpException: if an argument is given its help value
         :raises dgenerate.OutOfMemoryError:
         :raises UnsupportedPipelineConfigError:
 

@@ -47,7 +47,7 @@ class IPAdapterUri:
         return _a.get_raw_help_text('--ip-adapters')
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -159,7 +159,7 @@ class IPAdapterUri:
                 uris = list(uris)
                 if len(uris) > 1:
                     raise ValueError(
-                        'Stable Diffusion 3 does not support loading'
+                        'Stable Diffusion 3 does not support loading '
                         'multiple IP Adapters, you may only specify one IP Adapter model.'
                     )
                 if isinstance(uris[0], str):

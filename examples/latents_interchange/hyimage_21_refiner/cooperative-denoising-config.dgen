@@ -5,7 +5,7 @@
 # needs the same conditioning image on both stages; stage two adds saved latents.
 
 \set split 0.5
-\set condition "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/diffusers/ip_adapter_diner.png"
+\set condition https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/diffusers/ip_adapter_diner.png
 \set prompt "A red fox standing in a snowy pine forest at sunrise, detailed photography"
 
 hunyuanvideo-community/HunyuanImage-2.1-Refiner-Diffusers
@@ -32,7 +32,7 @@ hunyuanvideo-community/HunyuanImage-2.1-Refiner-Diffusers
 --guidance-scales 3.25
 --gen-seeds 1
 --output-path cooperative
---image-seeds "{{ condition }};latents: {{ quote(last_images) }}"
+--image-seeds "{{ condition }};latents={{ quote(last_images) }}"
 --output-size 1024
 --denoising-start {{ split }}
 --prompts "A red fox standing in a snowy pine forest at sunrise, crisp detailed photography"

@@ -3,7 +3,8 @@ Specifying IP Adapters
 
 One or more IP Adapter models can be specified with the ``--ip-adapters`` argument.
 
-The URI syntax for this argument is identical to ``--loras``, which is discussed in: `Specifying LoRAs`_
+The URI syntax for this argument is identical to ``--loras``, minus the ``component`` argument,
+which is discussed in: `Specifying LoRAs`_
 
 IP Adapters are supported for these model types:
 
@@ -11,10 +12,10 @@ IP Adapters are supported for these model types:
     * ``--model-type pix2pix``
     * ``--model-type sdxl``
     * ``--model-type kolors``
-    * ``--model-type sd3``
-    * ``--model-type flux`` (basic adapter image specification only)
-    * ``--model-type flux-kontext`` (basic adapter image specification only)
-    * ``--model-type hydit``
+    * ``--model-type sd3`` (one IP Adapter model)
+    * ``--model-type flux`` (one IP Adapter model, ``--image-encoder`` is required, ControlNets with txt2img only)
+    * ``--model-type flux-kontext`` (one IP Adapter model, ``--image-encoder`` is required, img2img and inpainting only)
+    * ``--model-type hydit`` (txt2img only)
 
 Here is a brief example of loading an IP Adapter in the most basic way and passing it an image via ``--image-seeds``.
 
@@ -51,10 +52,10 @@ shown above.
 Each IP Adapter model can accept multiple IP Adapter input images, and they do not need to all be the same dimension or aligned in any
 particular way for the model to work.
 
-In addition, IP Adapter models can be used with ControlNet and T2I Adapter models introducing additional complexities in specifying
-image input.
+In addition, IP Adapter models can be used with ControlNet models, introducing additional complexities in specifying
+image input. With ``--model-type sdxl`` they can also be used with T2I Adapter models, in txt2img mode only.
 
-If you specify multiple IP Adapters, they must all have the same ``variant`` URI argument value or you will receive a usage error.
+If you specify multiple IP Adapters, they must all have the same ``revision`` URI argument value or you will receive a usage error.
 
 ----
 
@@ -64,7 +65,7 @@ basic --image-seeds specification
 The first syntax we can use with ``--image-seeds`` is designed to allow using IP Adapter images alone or with ControlNet images.
 
     * ``--image-seeds "adapter: adapter-image.png"`` (txt2img)
-    * ``--image-seeds "adapter: adapter-image.png;control=control-image.png"`` (txt2img + ControlNet or T2I Adapter)
+    * ``--image-seeds "adapter: adapter-image.png;control=control-image.png"`` (txt2img + ControlNet, or T2I Adapter on SDXL)
 
 You may specify multiple IP Adapter images with the ``+`` image syntax, and multiple control images as you normally would with control images.
 
@@ -97,8 +98,8 @@ dimension, image alignment, and whether or not the image resize that occurs is a
 
 These arguments mirror the behavior of the top level ``--image-seeds`` arguments with the same names.
 
-However, alignment for IP Adapter images defaults to 1, meaning that there is no forced alignment
-unless you force it manually.
+However, ``align`` for IP Adapter images defaults to 1. Each IP Adapter image is still resized
+to a multiple of 8 before it is passed to the model.
 
 ----
 
@@ -116,7 +117,7 @@ Including the ``+`` syntax and sub-uri resizing syntax.
 
 
     * ``--image-seeds "img2img-input.png;adapter=adapter-image.png"`` (img2img)
-    * ``--image-seeds "img2img-input.png;adapter=adapter-image.png;control=control-image.png"`` (img2img + ControlNet or T2I Adapter)
+    * ``--image-seeds "img2img-input.png;adapter=adapter-image.png;control=control-image.png"`` (img2img + ControlNet)
 
 
 ----
@@ -130,7 +131,7 @@ The ``mask`` argument in this case does not refer to IP Adapter mask images, but
 
 
     * ``--image-seeds "img2img-input.png;mask=inpaint-mask.png;adapter=adapter-image.png"`` (inpaint)
-    * ``--image-seeds "img2img-input.png;mask=inpaint-mask.png;adapter=adapter-image.png;control=control-image.png"`` (inpaint + ControlNet or T2I Adapter)
+    * ``--image-seeds "img2img-input.png;mask=inpaint-mask.png;adapter=adapter-image.png;control=control-image.png"`` (inpaint + ControlNet)
 
 
 ----

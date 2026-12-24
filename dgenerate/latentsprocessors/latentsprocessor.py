@@ -83,6 +83,10 @@ class LatentsProcessor(_plugin.Plugin, abc.ABC):
                 'the processor is done being used, instead of them being moved back to the CPU '
                 'after each invocation. Enabling this may help save VRAM when using a latents processor '
                 'but will impact rendering speed with multiple inputs / outputs.'
+            ),
+            'auth-token': (
+                'The "auth-token" argument is a Hugging Face token used when this processor '
+                'downloads a model. It defaults to --auth-token.'
             )
         }
         return help_messages
@@ -260,9 +264,7 @@ class LatentsProcessor(_plugin.Plugin, abc.ABC):
         """
         Register :py:class:`torch.nn.Module` objects.
 
-        These will be brought on to the cpu during finalization.
-
-        All of these modules can be cast to a specific device with :py:attr:`.LatentsProcessor.to`
+        All of these modules can be cast to a specific device with :py:meth:`.LatentsProcessor.to`
 
         :param module: the module
         """

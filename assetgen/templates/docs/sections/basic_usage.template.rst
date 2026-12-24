@@ -12,7 +12,7 @@ Also set ``--output-size`` to ``512x512`` and write generated images to the ``as
 The size is width then height, so ``512x768`` is 512 wide and 768 tall. One number, such as ``1024`` in the SDXL example, sets both dimensions.
 
 When ``--output-path`` is not specified, the default output location is the ``output`` folder
-in the current working directory, if the path that is specified does not exist then it will be created.
+in the current working directory. If the path that is specified does not exist then it will be created.
 
 .. code-block:: bash
 
@@ -44,9 +44,9 @@ Loading models from huggingface blob links is also supported:
 
 SDXL is supported and can be used to generate highly realistic images.
 
-Prompt only generation, img2img, and inpainting is supported for SDXL.
+Prompt only generation, img2img, and inpainting are supported for SDXL.
 
-Refiner models can be specified, ``fp16`` model variant and a datatype of ``float16`` is
+Refiner models can be specified. The ``fp16`` model variant and a datatype of ``float16`` are
 recommended to prevent out of memory conditions on the average GPU :)
 
 .. code-block:: bash

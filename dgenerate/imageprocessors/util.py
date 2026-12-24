@@ -61,7 +61,8 @@ def yolo_filters_parse(
                 except Exception as e:
                     raise argument_error(f'Argument "class-filter": {e}')
             else:
-                class_filter = [class_filter]
+                # a lone string is converted like the items of a comma separated one
+                class_filter = [filter_t(class_filter) if isinstance(class_filter, str) else class_filter]
 
         class_filter_out = set()
         for item in class_filter:

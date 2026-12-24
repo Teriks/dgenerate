@@ -72,7 +72,7 @@ class SDNQQuantizerUri:
         
         NOWRAP!
         Integer types: 
-          - int8 (default), 
+          - int8 (default)
           - int7 
           - int6 
           - int5 
@@ -100,19 +100,18 @@ class SDNQQuantizerUri:
           - float8_e5m2fnuz
         
         The argument "group-size" is used to decide how many elements of a tensor 
-        will share the same quantization group. Must be >= 0. When 0 (default), uses per-tensor 
-        quantization. When > 0, groups tensor elements for more granular quantization scaling.
+        will share the same quantization group. Must be >= 0. When 0 (default), a group size is 
+        selected automatically from the weight data type. When > 0, that group size is used.
         
-        The argument "quant-conv" is enables quantization of convolutional layers in UNet models.
-        When True, quantizes Conv2d layers in addition to Linear layers. Only affects UNet architectures.
+        The argument "quant-conv" enables quantization of convolutional layers, such as those in UNet models.
+        When True, quantizes convolutional layers in addition to Linear layers.
         
-        The argument "quantized-matmul" is enables use of quantized INT8 or FP8 matrix multiplication 
-        instead of BF16/FP16. When True, uses optimized quantized matmul operations for improved 
-        performance and reduced memory usage.
+        The argument "quantized-matmul" enables use of quantized INT8, FP8, or FP16 matrix multiplication 
+        instead of BF16/FP16.
         
-        The argument "quantized-matmul-conv" is enables quantized matrix multiplication for 
+        The argument "quantized-matmul-conv" enables quantized matrix multiplication for 
         convolutional layers. Same as quantized-matmul but specifically for convolutional 
-        layers in UNets like SDXL.
+        layers in UNets like SDXL. Has no effect unless quant-conv is also enabled.
         
         The argument "use-svd" enables SVDQuant on top of SDNQ quantization.
         When True, a low-rank residual is kept so the quantized weights stay
@@ -190,11 +189,22 @@ class SDNQQuantizerUri:
                 )
 
             weights_dtype = r.args.get('type', 'int8')
-            group_size = int(r.args.get('group-size', 0))
-            quant_conv = _types.parse_bool(r.args.get('quant-conv', False))
-            quantized_matmul = _types.parse_bool(r.args.get('quantized-matmul', False))
-            quantized_matmul_conv = _types.parse_bool(r.args.get('quantized-matmul-conv', False))
-            use_svd = _types.parse_bool(r.args.get('use-svd', False))
+            raw_group_size = r.args.get('group-size', 0)
+            try:
+                group_size = int(raw_group_size)
+            except ValueError as e:
+                raise _exceptions.InvalidSDNQQuantizerUriError(
+                    f'SDNQ Quant Config group-size must be an integer, received: {raw_group_size}'
+                ) from e
+            try:
+                quant_conv = _types.parse_bool(r.args.get('quant-conv', False))
+                quantized_matmul = _types.parse_bool(r.args.get('quantized-matmul', False))
+                quantized_matmul_conv = _types.parse_bool(r.args.get('quantized-matmul-conv', False))
+                use_svd = _types.parse_bool(r.args.get('use-svd', False))
+            except ValueError as e:
+                raise _exceptions.InvalidSDNQQuantizerUriError(
+                    f'SDNQ Quant Config: {e}'
+                ) from e
 
             return SDNQQuantizerUri(
                 type=weights_dtype,

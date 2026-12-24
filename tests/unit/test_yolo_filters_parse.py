@@ -1,9 +1,39 @@
+import types
 import unittest
+from unittest.mock import patch
 
 import torch
 
 import dgenerate.imageprocessors.util as _util
 import dgenerate.imageprocessors.yolo as _yolo
+import dgenerate.imageprocessors.yolo_sam as _yolo_sam
+from dgenerate.imageprocessors import ImageProcessorLoader
+
+
+class TestYoloSamFilters(unittest.TestCase):
+    """yolo-sam accepts the same filter syntax as yolo."""
+
+    @staticmethod
+    def _load(filters):
+        model = types.SimpleNamespace(model=torch.nn.Identity())
+        with patch.object(_yolo_sam.YOLOSAMProcessor, '_get_yolo_model_path', lambda self, m: __file__), \
+                patch.object(_yolo_sam.YOLOSAMProcessor, '_get_sam_model_path', lambda self, m: __file__), \
+                patch.object(_yolo_sam.YOLOSAMProcessor, 'load_object_cached', lambda self, **kwargs: model):
+            return ImageProcessorLoader().load(f'yolo-sam;yolo-model=model.pt;{filters}', device='cpu')
+
+    def test_filter_syntax(self):
+        for filters, classes, indices in (
+                ('class-filter=2,3', {2, 3}, None),
+                ('class-filter=0,hand', {0, 'hand'}, None),
+                ('class-filter=[0, "hand"]', {0, 'hand'}, None),
+                ('class-filter=2', {2}, None),
+                ('class-filter=person', {'person'}, None),
+                ('index-filter=1,3', None, {1, 3}),
+                ('index-filter=0', None, {0})):
+            with self.subTest(filters=filters):
+                processor = self._load(filters)
+                self.assertEqual(processor._class_filter, classes)
+                self.assertEqual(processor._index_filter, indices)
 
 
 class TestYoloFiltersParse(unittest.TestCase):
@@ -16,6 +46,11 @@ class TestYoloFiltersParse(unittest.TestCase):
         # Test with integer
         class_filter, index_filter = _util.yolo_filters_parse(0, None, argument_error)
         self.assertEqual(class_filter, {0})
+        self.assertIsNone(index_filter)
+
+        # Test with a single numeric string, as from class-filter="2"
+        class_filter, index_filter = _util.yolo_filters_parse('2', None, argument_error)
+        self.assertEqual(class_filter, {2})
         self.assertIsNone(index_filter)
 
         # Test with string

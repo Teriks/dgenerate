@@ -319,8 +319,9 @@ class TestAssistantPrompt(unittest.TestCase):
         sdxl = first_draft_recipes('sdxl photo of a horse')
         self.assertIn('Do not add HF_TOKEN', sdxl)
         self.assertNotIn('Include one HF_TOKEN early-exit', sdxl)
-        schnell = first_draft_recipes('flux schnell wallpaper')
-        self.assertIn('Do not add HF_TOKEN', schnell)
+        ltx_video = first_draft_recipes('Lightricks/LTX-Video clip of a horse')
+        self.assertIn('Do not add HF_TOKEN', ltx_video)
+        self.assertNotIn('Include one HF_TOKEN early-exit', ltx_video)
 
     def test_civitai_token_only_for_civitai_links(self):
         civit = first_draft_recipes('download the sdxl checkpoint from civitai')
@@ -381,6 +382,7 @@ class TestAssistantPrompt(unittest.TestCase):
         self.assertIn('z-image, full checkpoint', plan)
         self.assertIn('sd3, sd3-pix2pix, full checkpoint', plan)
         self.assertIn('--quantizer-map text_encoder', plan)
+        self.assertRegex(plan, r'flux, flux-fill, flux-kontext, GGUF.*\n(  .*\n)*?  .*--quantizer-map text_encoder_2')
         self.assertIn('--quantizer-map text_encoder_3', plan)
         self.assertIn('kolors', plan)
         self.assertIn('s-cascade', plan)
@@ -588,13 +590,15 @@ class TestAssistantPrompt(unittest.TestCase):
             'sd 3.5',
             'ltx2',
             'deep floyd',
-            'Lightricks/LTX-Video',
+            'FLUX.1-schnell',
+            'flux schnell wallpaper',
+            'krea/Krea-2-Raw',
+            'krea 2 turbo',
         ):
             self.assertIn('gated checkpoint', first_draft_recipes(gated), gated)
         for public_name in (
-            'krea/Krea-2-Raw',
+            'Lightricks/LTX-Video',
             'black-forest-labs/FLUX.2-klein-base-4B',
-            'FLUX.1-schnell',
             'kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers',
             'kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers',
             'kandinsky 6 pro distill',

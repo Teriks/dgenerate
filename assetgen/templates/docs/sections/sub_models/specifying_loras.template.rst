@@ -11,12 +11,17 @@ LoRAs are supported for these model types:
     * ``--model-type sdxl``
     * ``--model-type sdxl-pix2pix``
     * ``--model-type kolors``
+    * ``--model-type if``
+    * ``--model-type ifs``
+    * ``--model-type ifs-img2img``
     * ``--model-type sd3``
+    * ``--model-type sd3-pix2pix``
     * ``--model-type flux``
     * ``--model-type flux-fill``
     * ``--model-type flux-kontext``
     * ``--model-type flux2``
     * ``--model-type flux2-klein-kv``
+    * ``--model-type flux3``
     * ``--model-type z-image``
     * ``--model-type z-image-omni``
     * ``--model-type qwen-image``
@@ -34,13 +39,15 @@ LoRAs are supported for these model types:
     * ``--model-type wan-animate-2``
     * ``--model-type hyvideo-15``
     * ``--model-type motif-video``
+    * ``--model-type minimax-h3-video``
 
 When multiple specifications are given, all mentioned models will be fused together
 into one set of weights at their individual scale, and then those weights will be
 fused into the main model at the scale value of ``--lora-fuse-scale``, which
 defaults to 1.0. With ``--quantizer``, or when the weights are already packed
 (GGUF, ComfyUI, bitsandbytes, or SDNQ), the LoRA stays active instead.
-``--lora-disk-fuse`` fuses and caches a copy to disk before quantization. See :ref:`video-generation` for LTX adapters.
+``--lora-disk-fuse`` fuses and caches a copy to disk before quantization. ``minimax-h3-video``
+requires ``--lora-disk-fuse`` when ``--quantizer`` quantizes its transformer. See :ref:`video-generation` for LTX adapters.
 
 You can provide a huggingface repository slug, blob link, raw http/https URL,
 .pt, .pth, .bin, .ckpt, or .safetensors file, or a model folder.
@@ -57,7 +64,7 @@ Loading arguments available when specifying a LoRA are: ``scale``, ``revision``,
 
 ``component=transformer_2`` loads that LoRA onto the Wan 2.2 low-noise expert. The default is the primary transformer.
 
-The only named argument compatible with loading a .safetensors or other file directly off disk is ``scale``
+The only named arguments compatible with loading a .safetensors or other file directly off disk are ``scale`` and ``component``
 
 The other named arguments are available when loading from a huggingface repository or folder
 that may or may not be a local git repository on disk.
@@ -69,7 +76,7 @@ This example shows loading a LoRA using a huggingface repository slug and specif
     #!/usr/bin/env bash
 
     # Don't expect great results with this example,
-    # Try models and LoRA's downloaded from CivitAI
+    # Try models and LoRAs downloaded from CivitAI
 
     dgenerate Lykon/dreamshaper-8 \
     --loras "pcuenq/pokemon-lora;scale=0.5" \
@@ -125,7 +132,7 @@ If your weights file exists in a subfolder of the repository, use the named argu
     --loras "huggingface/lora_repo;scale=1.0;subfolder=repo_subfolder;weight-name=lora_weights.safetensors"
 
 
-If you are loading a .safetensors or other file from a path on disk, only the ``scale`` argument is available.
+If you are loading a .safetensors or other file from a path on disk, only the ``scale`` and ``component`` arguments are available.
 
 .. code-block:: bash
 

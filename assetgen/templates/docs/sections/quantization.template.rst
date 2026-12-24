@@ -6,7 +6,7 @@ diffusion submodels, for instance, the unet/transformer, all text encoders,
 and controlnet models.
 
 It is also supported for certain plugins which utilize LLMs, such as the
-``magicprompt`` upscaler, and ``llm4gen`` prompt weighter.
+``magicprompt`` prompt upscaler, and ``llm4gen`` prompt weighter.
 
 Quantization in dgenerate is implemented through layer substitution, and
 can run as a pre-process on models as they are loaded into memory with
@@ -39,15 +39,16 @@ the quantization backend and settings, and applies the quantization
 pre-process to the unet/transformer, and all text encoders of the
 diffusion pipeline as it loads.
 
-When ``--loras`` and ``--quantizer`` are used together, affected static-pipeline
-components are fused without quantization and cached on disk before quantization.
-LTX and Wan cache only the LoRA-loadable components after fusing them without
-quantization. The first run loads the unquantized pipeline once; later runs reuse
-the cached components and quantize them as they load. ``--control-loras`` on Flux
-fuses into the transformer the same way. On SD and SDXL it fuses into a ControlNet
-cloned from the UNet; ``--quantizer`` still quantizes the UNet and the text
-encoders, and the clone stays full precision unless ``controlnet`` is listed in
-``--quantizer-map``.
+When ``--loras`` and ``--quantizer`` are used together, the LoRAs stay active on
+the quantized weights, and no fused copy is cached. Add ``--lora-disk-fuse`` to fuse
+them first: affected static-pipeline components are then fused without quantization
+and cached on disk before quantization. Video pipelines cache only the LoRA-loadable
+components after fusing them without quantization. The first run loads the unquantized
+pipeline once; later runs reuse the cached components and quantize them as they load.
+``--control-loras`` on Flux follows the same rule for the transformer. On SD and SDXL
+it fuses into a ControlNet cloned from the UNet, with or without ``--lora-disk-fuse``;
+``--quantizer`` still quantizes the UNet and the text encoders, and the clone stays
+full precision unless ``controlnet`` is listed in ``--quantizer-map``.
 
 You can control which sub modules of the diffusion pipeline get quantized
 by using the ``--quantizer-map`` argument, which accepts a list
@@ -79,7 +80,7 @@ This allows you to set specific quantization settings for sub-models individuall
 
 When specifying from the command line, this may require some sub-quoting depending
 on the shell, ``;`` is generally a special shell character, it is also used by
-dgenerate as a URI argument seperator.
+dgenerate as a URI argument separator.
 
 .. code-block:: bash
 
@@ -141,6 +142,7 @@ Leaving ``controlnet`` out of ``--quantizer-map`` keeps that clone in full preci
     --quantizer "bnb;bits=8" \
     --quantizer-map unet text_encoder text_encoder_2 controlnet \
     --control-nets "diffusers/controlnet-canny-sdxl-1.0" \
+    --image-seeds "control.png" \
     --inference-steps 30 \
     --guidance-scales 5 \
     --prompts "a cute cat"
@@ -156,6 +158,7 @@ Leaving ``controlnet`` out of ``--quantizer-map`` keeps that clone in full preci
     --dtype float16 \
     --variant fp16 \
     --control-nets 'diffusers/controlnet-canny-sdxl-1.0;quantizer="bnb;bits=4"' \
+    --image-seeds "control.png" \
     --inference-steps 30 \
     --guidance-scales 5 \
     --prompts "a cute cat"
@@ -172,6 +175,7 @@ Leaving ``controlnet`` out of ``--quantizer-map`` keeps that clone in full preci
     --variant fp16 \
     --quantizer "bnb;bits=8" \
     --control-nets "diffusers/controlnet-canny-sdxl-1.0" \
+    --image-seeds "control.png" \
     --inference-steps 30 \
     --guidance-scales 5 \
     --prompts "a cute cat"
@@ -182,7 +186,7 @@ and local directory paths. Single file ControlNet loads do not support quantizat
 Quantizer usage documentation can be obtained with ``--quantizer-help`` or the
 equivalent ``\quantizer_help`` config directive, you can use this argument or
 directive to list quantization backend names, when you supply backend names as
-arguments to this option, documentation will he listed for that backend. This
+arguments to this option, documentation will be listed for that backend. This
 covers the URI arguments and how they affect the quantization pre-process.
 
 The ``bitsandbytes`` backend documentation is as follows:

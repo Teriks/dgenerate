@@ -85,7 +85,7 @@ def stdin_is_tty():
     """
     Safely checks if stdin is a tty
 
-    :return: `True` or `False`
+    :return: ``True`` or ``False``
     """
     return sys.stdin is not None and hasattr(sys.stdin, 'isatty') and sys.stdin.isatty()
 
@@ -126,7 +126,7 @@ class GCFile:
 
 class TerminalLineReader:
     """
-    Reads lines from a binary stream, typically `stdout` or `stderr` of a subprocess.
+    Reads lines from a binary stream, typically ``stdout`` or ``stderr`` of a subprocess.
 
     Breaks on newlines and carriage return, preserves
     newlines and carriage return in the output as is.
@@ -136,7 +136,7 @@ class TerminalLineReader:
     """
     Byte on the stack which will be prepended to the next line if needed.
     
-    Should be set to ``None`` if file was provided a callable 
+    Should be set to ``None`` if file was provided as a callable 
     and the underlying reader has changed to a new instance.
     """
 

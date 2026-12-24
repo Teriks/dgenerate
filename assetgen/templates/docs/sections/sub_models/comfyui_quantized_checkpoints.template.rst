@@ -79,8 +79,8 @@ Text Encoders
 -------------
 
 ComfyUI quantized text encoder files load through ``--text-encoders``, and their
-linears stay packed. Monolithic CLIP and Flux / SD3 T5 files use the ``mode``
-argument as usual. ``UMT5EncoderModel`` and the language-model encoders need no
+linears stay packed. Monolithic CLIP and Flux / SD3 T5 files accept the ``mode``
+argument, but do not need it. ``UMT5EncoderModel`` and the language-model encoders need no
 ``mode``: the configuration is matched from the file. T5 keeps its feed-forward
 output projection dense, as T5 runs it in float32.
 
@@ -151,7 +151,8 @@ INT8
 FP8
     CUDA (sm89+) and XPU: ``torch._scaled_mm``. ROCm MI300, MI350, and
     RDNA4: AITER ``gemm_a8w8``, then ``torch._scaled_mm``. MPS: MLX
-    ``quantized_matmul``.
+    ``quantized_matmul``. These kernels are for ``float8_e4m3fn``. A
+    ``float8_e5m2`` layer is always decoded.
 
 NVFP4
     CUDA Blackwell: block scaled ``scaled_mm``, then a Triton unpack
@@ -184,8 +185,9 @@ MXFP8 and NVFP4 Triton unpacks, also leave the activations as they are. The
 MPS kernels decode the weights inside the matmul and keep the activations as
 they are, so they serve those layers too.
 
-On MPS and CPU, MXFP8, NVFP4, and W4A4 are decoded to the activation dtype
-for the matmul. CUDA, ROCm, and XPU do that when Triton is not installed.
+CPU decodes every format to the activation dtype for the matmul. MPS does that
+for MXFP8, W4A4, W4A8, and W6A8. Without Triton, CUDA, ROCm, and XPU do that
+for the same four formats, and for NVFP4 on anything but Blackwell.
 
 The AITER (ROCm) and MLX (MPS) kernels are downloaded from the Hugging Face Hub
 through the ``kernels`` package, ``kernels-community/aiter-kernels`` and

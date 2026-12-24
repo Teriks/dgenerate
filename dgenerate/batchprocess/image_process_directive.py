@@ -51,7 +51,8 @@ class ImageProcessDirective(_configrunnerplugin.ConfigRunnerPlugin):
         try:
             return_code = _image_process.invoke_image_process(
                 args,
-                config_overrides={'offline_mode:': self.local_files_only},
+                # Only when enabled, so that \image_process --offline-mode is not overridden.
+                config_overrides={'offline_mode': True} if self.local_files_only else None,
                 render_loop=render_loop,
                 help_raises=True,
                 help_name='\\image_process')

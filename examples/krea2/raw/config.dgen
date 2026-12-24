@@ -3,6 +3,13 @@
 
 # Base Krea 2 sampler: 28 steps and guidance 4.5.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 krea/Krea-2-Raw
 --model-type krea2
 --dtype bfloat16

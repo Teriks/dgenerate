@@ -40,19 +40,21 @@ class MidasDepthProcessor(_imageprocessor.ImageProcessor):
 
     The "normals" argument determines if this processor produces a normal map or a depth image.
 
-    The "alpha" argument is related to normal map generation.
+    The "alpha" argument is the length of the Z component given to every normal before it is normalized,
+    larger values produce a flatter normal map. This only has an effect when "normals" is True.
 
-    The "background_threshold" argument is related to normal map generation.
+    The "background-threshold" argument is a depth value from 0.0 to 1.0, anything with a depth below
+    this value is treated as flat background in the normal map. This only has an effect when "normals" is True.
 
     The "detect-resolution" argument is the resolution the image is resized to internal to the processor before
     detection is run on it. It should be a single dimension for example: "detect-resolution=512" or the X/Y dimensions
-    seperated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
+    separated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
     the detector runs on the input image at its full resolution. After processing the image will be resized to
     whatever you have requested dgenerate resize it to via --output-size or --resize/--align in the case of the
     image-process sub-command, if you have not requested any resizing the output will be resized back to the original
     size of the input image.
 
-    The "detect-aspect" argument determines if the image resize requested by "detect_resolution" before
+    The "detect-aspect" argument determines if the image resize requested by "detect-resolution" before
     detection runs is aspect correct, this defaults to true.
 
     The "pre-resize" argument determines if the processing occurs before or after dgenerate resizes the image.
@@ -71,10 +73,14 @@ class MidasDepthProcessor(_imageprocessor.ImageProcessor):
                  **kwargs):
         """
         :param normals: Return a generated normals image instead of a depth image?
+        :param alpha: Z component given to every normal before it is normalized, larger values
+            produce a flatter normal map.
+        :param background_threshold: depth value from 0.0 to 1.0, anything with a depth below this
+            value is treated as flat background in the normal map.
         :param detect_resolution: the input image is resized to this dimension before being processed,
             providing ``None`` indicates it is not to be resized. If there is no resize requested during
             the processing action via ``resize_resolution`` it will be resized back to its original size.
-        :param detect_aspect: if the input image is resized by ``detect_resolution`` or ``detect_align``
+        :param detect_aspect: if the input image is resized by ``detect_resolution``
             before processing, will it be an aspect correct resize?
         :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class

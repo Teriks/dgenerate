@@ -1798,7 +1798,7 @@ class TextEncoderUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -1833,7 +1833,7 @@ class TextEncoderUri:
     @property
     def quantizer(self) -> _types.OptionalUri:
         """
-        --quantizer URI override
+        ``--quantizer`` URI override
         """
         return self._quantizer
 
@@ -1845,11 +1845,12 @@ class TextEncoderUri:
     @property
     def mode(self) -> _types.OptionalString:
         """
-        Model loading mode for single file checkpoints, for example 'clip-l', 'clip-g', or 't5-xxl'
+        Model loading mode for single file checkpoints, for example ``clip-l``, ``clip-g-sd3``, or ``t5-xxl``
 
-        The default behavior is to extract the sub model from an 
-        assumed to be combined checkpoint, which is not compatible
-        with quantization.
+        Without a mode, GGUF files and recognized single file text encoders
+        are loaded directly. Any other single file is assumed to be a combined
+        checkpoint, and the sub model is extracted from it. A quantizer can only
+        be used on a single file with a mode, and never on a GGUF file.
         """
         return self._mode
 
@@ -1937,7 +1938,7 @@ class TextEncoderUri:
     }
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.gguf', '*.pt', '*.pth', '*.cpkt', '*.bin'])]},
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.gguf', '*.pt', '*.pth', '*.ckpt', '*.bin'])]},
         'mmproj': {'mode': ['in'], 'filetypes': [('Models', ['*.gguf'])]},
     }
 
@@ -1961,12 +1962,18 @@ class TextEncoderUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
+        :param mmproj: GGUF vision tower (llama.cpp mmproj) loaded beside a GGUF text encoder
         :param dtype: model data type (precision)
-        :param mode: model loading mode, for example ``clip-l`` for single file ''clip-l'' checkpoints.
+        :param quantizer: ``--quantizer`` URI override
+        :param mode: model loading mode, for example ``clip-l`` for single file CLIP-L checkpoints.
+        :param compile: compile this text encoder's repeated blocks
 
-        :raises InvalidTextEncoderUriError: If ``dtype`` is passed an invalid data type string, or if
-            ``model`` points to a single file and the specified ``encoder`` class name does not
-            support loading from a single file.
+        :raises InvalidTextEncoderUriError: If ``encoder`` or ``mode`` is unknown, or if ``dtype`` is
+            passed an invalid data type string. Also if ``mode`` is combined with ``variant``, or with
+            ``revision`` or ``subfolder`` when there is no ``weight_name``. Also if ``quantizer`` is
+            specified for a GGUF file, or for a single file without a ``mode``. Also if ``mmproj`` is
+            specified for a file that is not GGUF, or for an ``encoder`` with no vision tower.
         """
 
         if TextEncoderUri._resolve_encoder_class(encoder) is None:
@@ -2057,10 +2064,8 @@ class TextEncoderUri:
                 _models.DistillT5EncoderModel,
                 diffusers.pipelines.kolors.ChatGLMModel, None]:
         """
-        Load a torch Text Encoder of type :py:class:`transformers.models.clip.CLIPTextModel`,
-        :py:class:`transformers.models.clip.CLIPTextModelWithProjection`,
-        :py:class:`transformers.models.t5.T5EncoderModel`, or
-        :py:class:`diffusers.pipelines.kolors.ChatGLMModel` from this URI
+        Load a torch Text Encoder of the class named by :py:attr:`TextEncoderUri.encoder` from this URI,
+        such as :py:class:`transformers.models.clip.CLIPTextModel`
 
         :param variant_fallback: If the URI does not specify a variant, use this variant.
         :param dtype_fallback: If the URI does not specify a dtype, use this dtype.
@@ -2069,7 +2074,7 @@ class TextEncoderUri:
         :param local_files_only: avoid downloading files and only look for cached files
             when the model path is a huggingface slug or blob link
         :param no_cache: If ``True``, force the returned object not to be cached by the memoize decorator.
-        :param missing_ok: If ``True``, when a VAE is not found inside a single file checkpoint as a sub model,
+        :param missing_ok: If ``True``, when a text encoder is not found inside a single file checkpoint as a sub model,
             just return ``None`` instead of throwing an error.
         :param device_map: device placement strategy for quantized models, defaults to ``None``
         :param pipeline_repo: ``--model`` repository or folder, or the repository detected for a single-file checkpoint. A GGUF text encoder uses its text-encoder config when no shipped config matches.
@@ -2078,10 +2083,8 @@ class TextEncoderUri:
 
         :raises ModelNotFoundError: If the model could not be found.
 
-        :return: :py:class:`transformers.models.clip.CLIPTextModel`,
-            :py:class:`transformers.models.clip.CLIPTextModelWithProjection`,
-            :py:class:`transformers.models.t5.T5EncoderModel`, or
-            :py:class:`diffusers.pipelines.kolors.ChatGLMModel`
+        :return: an instance of the class named by :py:attr:`TextEncoderUri.encoder`,
+            or ``None`` if ``missing_ok`` is ``True`` and the file has no text encoder
         """
         def cache_all(e):
             raise _exceptions.TextEncoderUriLoadError(
@@ -2532,7 +2535,7 @@ class TextEncoderUri:
 
         :raise InvalidTextEncoderUriError:
 
-        :return: :py:class:`.TorchTextEncoderUri`
+        :return: :py:class:`.TextEncoderUri`
         """
         try:
             r = _text_encoder_uri_parser.parse(uri)

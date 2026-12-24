@@ -18,6 +18,7 @@ VAEs are supported for these model types:
     * ``--model-type flux-kontext``
     * ``--model-type flux2``
     * ``--model-type flux2-klein-kv``
+    * ``--model-type flux3``
     * ``--model-type qwen-image``
     * ``--model-type qwen-image-edit``
     * ``--model-type qwen-image-layered``
@@ -27,9 +28,12 @@ VAEs are supported for these model types:
     * ``--model-type krea2``
     * ``--model-type kandinsky5-image``
     * ``--model-type kandinsky5-video``
+    * ``--model-type kandinsky6-video``
     * ``--model-type hydit``
     * ``--model-type hyimage-21``
     * ``--model-type hyimage-21-refiner``
+    * ``--model-type minimax-h3-image``
+    * ``--model-type minimax-h3-video``
     * ``--model-type ltx2``
     * ``--model-type ltx-video``
     * ``--model-type wan``
@@ -43,12 +47,13 @@ The URI syntax for ``--vae`` is ``AutoEncoderClass;model=(huggingface repository
 Named arguments when loading a VAE are separated by the ``;`` character and are not positional,
 meaning they can be defined in any order.
 
-Loading arguments available when specifying a VAE are: ``model``, ``revision``, ``variant``, ``subfolder``, ``dtype``, and ``extract``
+Loading arguments available when specifying a VAE are: ``model``, ``revision``, ``variant``, ``subfolder``, ``weight-name``, ``dtype``, and ``compile``
 
-``extract`` means ``model`` is a combined single-file checkpoint and the VAE should be taken out of it. ``subfolder`` is then the checkpoint key, defaulting to ``vae``.
+``weight-name`` is the name of a weights file inside the repository or folder. ``compile=true`` compiles
+the VAE, even when ``--torch-compile`` is omitted.
 
 The only named arguments compatible with loading a .safetensors or other model file
-directly off disk are ``model`` and ``dtype``
+directly off disk are ``model``, ``dtype``, and ``compile``
 
 The other named arguments are available when loading from a huggingface repository or folder
 that may or may not be a local git repository on disk.
@@ -71,10 +76,11 @@ Available encoder classes are:
 * AutoencoderKLLTXVideo
 * AutoencoderKLLTX2Video
 
-The AutoencoderKL encoder class accepts huggingface repository slugs/blob links,
-.pt, .pth, .bin, .ckpt, and .safetensors files. Other encoders can only accept huggingface
-repository slugs/blob links, or a path to a folder on disk with the model
-configuration and model file(s).
+Every encoder class accepts a huggingface repository slug, or a path to a folder on disk with
+the model configuration and model file(s). These classes also accept a huggingface blob link or a
+single .pt, .pth, .bin, .ckpt, or .safetensors file: AutoencoderKL, AutoencoderKLFlux2,
+AutoencoderKLQwenImage, AutoencoderKLQwenImage21, AutoencoderKLHunyuanImage, AutoencoderKLWan,
+AutoencoderKLLTXVideo, and AutoencoderKLLTX2Video.
 
 Wan pipelines default the checkpoint VAE to ``float32`` (``AutoencoderKLWan`` is
 fragile in ``bfloat16``). Override with ``--vae`` and ``dtype=``, for example:
@@ -114,8 +120,8 @@ of the specified huggingface repository.
 
 
 If you wish to specify a weights variant IE: load ``pytorch_model.<variant>.safetensors``, from a huggingface
-repository that has variants of the same model, use the named argument ``variant``. this value does NOT default to the value
-``--variant`` to prevent errors during common use cases. If you wish to select a variant you must specify it in the URI.
+repository that has variants of the same model, use the named argument ``variant``. This value does NOT default to the value of
+``--variant``, to prevent errors during common use cases. If you wish to select a variant you must specify it in the URI.
 
 .. code-block:: bash
 
@@ -164,8 +170,8 @@ accepted values are the same as ``--dtype``, IE: ``float32``, ``float16``, ``aut
     --output-size 512x512
 
 
-If you are loading a .safetensors or other file from a path on disk, only the ``model``, and ``dtype``
-arguments are available.
+If you are loading a .safetensors or other file from a path on disk, only the ``model``, ``dtype``,
+and ``compile`` arguments are available.
 
 .. code-block:: bash
 

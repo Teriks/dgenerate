@@ -92,7 +92,7 @@ def get_compatible_schedulers(pipeline_cls: type[diffusers.DiffusionPipeline]) -
     Finds all compatible scheduler classes for a given diffusers pipeline class without instantiating it.
 
     :param pipeline_cls: The pipeline class, for example :py:class:`diffusers.StableDiffusionPipeline`
-    :return A list of compatible scheduler class types
+    :return: A list of compatible scheduler class types
     """
     if pipeline_cls is diffusers.StableDiffusionLatentUpscalePipeline:
         # Seems to only work with this scheduler

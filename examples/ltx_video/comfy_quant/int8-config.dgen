@@ -5,13 +5,6 @@
 # https://huggingface.co/Teriks/LTX-Video-quants
 # The city96 GGUF is a different file. This parent is Lightricks/LTX-Video, not LTX-2.5.
 
-\set token %HF_TOKEN%
-
-{% if not token.strip() and not '--auth-token' in injected_args %}
-    \print Set HF_TOKEN environmental variable or pass --auth-token.
-    \exit
-{% endif %}
-
 Lightricks/LTX-Video
 --model-type ltx-video
 --dtype bfloat16

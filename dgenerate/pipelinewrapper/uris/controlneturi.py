@@ -33,6 +33,7 @@ import dgenerate.types as _types
 from dgenerate.memoize import memoize as _memoize
 import dgenerate.pipelinewrapper.constants as _constants
 import dgenerate.pipelinewrapper.uris.exceptions as _exceptions
+import dgenerate.pipelinewrapper.uris.singlefileadapter as _singlefileadapter
 import dgenerate.pipelinewrapper.uris.util as _util
 
 _controlnet_uri_parser = _textprocessing.ConceptUriParser(
@@ -98,7 +99,7 @@ class ControlNetUri:
     }
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -120,7 +121,7 @@ class ControlNetUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -183,7 +184,7 @@ class ControlNetUri:
     @property
     def quantizer(self) -> _types.OptionalUri:
         """
-        --quantizer URI override
+        ``--quantizer`` URI override
         """
         return self._quantizer
 
@@ -211,16 +212,19 @@ class ControlNetUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
         :param dtype: model data type (precision)
         :param scale: controlnet scale
         :param start: controlnet guidance start value
         :param end: controlnet guidance end value
         :param mode: Flux / SDXL Union controlnet mode.
-        :param quantizer: --quantizer URI override
+        :param quantizer: ``--quantizer`` URI override
         :param model_type: Model type this ControlNet will be attached to.
+        :param compile: compile this ControlNet's repeated blocks
 
         :raises InvalidControlNetUriError: If ``dtype`` is passed an invalid data type string,
-            or if ``model`` points to a single file and ``quantizer`` is specified (not supported).
+            if ``mode`` is a string that is not valid for ``model_type``, or if ``model`` or ``weight_name``
+            points to a single file and ``quantizer`` is specified (not supported).
         """
 
         names_file = _hfhub.is_single_file_model_load(model) or (
@@ -278,7 +282,7 @@ class ControlNetUri:
             diffusers.SD3ControlNetModel | \
             diffusers.FluxControlNetModel:
         """
-        Load a :py:class:`diffusers.ControlNetModel` from this URI.
+        Load a ControlNet model from this URI.
 
 
         :param dtype_fallback: Fallback datatype if ``dtype`` was not specified in the URI.
@@ -299,7 +303,8 @@ class ControlNetUri:
         
         :raises ModelNotFoundError: If the model could not be found.
 
-        :return: :py:class:`diffusers.ControlNetModel`, :py:class:`diffusers.SD3ControlNetModel`, or :py:class:`diffusers.FluxControlNetModel`
+        :return: an instance of ``model_class``, or of the class selected for the model type,
+            such as :py:class:`diffusers.ControlNetModel` or :py:class:`diffusers.FluxControlNetModel`
         """
         def cache_all(e):
             raise _exceptions.ControlNetUriLoadError(
@@ -404,12 +409,17 @@ class ControlNetUri:
 
             self._enforce_cache_size(estimated_memory_usage)
 
-            new_net = model_class.from_single_file(
-                model_path,
+            load_args = dict(
                 revision=self.revision,
                 torch_dtype=torch_dtype,
                 token=auth_token,
                 local_files_only=local_files_only)
+
+            if hasattr(model_class, 'from_single_file'):
+                new_net = model_class.from_single_file(model_path, **load_args)
+            else:
+                new_net = _singlefileadapter.load_single_file(
+                    model_class, model_path, **load_args)
         else:
 
             estimated_memory_usage = _pipelinewrapper_util.estimate_model_memory_use(
@@ -456,7 +466,7 @@ class ControlNetUri:
 
         :raise InvalidControlNetUriError:
 
-        :return: :py:class:`.TorchControlNetUri`
+        :return: :py:class:`.ControlNetUri`
         """
         try:
             r = _controlnet_uri_parser.parse(uri)
@@ -543,7 +553,7 @@ class ControlNetUri:
         if mode >= len(SDXLControlNetUnionUriModes) or mode < 0:
             raise _exceptions.InvalidControlNetUriError(
                 f'Torch SDXL Union ControlNet "mode" must be less than '
-                f'{len(SDXLControlNetUnionUriModes)} and greater than zero, '
+                f'{len(SDXLControlNetUnionUriModes)} and greater than or equal to zero, '
                 f'mode number {mode} does not exist.')
         return mode
 
@@ -564,6 +574,6 @@ class ControlNetUri:
         if mode >= len(FluxControlNetUnionUriModes) or mode < 0:
             raise _exceptions.InvalidControlNetUriError(
                 f'Torch Flux Union ControlNet "mode" must be less than '
-                f'{len(FluxControlNetUnionUriModes)} and greater than zero, '
+                f'{len(FluxControlNetUnionUriModes)} and greater than or equal to zero, '
                 f'mode number {mode} does not exist.')
         return mode

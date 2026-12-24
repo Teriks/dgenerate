@@ -33,8 +33,8 @@ class TranspileSubCommand(_subcommand.SubCommand):
     Translate a dgenerate config into a Python script.
 
     Static generation lines become ``DgenerateArguments`` objects.
-    Directives become ``script.directive`` calls. ``{% if %}``, ``{% for %}``,
-    ``{% set %}``, ``{% filter %}``, and ``{% with %}`` become Python.
+    Directives become ``script.directive`` or ``script.run_directive`` calls.
+    ``{% if %}``, ``{% for %}``, ``{% set %}``, ``{% filter %}``, and ``{% with %}`` become Python.
 
     The default output reproduces the interpreter's error lines. ``--relaxed``
     emits the same actions without that bookkeeping. ``--format`` wraps long

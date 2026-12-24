@@ -26,17 +26,18 @@ named modules omit it. A compiled prompt upsampler is still layer-split for
 the rewrite, so the first ``generate()`` can build the graph again.
 
 CUDA and XPU need Triton. On macOS, PyTorch 2.13 and newer compile these
-blocks to a Metal kernel. CPU stays eager. BitsAndBytes, SDNQ, GGUF, and
-other quantized weights stay eager. Stable Diffusion 3 compiles its joint
+blocks to a Metal kernel. CPU needs a C++ compiler, which is MSVC ``cl`` on
+Windows. Without one, CPU stays eager and dgenerate warns. BitsAndBytes, SDNQ,
+GGUF, and other quantized weights stay eager. Stable Diffusion 3 compiles its joint
 transformer blocks. Stable Cascade compiles its res, timestep, and attention
 blocks. The LTX diffusion decoder stays eager. Console recipes for the models
 that can compile include one Torch Compile control, left off. Its component
 field is available while the checkbox is on. Leave that field empty to keep
 the default set.
 
-Weights streamed from disk skip ``--torch-compile``, including a URI
-``compile=true``. A ``compile=true`` URI without ``--torch-compile`` is still
-compiled when the weights are streamed from disk.
+When a pipeline's weights are streamed from disk, ``--torch-compile`` compiles
+nothing in that pipeline, and a URI ``compile=true`` is skipped with it. Without
+``--torch-compile``, a URI ``compile=true`` still compiles its module.
 
 Wan-Animate-2 compiles its transformer blocks and VAE blocks on every load,
 with or without ``--torch-compile``. The transformer compile keeps flex attention
@@ -45,7 +46,7 @@ either way. It ignores module names on ``--torch-compile`` and a URI
 ``compile=true``.
 
 ``DGENERATE_TORCH_COMPILE`` defaults to ``1``. ``\env DGENERATE_TORCH_COMPILE=0``
-leaves every model eager, including Wan-Animate-2. dgenerate warns when a
-compile was skipped. Wan-Animate-2 then builds the full attention score
+leaves every model eager, including Wan-Animate-2, and dgenerate warns when
+that skips a compile. Wan-Animate-2 then builds the full attention score
 matrix, which can run out of memory at video resolution. Set it in the
 environment or in ``init.dgen``.

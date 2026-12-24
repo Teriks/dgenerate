@@ -124,7 +124,7 @@ class ImageGeneratedEvent(_Event):
 
     batch_index: int
     """
-    The index in the image batch for this image. Will only every be greater than zero if 
+    The index in the image batch for this image. Will only ever be greater than zero if 
     :py:attr:`.RenderLoopConfig.batch_size` > 1 and :py:attr:`.RenderLoopConfig.batch_grid_size` is ``None``.
     """
 
@@ -411,7 +411,7 @@ class RenderLoop:
 
     This object handles the scatter gun iteration over requested diffusion parameters,
     the generation of animations, and writing images and media to disk or providing
-    those to library users through callbacks.
+    those to library users through an event stream.
     """
 
     disable_writes: bool = False
@@ -421,7 +421,7 @@ class RenderLoop:
     A video clip is still delivered on :py:class:`VideoGeneratedEvent`, and
     :py:meth:`VideoGeneratedEvent.write` muxes it to a path or a stream.
     
-    :py:attr:`.RenderLoop.written_images` and :py:attr:`.RenderLoop.written_animations` will not be available
+    :py:attr:`.RenderLoop.written_images` and :py:attr:`.RenderLoop.written_animations` will be empty
     if writes to disk are disabled.
     """
 
@@ -447,7 +447,7 @@ class RenderLoop:
 
     config: RenderLoopConfig
     """
-    Render loops generation related configuration.
+    Render loop generation related configuration.
     """
 
     @property
@@ -455,7 +455,7 @@ class RenderLoop:
         """
         Get the last used :py:class:`dgenerate.pipelinewrapper.PipelineWrapper` instance.
 
-        Will be ``None`` if :py:meth:`.RenderLoop.run` has never been called.
+        Will be ``None`` until :py:meth:`.RenderLoop.run` or :py:meth:`.RenderLoop.events` has run.
 
         :return: :py:class:`dgenerate.pipelinewrapper.PipelineWrapper` or ``None``
         """
@@ -1263,7 +1263,7 @@ class RenderLoop:
 
     def _ensure_output_path(self):
         """
-        Create the output path mentioned in the configuration and its parent directory's if necessary
+        Create the output path mentioned in the configuration and its parent directories if necessary
         """
 
         if not self.disable_writes:

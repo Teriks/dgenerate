@@ -2,7 +2,9 @@ Specifying a specific GPU for CUDA
 ==================================
 
 The desired GPU to use for CUDA acceleration can be selected using ``--device cuda:N`` where ``N`` is
-the device number of the GPU as reported by ``nvidia-smi``.
+the CUDA device number of the GPU. CUDA numbers the fastest GPU first by default, which can differ
+from the order reported by ``nvidia-smi``. Set the environmental variable ``CUDA_DEVICE_ORDER=PCI_BUS_ID``
+to make the two match.
 
 .. code-block:: bash
 

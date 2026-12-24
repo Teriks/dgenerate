@@ -4,12 +4,14 @@ Network Installer
 =================
 
 Each release on the `Releases Page <https://github.com/Teriks/dgenerate/releases>`_
-includes a compiled installer. The Windows file is ``dgenerate-network-installer.exe``.
-The Linux and macOS file is ``dgenerate-network-installer``. Running the binary
-with no arguments opens the installer window.
+includes a compiled installer for each platform. The file name ends with the release version:
+``dgenerate-installer-win-@VERSION.exe``, ``dgenerate-installer-linux-@VERSION``, and
+``dgenerate-installer-macos-@VERSION``. Running the binary with no arguments opens the
+installer window.
 
-The same binary installs and uninstalls from a terminal. ``--silent`` is required
-for ``--version``, ``--branch``, and ``--extras``. A silent install overwrites an
+The same binary installs and uninstalls from a terminal. ``--silent`` installs
+without a window. Without it, ``--version`` or ``--branch`` opens the window with that
+release or branch selected, and ``--extras`` has no effect. A silent install overwrites an
 existing installation. ``--version`` and ``--branch`` cannot be used together.
 ``--uninstall`` removes the installation and does not open a window.
 
@@ -39,24 +41,28 @@ that does not provide the subcommand skips the step.
 .. code-block::
 
     # Windows
-    dgenerate-network-installer.exe --silent --version v5.0.0
+    .\dgenerate-installer-win-@VERSION.exe --silent --version v5.0.0
 
-    # Linux or macOS. Mark the download executable once.
-    chmod +x dgenerate-network-installer
-    ./dgenerate-network-installer --silent --version v5.0.0
+    # Linux. Mark the download executable once.
+    chmod +x dgenerate-installer-linux-@VERSION
+    ./dgenerate-installer-linux-@VERSION --silent --version v5.0.0
+
+    # macOS. Also remove the quarantine attribute once, or macOS will not run it.
+    xattr -d com.apple.quarantine dgenerate-installer-macos-@VERSION
+    chmod +x dgenerate-installer-macos-@VERSION
+    ./dgenerate-installer-macos-@VERSION --silent --version v5.0.0
 
     # a development branch
-    dgenerate-network-installer.exe --silent --branch version_6.0.0
+    .\dgenerate-installer-win-@VERSION.exe --silent --branch version_6.0.0
 
     # name the extras instead of accepting the GPU defaults
-    dgenerate-network-installer.exe --silent --extras bitsandbytes xllamacpp console_ui_vulkan
+    .\dgenerate-installer-win-@VERSION.exe --silent --extras bitsandbytes xllamacpp console_ui_vulkan
 
     # also install the MSVC compiler used by torch.compile (Windows)
-    dgenerate-network-installer.exe --silent --msvc
+    .\dgenerate-installer-win-@VERSION.exe --silent --msvc
 
     # remove the installation
-    dgenerate-network-installer.exe --uninstall
+    .\dgenerate-installer-win-@VERSION.exe --uninstall
 
-On Linux and macOS, use ``./dgenerate-network-installer`` in place of
-``dgenerate-network-installer.exe`` for the branch, extras, and uninstall
-commands above.
+On Linux and macOS, use the file name for that platform, with ``./`` in front,
+for the branch, extras, and uninstall commands above.

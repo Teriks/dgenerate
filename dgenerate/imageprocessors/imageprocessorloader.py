@@ -31,7 +31,7 @@ from dgenerate.plugin import PluginArg as _Pa
 
 class ImageProcessorLoader(_plugin.PluginLoader):
     """
-    Loads :py:class:`dgenerate.imageprocessor.ImageProcessor` plugins.
+    Loads :py:class:`dgenerate.imageprocessors.ImageProcessor` plugins.
     """
 
     def __init__(self):

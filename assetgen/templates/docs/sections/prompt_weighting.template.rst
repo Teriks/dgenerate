@@ -3,14 +3,14 @@ Prompt Weighting
 
 By default, the prompt token weighting syntax that you may be familiar with from other software such as
 `ComfyUI <https://github.com/comfyanonymous/ComfyUI>`_, `Stable Diffusion Web UI <https://github.com/AUTOMATIC1111/stable-diffusion-webui>`_,
-and `CivitAI <https://civitai.com/>`_ etc. is not enabled, and prompts over ``77`` tokens in length are not supported.
+and `CivitAI <https://civitai.com/>`_ etc. is not enabled, and CLIP text encoders only read the first ``77`` tokens of a prompt.
 
 However! dgenerate implements prompt weighting and prompt enhancements through internal plugins
 called prompt weighters, which can be selectively enabled to process your prompts. They support
-special token weighting syntaxes, and overcome limitations on prompt length.
+special token weighting syntaxes, and can overcome limitations on prompt length.
 
 The names of all prompt weighter implementations can be seen by using the argument ``--prompt-weighter-help``,
-and specific documentation for a prompt weighter can be printed py passing its name to this argument.
+and specific documentation for a prompt weighter can be printed by passing its name to this argument.
 
 You may also use the config directive ``\prompt_weighter_help`` inside of a config, or
 more likely when you are working inside the `Console UI`_ shell.
@@ -23,13 +23,13 @@ anywhere in the prompt.  A prompt weighter specified in the prompt text applies 
 that prompt alone (both negative and positive prompts).
 
 You can specify different prompt weighters for the SDXL Refiner or Stable Cascade
-decoder using ``--second-model-prompt-weighter``, or in the prompt arguments
-``--second-model-prompts`` and ``---second-model-prompts``.
+decoder using ``--second-model-prompt-weighter``.
 
 Specifying ``<weighter: (uri here)>`` in a ``--prompts`` value will default
-the secondary models to the same prompt weighter unless you specify otherwise.
-Either by using ``<weighter: (uri here)>`` in their respective prompt arguments,
-or in the respective global prompt-weighter arguments.
+the secondary models to the same prompt weighter unless you specify otherwise
+with ``--second-model-prompt-weighter``. ``<weighter: (uri here)>`` is only understood
+in ``--prompts``. In ``--second-model-prompts`` and the other secondary prompt
+arguments it is left in the prompt as plain text.
 
 
 The compel prompt weighter
@@ -37,7 +37,7 @@ The compel prompt weighter
 
 The ``compel`` prompt weighter uses the `compel <https://github.com/damian0815/compel>`_ library to
 support `InvokeAI <https://github.com/invoke-ai/InvokeAI>`_ style prompt token weighting syntax for
-Stable Diffusion 1/2, and Stable Diffusion XL.
+Stable Diffusion 1/2, Stable Diffusion XL, Stable Cascade, and Flux.
 
 You can read about InvokeAI prompt syntax here: `Invoke AI prompting documentation <https://invoke-ai.github.io/InvokeAI/features/PROMPTS/>`_
 
@@ -136,20 +136,21 @@ The sd-embed prompt weighter
 
 The ``sd-embed`` prompt weighter uses the `sd_embed <https://github.com/xhinker/sd_embed>`_ library to support
 `Stable Diffusion Web UI <https://github.com/AUTOMATIC1111/stable-diffusion-webui>`_ style prompt token
-weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, and Stable Diffusion 3.
+weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, Stable Cascade, Stable Diffusion 3, and Flux.
 
 
-The syntax that ``sd-embed`` uses is the more wide spread prompt syntax used by software such as
+The syntax that ``sd-embed`` uses is the more widespread prompt syntax used by software such as
 `Stable Diffusion Web UI <https://github.com/AUTOMATIC1111/stable-diffusion-webui>`_ and `CivitAI <https://civitai.com/>`_
 
 
-Quite notably, the ``sd-embed`` prompt weighter supports Stable Diffusion 3 and Flux, where
-as the ``compel`` prompt weighter currently does not.
+Quite notably, the ``sd-embed`` prompt weighter supports Stable Diffusion 3, whereas
+the ``compel`` prompt weighter currently does not.
 
-Flux.2, Flux.2 Klein KV, Z-Image, Z-Image Omni, Qwen-Image, Qwen-Image Edit, and
-Qwen-Image Layered do not support prompt weighters. Those text encoders read a
-chat template, not CLIP or T5 tokens, so ``--prompt-weighter`` is an error for
-those ``--model-type`` values.
+``--prompt-weighter`` is an error for any ``--model-type`` value that is not listed in the
+documentation of the prompt weighter. No prompt weighter supports Kolors, the X2 upscaler,
+DeepFloyd IF, Hunyuan-DiT, the video models, Flux.2, Flux.2 Klein KV, FLUX.3, Z-Image,
+Z-Image Omni, Qwen-Image, Qwen-Image Edit, Qwen-Image Layered, Qwen-Image 2.1, Krea 2,
+Kandinsky 5, HunyuanImage 2.1, or MiniMax-H3-Image.
 
 
 .. code-block:: bash

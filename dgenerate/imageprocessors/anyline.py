@@ -19,6 +19,8 @@
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import math
+
 import PIL.Image
 import dgenerate.extras.controlnet_aux as _cna
 import dgenerate.extras.controlnet_aux.util as _cna_util
@@ -47,14 +49,19 @@ class AnylineProcessor(_imageprocessor.ImageProcessor):
 
     The "detect-resolution" argument is the resolution the image is resized to internal to the processor before
     detection is run on it. It should be a single dimension for example: "detect-resolution=512" or the X/Y dimensions
-    seperated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
+    separated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
     the detector runs on the input image at its full resolution. After processing the image will be resized to
     whatever you have requested dgenerate resize it to via --output-size or --resize/--align in the case of the
     image-process sub-command, if you have not requested any resizing the output will be resized back to the original
     size of the input image.
 
-    The "detect-aspect" argument determines if the image resize requested by "detect_resolution" before
+    The "detect-aspect" argument determines if the image resize requested by "detect-resolution" before
     detection runs is aspect correct, this defaults to true.
+
+    The "detect-align" argument determines the pixel alignment of the image resize requested by
+    "detect-resolution", it defaults to 1 indicating no requested alignment. The detector needs an
+    image aligned to 8 pixels, so the alignment used is the smallest multiple of 8 that is also a
+    multiple of this value.
 
     The "pre-resize" argument determines if the processing occurs before or after dgenerate resizes the image.
     This defaults to False, meaning the image is processed after dgenerate is done resizing it.
@@ -78,8 +85,8 @@ class AnylineProcessor(_imageprocessor.ImageProcessor):
             the processing action via ``resize_resolution`` it will be resized back to its original size.
         :param detect_aspect: if the input image is resized by ``detect_resolution`` or ``detect_align``
             before processing, will it be an aspect correct resize?
-        :param detect_align: the input image is forcefully aligned to this amount of pixels
-            before being processed.
+        :param detect_align: the input image is forcefully aligned to the smallest multiple of 8 pixels
+            that is also a multiple of this value before being processed.
         :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class
         """
@@ -136,7 +143,8 @@ class AnylineProcessor(_imageprocessor.ImageProcessor):
                 image,
                 self._detect_resolution,
                 aspect_correct=self._detect_aspect,
-                align=8
+                # the detector requires 8
+                align=math.lcm(8, self._detect_align)
             )
 
         input_image = _cna_util.HWC3(numpy.array(resized, dtype=numpy.uint8))

@@ -14,7 +14,7 @@
 .. _examples/z_image/gguf: https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/z_image/gguf
 .. _vermeer_canny_edged.png: https://raw.githubusercontent.com/Teriks/dgenerate/version_6.0.0/examples/media/vermeer_canny_edged.png
 .. _Phi-3_Mini_Abliterated_Q4_GGUF_by_failspy: https://huggingface.co/failspy/Phi-3-mini-128k-instruct-abliterated-v3-GGUF
-.. _heretic_MiniCPM-V_4.6: https://huggingface.co/heretic-org/MiniCPM-V-4.6-heretic
+.. _heretic_MiniCPM-V_4.6_GGUF: https://huggingface.co/mradermacher/MiniCPM-V-4.6-heretic-GGUF
 .. _Stable_Diffusion_Web_UI: https://github.com/AUTOMATIC1111/stable-diffusion-webui
 .. _CivitAI: https://civitai.com/
 .. _GenerationArguments: https://dgenerate.readthedocs.io/en/version_6.0.0/dgenerate_submodules.html#dgenerate.pipelinewrapper.GenerationArguments
@@ -53,17 +53,18 @@ Help Output
                      [-q2 QUANTIZER_URI] [-qm2 SUBMODULE [SUBMODULE ...]]
                      [-sch SCHEDULER_URI [SCHEDULER_URI ...]] [-sch2 SCHEDULER_URI [SCHEDULER_URI ...]]
                      [-fu CSV_FLOAT [CSV_FLOAT ...]] [-hd] [-hdnw] [-hdnr] [-sda] [-sdmd INTEGER [INTEGER ...]]
-                     [-sdsx INTEGER [INTEGER ...]] [-sdsy INTEGER [INTEGER ...]] [-sdar INTEGER [INTEGER ...]]
-                     [-sdlt INTEGER [INTEGER ...]] [-sdli INTEGER [INTEGER ...]] [-sdls INTEGER [INTEGER ...]]
-                     [-sdmf INTEGER [INTEGER ...]] [-sdmi INTEGER [INTEGER ...]]
-                     [-rfu CSV_FLOAT [CSV_FLOAT ...]] [-dc] [-dci INTEGER [INTEGER ...]]
-                     [-dcb INTEGER [INTEGER ...]] [-rdc] [-rdci INTEGER [INTEGER ...]]
-                     [-rdcb INTEGER [INTEGER ...]] [-tc] [-cd] [-dy] [-dym METHOD [METHOD ...]]
-                     [-dybr PIXELS [PIXELS ...]] [-dyms MODE [MODE ...]] [-dyax MODE [MODE ...]] [-cdc FILE]
-                     [-tcr [FLOAT ...]] [-spc] [-spcw [FLOAT ...]] [-spco [INT ...]] [-spcl [FLOAT ...]]
-                     [-spcu [INT ...]] [-spcws [FLOAT ...]] [-spcf [FLOAT ...]] [-rgn] [-rgnw [INT ...]]
-                     [-rgnp [INT ...]] [-rgnr [INT ...]] [-rgnt [FLOAT ...]] [-rgnc [FLOAT ...]] [-rgne] [-rgnn]
-                     [-ra] [-rif] [-rsr FLOAT [FLOAT ...]] [-rhr FLOAT [FLOAT ...]] [-rss FLOAT [FLOAT ...]]
+                     [-sdsx INTEGER [INTEGER ...]] [-sdsy INTEGER [INTEGER ...]]
+                     [-sdar START,END [START,END ...]] [-sdlt INTEGER [INTEGER ...]]
+                     [-sdli INTEGER [INTEGER ...]] [-sdls INTEGER [INTEGER ...]] [-sdmf INTEGER [INTEGER ...]]
+                     [-sdmi INTEGER [INTEGER ...]] [-rfu CSV_FLOAT [CSV_FLOAT ...]] [-dc]
+                     [-dci INTEGER [INTEGER ...]] [-dcb INTEGER [INTEGER ...]] [-rdc]
+                     [-rdci INTEGER [INTEGER ...]] [-rdcb INTEGER [INTEGER ...]] [-tc] [-cd] [-dy]
+                     [-dym METHOD [METHOD ...]] [-dybr PIXELS [PIXELS ...]] [-dyms MODE [MODE ...]]
+                     [-dyax MODE [MODE ...]] [-cdc FILE] [-tcr [FLOAT ...]] [-spc] [-spcw [FLOAT ...]]
+                     [-spco [INT ...]] [-spcl [FLOAT ...]] [-spcu [INT ...]] [-spcws [FLOAT ...]]
+                     [-spcf [FLOAT ...]] [-rgn] [-rgnw [INT ...]] [-rgnp [INT ...]] [-rgnr [INT ...]]
+                     [-rgnt [FLOAT ...]] [-rgnc [FLOAT ...]] [-rgne] [-rgnn] [-ra] [-rif]
+                     [-rsr FLOAT [FLOAT ...]] [-rhr FLOAT [FLOAT ...]] [-rss FLOAT [FLOAT ...]]
                      [-rer CSV_INT [CSV_INT ...]] [-rme RAS_METRIC [RAS_METRIC ...]]
                      [-rst INTEGER [INTEGER ...]] [-res INTEGER [INTEGER ...]] [-rsn INTEGER [INTEGER ...]]
                      [-rsl INTEGER [INTEGER ...]] [-pag] [-pags FLOAT [FLOAT ...]] [-pagas FLOAT [FLOAT ...]]
@@ -187,11 +188,12 @@ Help Output
       --plugin-modules PATH [PATH ...]
             Specify one or more plugin module folder paths (folder containing __init__.py) or Python .py file
             paths, or Python module names to load as plugins. Plugin modules can currently implement image
-            processors, config directives, config template functions, prompt weighters, and sub-commands.
-            ---------------------------------------------------------------------------------------------
+            processors, config directives, config template functions, prompt weighters, prompt upscalers,
+            latents processors, and sub-commands.
+            -------------------------------------
       --sub-command SUB_COMMAND
-            Specify the name a sub-command to invoke. dgenerate exposes some extra image processing
-            functionality through the use of sub-commands. Sub commands essentially replace the entire set of
+            Specify the name of a sub-command to invoke. dgenerate exposes some extra image processing
+            functionality through the use of sub-commands. Sub-commands essentially replace the entire set of
             accepted arguments with those of a sub-command which implements additional functionality. See
             --sub-command-help for a list of sub-commands and help.
             -------------------------------------------------------
@@ -204,8 +206,8 @@ Help Output
       -ofm, --offline-mode
             Prevent dgenerate from downloading resources that do not already exist on disk. Referencing a model
             on Hugging Face hub that has not been cached because it was not previously downloaded will result in
-            a failure when using this option, as well as attempting to download any new content into dgenerates
-            web cache.  This will prevent dgenerate from downloading anything, it will only look for cached
+            a failure when using this option, as well as attempting to download any new content into dgenerate's
+            web cache. This will prevent dgenerate from downloading anything, it will only look for cached
             resources when processing URLs or Hugging Face slugs. It will not be able to download any default
             models that have been baked into the code as well. This option is fed to sub-commands when using the
             --sub-command argument, meaning that all sub-commands can parse this argument by default, though
@@ -270,13 +272,13 @@ Help Output
             rendering step simultaneously on a single GPU.
             
             When generating animations with a --batch-size greater than one, a separate animation (with the
-            filename suffix "animation_N") will be written to for each image in the batch.
+            filename suffix "animation_N") will be written for each image in the batch.
             
             If --batch-grid-size is specified when producing an animation then the image grid is used for the
             output frames.
             
             During animation rendering each image in the batch will still be written to the output directory
-            along side the produced animation as either suffixed files or image grids depending on the options
+            alongside the produced animation as either suffixed files or image grids depending on the options
             you choose. (Default: 1)
             ------------------------
       -bgs, --batch-grid-size SIZE
@@ -329,18 +331,17 @@ Help Output
                 * Keep class ID 0 and class name "hand":
                 class-filter=0,hand
             
-                * String digits are interpreted as integers:
+                * Quoted digits are interpreted as a class name:
                 class-filter="0" (interpreted as class name "0", not likely useful)
             
                 * List syntax is also supported:
                 class-filter=[0, "hand"]
             
-            The "index-filter" (overrides --adetailer-index-filter) argument is a list values or a
+            The "index-filter" (overrides --adetailer-index-filter) argument is a list of values or a
             single value that indicates what YOLO detection indices to keep, the index values start
-            at zero. Detections are sorted by their top left bounding box coordinate from left to right,
-            top to bottom, by (confidence descending). The order of detections in the image is identical to
-            the reading order of words on a page (english). Inpainting will only be performed on the
-            specified detection indices, if no indices are specified, then inpainting
+            at zero. Detections are sorted by the top left corner of their bounding box, first from left to
+            right, then from top to bottom, then by confidence (descending). Inpainting will only be
+            performed on the specified detection indices, if no indices are specified, then inpainting
             will be performed on all detections. This filter is applied after class-filter.
             
             Example "index-filter" values:
@@ -375,27 +376,30 @@ Help Output
             
             The "mask-shape" (overrides --adetailer-mask-shapes) argument indicates what mask shape adetailer
             should attempt to draw around a detected feature, the default value is "rectangle". You may also
-            specify "circle" to generate an ellipsoid shaped mask, which might be helpful for achieving better
-            blending. Valid values are: ("r", "rect", "rectangle"), or ("c", "circle", "ellipse").
+            specify "circle" to generate a circular mask, which might be helpful for achieving better blending.
+            Valid values are: ("r", "rect", "rectangle"), or ("c", "circle", "ellipse").
             
             The "mask-blur" (overrides --adetailer-mask-blurs) argument indicates the level of gaussian blur to
-            apply to the generated inpaint mask, which can help with smooth blending in of the inpainted feature
+            apply to the generated inpaint mask, which can help with smooth blending in of the inpainted
+            feature.
             
             The "model-masks" (overrides --adetailer-model-masks) argument indicates that masks generated by the
             model itself should be preferred over masks generated from the detection bounding box. If this is
-            True, and the model itself returns mask data, "mask-shape", "mask-padding", and "detector-padding"
-            will all be ignored.
+            True, and the model itself returns mask data, "mask-shape" and "detector-padding" will be ignored.
             
             The "mask-dilation" (overrides --adetailer-mask-dilations) argument indicates the amount of dilation
             applied to the inpaint mask, see: cv2.dilate
             
+            The "size" (overrides --adetailer-sizes) argument specifies the target size for processing detected
+            areas, it must be an integer greater than 1.
+            
             The "confidence" argument indicates the confidence value to use with the YOLO detector model, this
             value defaults to 0.3 if not specified.
             
-            The "prompt" (overrides --prompt positive) argument overrides the positive inpainting prompt for
+            The "prompt" (overrides --prompts positive) argument overrides the positive inpainting prompt for
             detections by this detector.
             
-            The "negative-prompt" (overrides --prompt negative) argument overrides the negative inpainting
+            The "negative-prompt" (overrides --prompts negative) argument overrides the negative inpainting
             prompt for detections by this detector.
             
             The "device" argument indicates a device override for the YOLO detector model, the detector model
@@ -411,9 +415,8 @@ Help Output
       -adm, --adetailer-model-masks
             Indicates that masks generated by the model itself should be preferred over masks generated from the
             detection bounding box. If this is specified, and the model itself returns mask data,
-            --adetailer-mask-shapes, --adetailer-mask-paddings, and --adetailer-detector-paddings will all be
-            ignored.
-            --------
+            --adetailer-mask-shapes and --adetailer-detector-paddings will be ignored.
+            --------------------------------------------------------------------------
       -adf, --adetailer-class-filter CLASS_FILTER [CLASS_FILTER ...]
             A list of class IDs or class names that indicates what YOLO detection classes to keep. This filter
             is applied before index-filter. Detections that don't match any of the specified classes will be
@@ -425,17 +428,16 @@ Help Output
             --adetailer-class-filter 0 person   # Keep class ID 0 and class name "person"
             -----------------------------------------------------------------------------
       -adi, --adetailer-index-filter INTEGER [INTEGER ...]
-            A list index values that indicates what adetailer YOLO detection indices to keep, the index values
-            start at zero. Detections are sorted by their top left bounding box coordinate from left to right,
-            top to bottom, by (confidence descending). The order of detections in the image is identical to the
-            reading order of words on a page (english). Inpainting will only be performed on the specified
-            detection indices, if no indices are specified, then inpainting will be performed on all detections.
-            This filter is applied after class-filter.
-            ------------------------------------------
+            A list of index values that indicates what adetailer YOLO detection indices to keep, the index
+            values start at zero. Detections are sorted by the top left corner of their bounding box, first from
+            left to right, then from top to bottom, then by confidence (descending). Inpainting will only be
+            performed on the specified detection indices, if no indices are specified, then inpainting will be
+            performed on all detections. This filter is applied after class-filter.
+            -----------------------------------------------------------------------
       -ads, --adetailer-mask-shapes ADETAILER_MASK_SHAPE [ADETAILER_MASK_SHAPE ...]
             One or more adetailer mask shapes to try. This indicates what mask shape adetailer should attempt to
             draw around a detected feature, the default value is "rectangle". You may also specify "circle" to
-            generate an ellipsoid shaped mask, which might be helpful for achieving better blending.
+            generate a circular mask, which might be helpful for achieving better blending.
             
             Valid values are: ("r", "rect", "rectangle"), or ("c", "circle", "ellipse")
             
@@ -491,10 +493,10 @@ Help Output
             --------------------------------------------------------------
       -adc, --adetailer-crop-control-image
             Should adetailer crop ControlNet control images to the feature detection area? Your input image and
-            control image should be the the same dimension, otherwise this argument is ignored with a warning.
-            When this argument is not specified, the control image provided is simply resized to the same size
-            as the detection area.
-            ----------------------
+            control image should be the same dimensions, otherwise this argument is ignored with a warning. When
+            this argument is not specified, the control image provided is simply resized to the same size as the
+            detection area.
+            ---------------
       -te, --text-encoders TEXT_ENCODER_URIS [TEXT_ENCODER_URIS ...]
             Specify Text Encoders for the main model using URIs. compile=true compiles that encoder's decoder
             layers. Main models may use one or more text encoders depending on the --model-type value and other
@@ -515,8 +517,8 @@ Help Output
             
             For main models which require multiple text encoders, the + symbol may be used to indicate that a
             default value should be used for a particular text encoder, for example: --text-encoders + +
-            huggingface/encoder3. Any trailing text encoders which are not specified are given their default
-            value.
+            "T5EncoderModel;model=huggingface/encoder3". Any trailing text encoders which are not specified are
+            given their default value.
             
             The value "null" may be used to indicate that a specific text encoder should not be loaded.
             
@@ -562,13 +564,13 @@ Help Output
             of a "weight-name" file.
             
             A pre-quantized text encoder can be loaded with no "mode" and no "quantizer". Point "model" at a
-            .gguf file (a T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, or a Motif Video T5Gemma2 GGUF) or at a ComfyUI
-            quantized .safetensors file. Name the encoder class that matches the file. The configuration is one
-            dgenerate ships, matched from the file's vocabulary, hidden size, and layer count. If none matches,
-            the text encoder config from the pipeline is used: the --model repository or folder, or the
-            repository detected for a single-file checkpoint. A quant does not ship config.json, and a
-            config.json next to the file is not read. Quantized linears stay packed. CLIP and the Flux / SD3
-            monolithic T5 checkpoints can still use "mode".
+            .gguf file (a T5-XXL or UMT5-XXL GGUF, a llama.cpp Qwen, Mistral, or Gemma GGUF, or a Motif Video
+            T5Gemma2 GGUF) or at a ComfyUI quantized .safetensors file. Name the encoder class that matches the
+            file. The configuration is one dgenerate ships, matched from the file's vocabulary, hidden size, and
+            layer count. If none matches, the text encoder config from the pipeline is used: the main model's
+            repository or folder, or the repository detected for a single-file checkpoint. A quant does not ship
+            config.json, and a config.json next to the file is not read. Quantized linears stay packed. CLIP and
+            the Flux / SD3 monolithic T5 checkpoints can still use "mode".
             
             Available encoder classes are:
             
@@ -594,7 +596,7 @@ Help Output
             file: "CLIPTextModel;model=org/repo;subfolder=folder;weight-name=encoder.safetensors". A .gguf text
             encoder uses the same shape, with no "quantizer".
             
-            "mmproj" is the llama.cpp vision-tower GGUF written beside a Qwen2-VL, Qwen3-VL, or Gemma 4 text
+            "mmproj" is the llama.cpp vision-tower GGUF written beside a Qwen2.5-VL, Qwen3-VL, or Gemma 4 text
             encoder (--llama, ComfyUI-GGUF, or a published file such as Unsloth mmproj-F16.gguf). It is that
             file's path or URL, including a blob or resolve link. A file name is not looked up beside the text
             GGUF or in its repository. Any other encoder class rejects "mmproj":
@@ -621,7 +623,7 @@ Help Output
             
             The "variant" argument specifies the UNet model variant. If "variant" is specified when loading from
             a Hugging Face repository or folder, weights will be loaded from "variant" filename, e.g.
-            "pytorch_model.<variant>.safetensors. For this argument, "variant" defaults to the value of
+            "pytorch_model.<variant>.safetensors". For this argument, "variant" defaults to the value of
             --variant if it is not specified in the URI.
             
             The "subfolder" argument specifies the UNet model subfolder, if specified when loading from a
@@ -639,9 +641,11 @@ Help Output
             
             --unet 'huggingface/unet;quantizer="bnb;bits=8"'
             
-            If you wish to load weights directly from a path on disk, you must point this argument at the folder
+            The "quantizer" argument is not supported for single file loads.
+            
+            If you wish to load weights directly from a path on disk, you can point this argument at the folder
             they exist in, which should also contain the config.json file for the UNet. For example, a
-            downloaded repository folder from Hugging Face.
+            downloaded repository folder from Hugging Face. You can also point it at a single file.
             
             "weight-name" selects one file in a repository or that folder. "subfolder" is the directory of the
             file: "org/repo;subfolder=folder;weight-name=unet.safetensors".
@@ -654,15 +658,16 @@ Help Output
             Specify a replacement diffusion transformer using a URI. compile=true compiles this transformer's
             repeated blocks. This is accepted for Stable Diffusion 3, Flux, Flux.2, Flux.2 Klein KV, FLUX.3,
             Z-Image, Z-Image Omni, Qwen-Image, Qwen-Image edit, Qwen-Image layered, Qwen-Image 2.1, Krea 2,
-            Kandinsky 5 image and video, Kandinsky 6 video, MiniMax-H3, Hunyuan-DiT, HunyuanImage 2.1,
-            HunyuanVideo 1.5, Motif-Video, LTX, Wan, and Wan-Animate. ``--model-type ltx2``, ``ltx-video``,
-            ``wan``, ``wan-animate``, ``wan-animate-2``, ``kandinsky6-video``, and ``minimax-h3-video`` accept
-            one replacement diffusion transformer. Wan 2.2 MoE checkpoints can load the low-noise expert with
-            --wan-second-transformer. A MiniMax-H3 GGUF or Comfy safetensors file loads with --transformer. Full
-            files and pruned curve files both load. ``t2va`` and ``fl2va`` load the file as transformer/.
-            ``ref2va`` loads it as transformer_ref/. A FLUX.3 GGUF in Comfy layout is renamed onto
-            Flux3Transformer2DModel. Pair a distilled GGUF with the distilled Klein repository and a base GGUF
-            with the base repository, so flow_map matches the checkpoint.
+            Kandinsky 5 image and video, Kandinsky 6 video, MiniMax-H3, MiniMax-H3 Image, Hunyuan-DiT,
+            HunyuanImage 2.1, HunyuanVideo 1.5, Motif-Video, LTX, Wan, Wan-Animate, and Wan-Animate-2.
+            ``--model-type ltx2``, ``ltx-video``, ``wan``, ``wan-animate``, ``wan-animate-2``,
+            ``kandinsky6-video``, and ``minimax-h3-video`` accept one replacement diffusion transformer. Wan 2.2
+            MoE checkpoints can load the low-noise expert with --wan-second-transformer. A MiniMax-H3 GGUF or
+            Comfy safetensors file loads with --transformer. Full files and pruned curve files both load.
+            ``t2va`` and ``fl2va`` load the file as transformer/. ``ref2va`` loads it as transformer_ref/. A
+            FLUX.3 GGUF in Comfy layout is renamed onto Flux3Transformer2DModel. Pair a distilled GGUF with the
+            distilled Klein repository and a base GGUF with the base repository, so flow_map matches the
+            checkpoint.
             
             Examples:
             
@@ -670,14 +675,14 @@ Help Output
             "huggingface/transformer;revision=main"
             "transformer_folder_on_disk"
             
-            Blob links / single file loads are supported for SD3 Transformers.
+            Blob links / single file loads are supported.
             
             The "revision" argument specifies the model revision to use for the Transformer when loading from
             Hugging Face repository or blob link, (The Git branch / tag, default is "main").
             
             The "variant" argument specifies the Transformer model variant. If "variant" is specified when
             loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-            e.g. "pytorch_model.<variant>.safetensors. For this argument, "variant" defaults to the value of
+            e.g. "pytorch_model.<variant>.safetensors". For this argument, "variant" defaults to the value of
             --variant if it is not specified in the URI.
             
             The "subfolder" argument specifies the Transformer model subfolder, if specified when loading from a
@@ -693,9 +698,9 @@ Help Output
             --transformer 'huggingface/transformer;quantizer="bnb;bits=8"'
             
             If you wish to load a weights file directly from disk, the simplest way is: --transformer
-            "transformer.safetensors", or with a dtype "transformer.safetensors;dtype=float16". All loading
-            arguments except "dtype" and "quantizer" are unused in this case and may produce an error message if
-            used.
+            "transformer.safetensors", or with a dtype "transformer.safetensors;dtype=float16". The "quantizer"
+            argument is not supported in this case. All other loading arguments except "dtype" are unused and
+            may produce an error message if used.
             
             A pre-quantized .gguf transformer can be loaded the same way: --transformer "model.gguf", or a
             Hugging Face blob link ending in .gguf. That file is already quantized. Do not set the quantizer URI
@@ -728,14 +733,16 @@ Help Output
             "AutoencoderKLLTXVideo;model=Lightricks/LTX-Video;subfolder=vae"
             "AutoencoderKLLTX2Video;model=Lightricks/LTX-2.5-Diffusers;subfolder=vae"
             
-            The AutoencoderKL encoder class accepts Hugging Face repository slugs/blob links, .pt, .pth, .bin,
-            .ckpt, and .safetensors files.
+            The AutoencoderKL, AutoencoderKLFlux2, AutoencoderKLQwenImage, AutoencoderKLQwenImage21,
+            AutoencoderKLHunyuanImage, AutoencoderKLWan, AutoencoderKLLTXVideo, and AutoencoderKLLTX2Video
+            encoder classes accept Hugging Face repository slugs/blob links, .pt, .pth, .bin, .ckpt, and
+            .safetensors files.
             
-            Other encoders can only accept Hugging Face repository slugs/blob links, or a path to a folder on
-            disk with the model configuration and model file(s).
+            Other encoders can only accept Hugging Face repository slugs, or a path to a folder on disk with the
+            model configuration and model file(s).
             
             For SD, SD2, and SDXL, when --vae is omitted the checkpoint VAE is used when present; otherwise a
-            matching default Hugging Face VAE is fetched unless --local-files-only is set. SD 1.x uses
+            matching default Hugging Face VAE is fetched unless --offline-mode is set. SD 1.x uses
             stabilityai/sd-vae-ft-mse, SD2 uses the Stable Diffusion 2.1 VAE, and SDXL uses
             madebyollin/sdxl-vae-fp16-fix.
             
@@ -745,8 +752,8 @@ Help Output
             If an AutoencoderKL VAE model file exists at a URL which serves the file as a raw download, you may
             provide an http/https link to it and it will be downloaded to dgenerate's web cache.
             
-            Aside from the "model" argument, there are four other optional arguments that can be specified,
-            these are: "revision", "variant", "subfolder", "dtype".
+            Aside from the "model" argument, there are six other optional arguments that can be specified, these
+            are: "revision", "variant", "subfolder", "weight-name", "dtype", and "compile".
             
             They can be specified as so in any order, they are not positional:
             
@@ -757,32 +764,27 @@ Help Output
             
             The "variant" argument specifies the VAE model variant. If "variant" is specified when loading from
             a Hugging Face repository or folder, weights will be loaded from "variant" filename, e.g.
-            "pytorch_model.<variant>.safetensors. "variant" in the case of --vae does not default to the value
+            "pytorch_model.<variant>.safetensors". "variant" in the case of --vae does not default to the value
             of --variant to prevent failures during common use cases.
             
             The "subfolder" argument specifies the VAE model subfolder, if specified when loading from a Hugging
             Face repository or folder, weights from the specified subfolder.
             
-            The "extract" argument specifies that "model" points at a combind single file checkpoint containing
-            multiple components such as the UNet and Text Encoders, and that we should extract the VAE. When
-            using this argument you can use "subfolder" to indicate the key in the checkpoint containing the
-            model, this defaults to "vae".
-            
             The "dtype" argument specifies the VAE model precision, it defaults to the value of -t/--dtype and
             should be one of: auto, bfloat16, float16, or float32.
             
             If you wish to load a weights file directly from disk, the simplest way is: --vae
-            "AutoencoderKL;my_vae.safetensors", or with a dtype
-            "AutoencoderKL;my_vae.safetensors;dtype=float16". All loading arguments except "dtype" are unused in
-            this case and may produce an error message if used.
+            "AutoencoderKL;model=my_vae.safetensors", or with a dtype
+            "AutoencoderKL;model=my_vae.safetensors;dtype=float16". All loading arguments except "dtype" are
+            unused in this case and may produce an error message if used.
             
             "weight-name" selects one file in a Hugging Face repository or a folder. "subfolder" is the
             directory that contains that file: --vae
             "AutoencoderKL;model=org/repo;subfolder=folder;weight-name=vae.safetensors". A blob link still names
             one file directly: --vae
-            "AutoencoderKL;https://huggingface.co/UserName/repository-name/blob/main/vae_model.safetensors". The
-            "revision" argument may be used with either syntax.
-            ---------------------------------------------------
+            "AutoencoderKL;model=https://huggingface.co/UserName/repository-name/blob/main/vae_model.safetensors".
+            The "revision" argument may be used with either syntax.
+            -------------------------------------------------------
       -vt, --vae-tiling
             Enable VAE tiling. Assists in the generation of large images with lower memory overhead. The VAE
             will split the input tensor into tiles to compute decoding and encoding in several steps. This is
@@ -843,8 +845,8 @@ Help Output
             
             If you wish to load a weights file directly from disk, the simplest way is: --loras
             "my_lora.safetensors", or with a scale "my_lora.safetensors;scale=1.0", all other loading arguments
-            are unused in this case and may produce an error message if used.
-            -----------------------------------------------------------------
+            aside from "scale" and "component" are unused in this case and may produce an error message if used.
+            ----------------------------------------------------------------------------------------------------
       -lrfs, --lora-fuse-scale LORA_FUSE_SCALE
             Scale applied to every --loras entry after that entry's own scale. The default is 1.0.
             
@@ -919,11 +921,10 @@ Help Output
             
             The "variant" argument specifies the Image Encoder model variant. If "variant" is specified when
             loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-            e.g. "pytorch_model.<variant>.safetensors.
+            e.g. "pytorch_model.<variant>.safetensors".
             
             Similar to --vae, "variant" does not default to the value of --variant in order to prevent errors
-            with common use cases. If you specify multiple IP Adapters, they must all have the same "variant"
-            value or you will receive a usage error.
+            with common use cases.
             
             The "subfolder" argument specifies the Image Encoder model subfolder, if specified when loading from
             a Hugging Face repository or folder, weights from the specified subfolder.
@@ -995,9 +996,9 @@ Help Output
             Hugging Face repository or folder on disk.
             
             If you wish to load a weights file directly from disk, the simplest way is: --textual-inversions
-            "my_ti_model.safetensors", all other loading arguments are unused in this case and may produce an
-            error message if used.
-            ----------------------
+            "my_ti_model.safetensors", all other loading arguments aside from "token" are unused in this case
+            and may produce an error message if used.
+            -----------------------------------------
       -cl, --control-loras CONTROL_LORA_URI [CONTROL_LORA_URI ...]
             Specify one or more Control LoRA models using URIs. These should be a Hugging Face repository slug /
             blob link, path to a model file on disk (for example a .safetensors file), or a folder containing
@@ -1052,7 +1053,8 @@ Help Output
             an http/https link to it and it will be downloaded to dgenerate's web cache.
             
             Optional arguments can be provided after the ControlNet model specification, these are: "scale",
-            "start", "end", "mode", "revision", "variant", "subfolder", and "dtype".
+            "start", "end", "mode", "revision", "variant", "subfolder", "weight-name", "dtype", "quantizer", and
+            "compile".
             
             They can be specified as so in any order, they are not positional:
             
@@ -1101,7 +1103,7 @@ Help Output
             
             The "variant" argument specifies the ControlNet model variant, if "variant" is specified when
             loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-            e.g. "pytorch_model.<variant>.safetensors. "variant" defaults to automatic selection. "variant" in
+            e.g. "pytorch_model.<variant>.safetensors". "variant" defaults to automatic selection. "variant" in
             the case of --control-nets does not default to the value of --variant to prevent failures during
             common use cases.
             
@@ -1113,8 +1115,8 @@ Help Output
             
             If you wish to load a weights file directly from disk, the simplest way is: --control-nets
             "my_controlnet.safetensors" or --control-nets "my_controlnet.safetensors;scale=1.0;dtype=float16",
-            all other loading arguments aside from "scale", "start", "end", and "dtype" are unused in this case
-            and may produce an error message if used.
+            all other loading arguments aside from "scale", "start", "end", "mode", "dtype", and "compile" are
+            unused in this case and may produce an error message if used.
             
             "weight-name" selects one file in a Hugging Face repository or a folder. "subfolder" is the
             directory that contains that file: --control-nets
@@ -1132,7 +1134,7 @@ Help Output
             an http/https link to it and it will be downloaded to dgenerate's web cache.
             
             Optional arguments can be provided after the T2IAdapter model specification, these are: "scale",
-            "revision", "variant", "subfolder", and "dtype".
+            "revision", "variant", "subfolder", "weight-name", and "dtype".
             
             They can be specified as so in any order, they are not positional:
             
@@ -1146,11 +1148,11 @@ Help Output
             
             The "variant" argument specifies the T2IAdapter model variant, if "variant" is specified when
             loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-            e.g. "pytorch_model.<variant>.safetensors. "variant"  defaults to automatic selection. "variant" in
+            e.g. "pytorch_model.<variant>.safetensors". "variant" defaults to automatic selection. "variant" in
             the case of --t2i-adapters does not default to the value of --variant to prevent failures during
             common use cases.
             
-            The "subfolder" argument specifies the ControlNet model subfolder, if specified when loading from a
+            The "subfolder" argument specifies the T2IAdapter model subfolder, if specified when loading from a
             Hugging Face repository or folder, weights from the specified subfolder.
             
             The "dtype" argument specifies the T2IAdapter model precision, it defaults to the value of
@@ -1220,7 +1222,7 @@ Help Output
             
             * bool
             * int8, int7, int6, int5, int4, int3, int2
-            * uint8, uint7, uint6, uint5, uint4, uint3, uint2, uint1,
+            * uint8, uint7, uint6, uint5, uint4, uint3, uint2, uint1
             * float8_e4m3fn, float8_e4m3fnuz, float8_e5m2, float8_e5m2fnuz
             --------------------------------------------------------------
       --quantizer-help [QUANTIZER_NAME ...]
@@ -1301,7 +1303,7 @@ Help Output
             
             This can be used with no cost to performance, to potentially improve image quality.
             
-            This argument can be used to specify The FreeU parameters: s1, s2, b1, and b2 in that order.
+            This argument can be used to specify the FreeU parameters: s1, s2, b1, and b2 in that order.
             
             It accepts CSV, for example: --freeu-params "0.9,0.2,1.1,1.2"
             
@@ -1327,7 +1329,8 @@ Help Output
       -hdnw, --hi-diffusion-no-win-attn
             Disable window attention when using HiDiffusion for the primary model?
             
-            This disables the MSW-MSA (Multi-Scale Window Multi-Head Self-Attention) component of HiDiffusion.
+            This disables the MSW-MSA (Modified Shifted Window Multi-Head Self-Attention) component of
+            HiDiffusion.
             
             See: https://github.com/megvii-research/HiDiffusion
             
@@ -1375,8 +1378,8 @@ Help Output
             
             This is supported for --model-type sd, sdxl, kolors, flux, flux-fill, and flux-kontext.
             
-            SADA is not compatible with HiDiffusion, DeepCache, or TeaCache.
-            ----------------------------------------------------------------
+            SADA is not compatible with HiDiffusion, DeepCache, TeaCache, Spectrum, DyPE, Cache-DiT, or RegionE.
+            ----------------------------------------------------------------------------------------------------
       -sdmd, --sada-max-downsamples INTEGER [INTEGER ...]
             SADA maximum downsample factors for the primary model.
             
@@ -1431,7 +1434,7 @@ Help Output
             
             Each value supplied will be tried in turn.
             ------------------------------------------
-      -sdar, --sada-acc-ranges INTEGER [INTEGER ...]
+      -sdar, --sada-acc-ranges START,END [START,END ...]
             SADA acceleration range start / end steps for the primary model.
             
             Defines the start / end step for SADA acceleration.
@@ -1441,7 +1444,7 @@ Help Output
             On a 50-step run this is "10,47" (steps 10 through 46). A shorter run keeps the same head and tail.
             Omitted until --inference-steps is known.
             
-            Supply ranges as comma seperated values, for example: --sada-acc-ranges "10,47" "12,40"
+            Supply ranges as comma separated values, for example: --sada-acc-ranges "10,47" "12,40"
             
             Supplying any SADA parameter implies that SADA is enabled.
             
@@ -1452,7 +1455,8 @@ Help Output
       -sdlt, --sada-lagrange-terms INTEGER [INTEGER ...]
             SADA Lagrangian interpolation terms for the primary model.
             
-            Number of terms to use in Lagrangian interpolation. Set to 0 to disable Lagrangian interpolation.
+            Number of terms to use in Lagrangian interpolation. Set to 0 to disable Lagrangian interpolation. A
+            nonzero value also requires --sada-lagrange-ints and --sada-lagrange-steps.
             
             Model-specific defaults:
             
@@ -1538,8 +1542,8 @@ Help Output
       -dc, --deep-cache
             Activate DeepCache for the main model?
             
-            DeepCache caches intermediate attention layer outputs to speed up the diffusion process. Recommended
-            for higher inference steps.
+            DeepCache caches intermediate UNet block outputs to speed up the diffusion process. Recommended for
+            higher inference steps.
             
             See: https://github.com/horseee/DeepCache
             
@@ -1548,8 +1552,9 @@ Help Output
       -dci, --deep-cache-intervals INTEGER [INTEGER ...]
             Cache interval for DeepCache for the main model.
             
-            Controls how frequently the attention layers are cached during the diffusion process. Lower values
-            cache more frequently, potentially resulting in more speedup but using more memory.
+            Controls how often the cache is refreshed during the diffusion process. A full pass runs once every
+            this many steps, and the steps in between reuse the cache. Higher values are faster but can reduce
+            image quality.
             
             This value must be greater than zero.
             
@@ -1586,8 +1591,9 @@ Help Output
       -rdci, --sdxl-refiner-deep-cache-intervals INTEGER [INTEGER ...]
             Cache interval for DeepCache for the SDXL Refiner.
             
-            Controls how frequently the attention layers are cached during the diffusion process. Lower values
-            cache more frequently, potentially resulting in more speedup but using more memory.
+            Controls how often the cache is refreshed during the diffusion process. A full pass runs once every
+            this many steps, and the steps in between reuse the cache. Higher values are faster but can reduce
+            image quality.
             
             This value must be greater than zero.
             
@@ -1617,7 +1623,7 @@ Help Output
       -tc, --tea-cache
             Activate TeaCache for the primary model?
             
-            This is supported for Flux, TeaCache uses a novel caching mechanism in the forward pass of the flux
+            This is supported for Flux. TeaCache uses a novel caching mechanism in the forward pass of the flux
             transformer to reduce the amount of computation needed to generate an image, this can speed up
             inference with small amounts of quality loss.
             
@@ -1631,7 +1637,7 @@ Help Output
             Enable Cache-DiT's default training-free cache acceleration for supported Diffusers DiT pipelines.
             
             Cache-DiT's default cache settings are used. This option cannot be combined with --tea-cache,
-            --spectrum, --sada, --ras, or --dype.
+            --spectrum, --sada, --ras, --dype, or --regione.
             
             This is supported for: --model-type sd3, sd3-pix2pix, flux, flux-fill, flux-kontext, flux2,
             flux2-klein-kv, flux3, z-image, z-image-omni, qwen-image, qwen-image-edit, qwen-image-layered,
@@ -1644,13 +1650,14 @@ Help Output
             Enable DyPE's positional scaling methods for supported transformer pipelines.
             
             Flux.1 and Qwen-Image use the upstream architectures. Flux Fill/Kontext, Qwen Edit/Layered, Flux.2,
-            FLUX.3, Z-Image, Wan, and Kandinsky 6 are experimental adapters. FLUX.3 uses the Flux.2 position-id
-            contract. Kandinsky 6 scales height and width and leaves the time axis on the checkpoint table.
-            Defaults to a model-specific reference resolution. See --dype-methods to choose position encoding
-            methods, --dype-base-resolutions to override the reference resolution, --dype-mscales to control
-            YARN's attention magnitude scale, and --dype-axis-scalings to control scaling of non-square images.
-            This option cannot be combined with --cache-dit, --tea-cache, --spectrum, or --sada, because those
-            features reuse or skip denoiser work from an earlier step.
+            FLUX.3, Z-Image, Krea 2, Wan, HunyuanVideo 1.5, Motif-Video, and Kandinsky 6 are experimental
+            adapters. FLUX.3 uses the Flux.2 position-id contract. Kandinsky 6 scales height and width and
+            leaves the time axis on the checkpoint table. Defaults to a model-specific reference resolution. See
+            --dype-methods to choose position encoding methods, --dype-base-resolutions to override the
+            reference resolution, --dype-mscales to control YARN's attention magnitude scale, and
+            --dype-axis-scalings to control scaling of non-square images. This option cannot be combined with
+            --cache-dit, --tea-cache, --spectrum, --sada, or --regione, because those features reuse or skip
+            denoiser work from an earlier step.
             
             This is supported for: --model-type flux, flux-fill, flux-kontext, flux2, flux2-klein-kv, flux3,
             qwen-image, qwen-image-edit, qwen-image-layered, krea2, z-image, z-image-omni, wan, wan-animate,
@@ -1669,11 +1676,12 @@ Help Output
       -dybr, --dype-base-resolutions PIXELS [PIXELS ...]
             Reference long-side resolution in pixels for DyPE's positional scaling.
             
-            Defaults to 1024 for Flux/Flux.2/FLUX.3/Z-Image, 1328 for Qwen-Image, 864 for Kandinsky 6, and 832
-            for Wan. Values are tried in turn, must be at least 16 pixels. Supplying this option implies --dype.
+            Defaults to 1024 for Flux/Flux.2/FLUX.3/Z-Image/Krea 2, 1328 for Qwen-Image, 864 for Kandinsky 6,
+            832 for Wan and Motif-Video, and 640 for HunyuanVideo 1.5. Values are tried in turn and must be at
+            least 16 pixels. Supplying this option implies --dype.
             
             This option is supported for Flux.1, Flux Fill/Kontext, Qwen-Image, Qwen Edit/Layered, Flux.2,
-            FLUX.3, Z-Image, Wan, and Kandinsky 6.
+            FLUX.3, Z-Image, Krea 2, Wan, HunyuanVideo 1.5, Motif-Video, and Kandinsky 6.
             
             See: https://github.com/guyyariv/DyPE
             -------------------------------------
@@ -1815,13 +1823,14 @@ Help Output
             Enable RegionE region-aware acceleration for instruction editing?
             
             RegionE skips redundant denoising on unchanged image regions. Omitting --inference-steps uses 28.
-            Any other step count is rejected. Provide --image-seeds.
+            Any other step count is changed to 28 with a warning. Provide --image-seeds.
             
             See: https://github.com/Peyton-Chen/RegionE
             
             This is supported for: --model-type flux-kontext and qwen-image-edit. Not supported with inpaint
-            masks, TeaCache, Cache-DiT, Spectrum, DyPE, SADA, RAS, model CPU offload, or group offload.
-            -------------------------------------------------------------------------------------------
+            masks, adetailer, TeaCache, Cache-DiT, Spectrum, DyPE, SADA, RAS, model CPU offload, or group
+            offload.
+            --------
       -rgnw, --regione-warmup-steps [INT ...]
             RegionE warmup steps to try when --regione is enabled.
             
@@ -1871,7 +1880,7 @@ Help Output
             This is supported for --model-type sd3 and sd3-pix2pix.
             -------------------------------------------------------
       -rif, --ras-index-fusion
-            Enable index fusion in RAS (Reinforcement Attention System) for the primary model?
+            Enable index fusion in RAS (Region-Adaptive Sampling) for the primary model?
             
             This can improve attention computation in RAS for SD3 models.
             
@@ -1882,10 +1891,10 @@ Help Output
       -rsr, --ras-sample-ratios FLOAT [FLOAT ...]
             Average sample ratios for each RAS step.
             
-            For instance, setting this to 0.5 on a sequence of 4096 tokens will result in the noise of averagely
-            2048 tokens to be updated during each RAS step.
+            For instance, setting this to 0.5 on a sequence of 4096 tokens will result in the noise of 2048
+            tokens on average being updated during each RAS step.
             
-            Must be between 0.0 and 1.0 (non-inclusive)
+            Must be greater than 0.0 and at most 1.0
             
             Each value will be tried in turn.
             
@@ -1900,8 +1909,8 @@ Help Output
             
             Based on the metric selected, the ratio of the high value chosen to be cached.
             
-            Must be between 0.0 and 1.0 (non-inclusive) to balance the sample ratio between the main subject and
-            the background.
+            Must be between 0.0 and 1.0 (inclusive) to balance the sample ratio between the main subject and the
+            background.
             
             Each value will be tried in turn.
             
@@ -1920,7 +1929,7 @@ Help Output
             
             Larger scaling factor will result in more uniform sampling.
             
-            Must be between 0.0 and 1.0 (non-inclusive)
+            Must be between 0.0 and 1.0 (inclusive)
             
             Each value will be tried in turn.
             
@@ -1990,7 +1999,7 @@ Help Output
       -rsn, --ras-skip-num-steps INTEGER [INTEGER ...]
             Skip steps for RAS (Region-Adaptive Sampling).
             
-            This controls the number of steps to skip between RAS steps.
+            This controls how many tokens the skipped token count changes by at each change.
             
             The actual number of tokens skipped will be rounded down to the nearest multiple of 64 to ensure
             efficient memory access patterns for attention computation.
@@ -2010,14 +2019,15 @@ Help Output
       -rsl, --ras-skip-num-step-lengths INTEGER [INTEGER ...]
             Skip step lengths for RAS (Region-Adaptive Sampling).
             
-            This controls the length of steps to skip between RAS steps. Must be greater than or equal to 0.
+            This controls how many steps each skipped token count is held for. Must be greater than or equal to
+            0.
             
             When set to 0, static dropping is used where the number of skipped tokens remains constant
             throughout the generation process.
             
             When greater than 0, dynamic dropping is enabled where the number of skipped tokens varies over time
-            based on --ras-skip-num-steps. The pattern of skipping will repeat every --ras-skip-num-step-lengths
-            steps.
+            based on --ras-skip-num-steps. The number of skipped tokens changes every
+            --ras-skip-num-step-lengths steps.
             
             Each value will be tried in turn.
             
@@ -2074,12 +2084,12 @@ Help Output
             -----------------------------------
       -mqo, --model-sequential-offload
             Force sequential model offloading for the main pipeline, this may drastically reduce memory
-            consumption and allow large models to run when they would otherwise not fit in your GPUs VRAM.
+            consumption and allow large models to run when they would otherwise not fit in your GPU's VRAM.
             Inference will be much slower. Mutually exclusive with --model-cpu-offload and --model-group-offload
             ----------------------------------------------------------------------------------------------------
       -mco, --model-cpu-offload
             Force model cpu offloading for the main pipeline, this may reduce memory consumption and allow large
-            models to run when they would otherwise not fit in your GPUs VRAM. Inference will be slower.
+            models to run when they would otherwise not fit in your GPU's VRAM. Inference will be slower.
             Mutually exclusive with --model-sequential-offload and --model-group-offload
             ----------------------------------------------------------------------------
       -mgo, --model-group-offload
@@ -2116,12 +2126,12 @@ Help Output
       -mqo2, --second-model-sequential-offload
             Force sequential model offloading for the SDXL Refiner or Stable Cascade Decoder pipeline, this may
             drastically reduce memory consumption and allow large models to run when they would otherwise not
-            fit in your GPUs VRAM. Inference will be much slower. Mutually exclusive with
+            fit in your GPU's VRAM. Inference will be much slower. Mutually exclusive with
             --second-model-cpu-offload and --second-model-group-offload
             -----------------------------------------------------------
       -mco2, --second-model-cpu-offload
             Force model cpu offloading for the SDXL Refiner or Stable Cascade Decoder pipeline, this may reduce
-            memory consumption and allow large models to run when they would otherwise not fit in your GPUs
+            memory consumption and allow large models to run when they would otherwise not fit in your GPU's
             VRAM. Inference will be slower. Mutually exclusive with --second-model-sequential-offload and
             --second-model-group-offload
             ----------------------------
@@ -2136,7 +2146,7 @@ Help Output
             .safetensors file), or model folder containing model files.
             
             Optional arguments can be provided after the decoder model specification, these are: "revision",
-            "variant", "subfolder", and "dtype".
+            "variant", "subfolder", "weight-name", and "dtype".
             
             They can be specified as so in any order, they are not positional:
             
@@ -2147,7 +2157,7 @@ Help Output
             
             The "variant" argument specifies the decoder model variant and defaults to the value of --variant.
             When "variant" is specified when loading from a Hugging Face repository or folder, weights will be
-            loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors.
+            loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors".
             
             The "subfolder" argument specifies the decoder model subfolder, if specified when loading from a
             Hugging Face repository or folder, weights from the specified subfolder.
@@ -2155,9 +2165,10 @@ Help Output
             The "dtype" argument specifies the Stable Cascade decoder model precision, it defaults to the value
             of -t/--dtype and should be one of: auto, bfloat16, float16, or float32.
             
-            If you wish to load a weights file directly from disk, the simplest way is: --sdxl-refiner
-            "my_decoder.safetensors" or --sdxl-refiner "my_decoder.safetensors;dtype=float16", all other loading
-            arguments aside from "dtype" are unused in this case and may produce an error message if used.
+            If you wish to load a weights file directly from disk, the simplest way is: --s-cascade-decoder
+            "my_decoder.safetensors" or --s-cascade-decoder "my_decoder.safetensors;dtype=float16", all other
+            loading arguments aside from "dtype" are unused in this case and may produce an error message if
+            used.
             
             "weight-name" selects one file in a Hugging Face repository or a folder. "subfolder" is the
             directory that contains that file: --s-cascade-decoder
@@ -2172,7 +2183,7 @@ Help Output
             .safetensors file), or model folder containing model files.
             
             Optional arguments can be provided after the SDXL refiner model specification, these are:
-            "revision", "variant", "subfolder", and "dtype".
+            "revision", "variant", "subfolder", "weight-name", and "dtype".
             
             They can be specified as so in any order, they are not positional:
             
@@ -2183,7 +2194,7 @@ Help Output
             
             The "variant" argument specifies the SDXL refiner model variant and defaults to the value of
             --variant. When "variant" is specified when loading from a Hugging Face repository or folder,
-            weights will be loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors.
+            weights will be loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors".
             
             The "subfolder" argument specifies the SDXL refiner model subfolder, if specified when loading from
             a Hugging Face repository or folder, weights from the specified subfolder.
@@ -2223,12 +2234,12 @@ Help Output
             [https://huggingface.co/papers/2307.01952].
             -------------------------------------------
       -xlc, --sdxl-crops-coords-top-left COORD [COORD ...]
-            One or more Stable Diffusion XL (sdxl) "negative-crops-coords-top-left" micro-conditioning
-            parameters in the format "0,0". --sdxl-crops-coords-top-left can be used to generate an image that
-            appears to be "cropped" from the position --sdxl-crops-coords-top-left downwards. Favorable,
-            well-centered images are usually achieved by setting --sdxl-crops-coords-top-left to "0,0". Part of
-            SDXL's micro-conditioning as explained in section 2.2 of [https://huggingface.co/papers/2307.01952].
-            ----------------------------------------------------------------------------------------------------
+            One or more Stable Diffusion XL (sdxl) "crops-coords-top-left" micro-conditioning parameters in the
+            format "0,0". --sdxl-crops-coords-top-left can be used to generate an image that appears to be
+            "cropped" from the position --sdxl-crops-coords-top-left downwards. Favorable, well-centered images
+            are usually achieved by setting --sdxl-crops-coords-top-left to "0,0". Part of SDXL's
+            micro-conditioning as explained in section 2.2 of [https://huggingface.co/papers/2307.01952].
+            ---------------------------------------------------------------------------------------------
       -xlo, --sdxl-original-sizes SIZE [SIZE ...]
             One or more Stable Diffusion XL (sdxl) "original-size" micro-conditioning parameters in the format
             (WIDTH)x(HEIGHT). If not the same as --sdxl-target-sizes the image will appear to be down or
@@ -2256,15 +2267,15 @@ Help Output
             more information, refer to this issue thread: https://github.com/huggingface/diffusers/issues/4208
             --------------------------------------------------------------------------------------------------
       -xlnt, --sdxl-negative-target-sizes SIZE [SIZE ...]
-            One or more Stable Diffusion XL (sdxl) "negative-original-sizes" micro-conditioning parameters. To
-            negatively condition the generation process based on a target image resolution. It should be as same
-            as the "--sdxl-target-sizes" for most cases. Part of SDXL's micro-conditioning as explained in
+            One or more Stable Diffusion XL (sdxl) "negative-target-sizes" micro-conditioning parameters.
+            Negatively condition the generation process based on a target image resolution. It should be the
+            same as the "--sdxl-target-sizes" for most cases. Part of SDXL's micro-conditioning as explained in
             section 2.2 of [https://huggingface.co/papers/2307.01952]. For more information, refer to this issue
             thread: https://github.com/huggingface/diffusers/issues/4208.
             -------------------------------------------------------------
       -xlnc, --sdxl-negative-crops-coords-top-left COORD [COORD ...]
             One or more Stable Diffusion XL (sdxl) "negative-crops-coords-top-left" micro-conditioning
-            parameters in the format "0,0". Negatively condition the generation process based on a specific crop
+            parameters in the format "0,0". Negatively condition the generation process based on specific crop
             coordinates. Part of SDXL's micro-conditioning as explained in section 2.2 of
             [https://huggingface.co/papers/2307.01952]. For more information, refer to this issue thread:
             https://github.com/huggingface/diffusers/issues/4208.
@@ -2276,11 +2287,11 @@ Help Output
             See: --sdxl-crops-coords-top-left, applied to SDXL refiner pass.
             ----------------------------------------------------------------
       -xlro, --sdxl-refiner-original-sizes SIZE [SIZE ...]
-            See: --sdxl-refiner-original-sizes, applied to SDXL refiner pass.
-            -----------------------------------------------------------------
+            See: --sdxl-original-sizes, applied to SDXL refiner pass.
+            ---------------------------------------------------------
       -xlrt, --sdxl-refiner-target-sizes SIZE [SIZE ...]
-            See: --sdxl-refiner-target-sizes, applied to SDXL refiner pass.
-            ---------------------------------------------------------------
+            See: --sdxl-target-sizes, applied to SDXL refiner pass.
+            -------------------------------------------------------
       -xlrna, --sdxl-refiner-negative-aesthetic-scores FLOAT [FLOAT ...]
             See: --sdxl-negative-aesthetic-scores, applied to SDXL refiner pass.
             --------------------------------------------------------------------
@@ -2304,8 +2315,9 @@ Help Output
             ------------------------------------------------------------------------
       -rgr, --sdxl-refiner-guidance-rescales FLOAT [FLOAT ...]
             One or more guidance rescale values for the SDXL refiner when in use. Override the guidance rescale
-            value used by the SDXL refiner, which defaults to the value taken from --guidance-rescales.
-            -------------------------------------------------------------------------------------------
+            value used by the SDXL refiner, which defaults to 0.0. The value of --guidance-rescales is not used
+            for the refiner.
+            ----------------
       -sc, --safety-checker
             Enable safety checker loading, this is off by default. When turned on images with NSFW content
             detected may result in solid black output. Some pretrained models have no safety checker model
@@ -2327,7 +2339,8 @@ Help Output
             Image output size, for txt2img generation this is the exact output size. The dimensions specified
             for this value must be aligned by 8 or you will receive an error message. Models that require a
             larger alignment round the size down and print a warning: 16 for Stable Diffusion 3, Flux.2, FLUX.3,
-            Z-Image, and Qwen-Image, 128 for Stable Cascade, and the VAE alignment for video models. If an
+            Z-Image, Qwen-Image, Krea 2, Kandinsky 5 Image, and Hunyuan-DiT, 32 for Qwen-Image 2.1, HunyuanImage
+            2.1, and MiniMax-H3 Image, 128 for Stable Cascade, and the VAE alignment for video models. If an
             --image-seeds URI is used its Seed, Mask, and/or Control component image sources will be resized to
             this dimension with aspect ratio maintained before being used for generation by default, except in
             the case of Stable Cascade where the images are used as a style prompt (not a noised seed), and can
@@ -2342,10 +2355,11 @@ Help Output
             width then height, separated by "x", for example 512x768.
             
             This value defaults to 512x512 for Stable Diffusion when no --image-seeds are specified (IE txt2img
-            mode), 1024x1024 for Stable Cascade and Stable Diffusion 3/XL or Flux model types, and 64x64 for
+            mode), 1024x1024 for Stable Cascade, Stable Diffusion 3/XL, Kolors, Hunyuan-DiT, Flux, and other
+            flow image model types, 2048x2048 for HunyuanImage 2.1 and MiniMax-H3 Image, and 64x64 for
             --model-type if (Deep Floyd stage 1).
             
-            Deep Floyd stage 1 images passed to superscaler models (--model-type ifs*) that are specified  with
+            Deep Floyd stage 1 images passed to superscaler models (--model-type ifs*) that are specified with
             the 'floyd' keyword argument in an --image-seeds definition are never resized or processed in any
             way.
             ----
@@ -2356,8 +2370,8 @@ Help Output
             This option disables aspect correct resizing of images provided to --image-seeds globally. Seed,
             Mask, and Control guidance images will be resized to the closest dimension specified by
             --output-size that is aligned by 8 pixels with no consideration of the source aspect ratio. This can
-            be overriden at the --image-seeds level with the image seed keyword argument 'aspect=true/false'.
-            -------------------------------------------------------------------------------------------------
+            be overridden at the --image-seeds level with the image seed keyword argument 'aspect=true/false'.
+            --------------------------------------------------------------------------------------------------
       -pv, --preview [STEPS]
             Show a live preview of each generation in a window while it denoises. The preview is refreshed every
             STEPS scheduler steps, every step when STEPS is omitted. It is built from the latents without the
@@ -2376,12 +2390,12 @@ Help Output
             generated file, followed by an underscore.
             ------------------------------------------
       -ox, --output-overwrite
-            Enable overwrites of files in the output directory that already exists. The default behavior is not
+            Enable overwrites of files in the output directory that already exist. The default behavior is not
             to do this, and instead append a filename suffix: "_duplicate_(number)" when it is detected that the
             generated file name already exists.
             -----------------------------------
       -oc, --output-configs
-            Write a configuration text file for every output image or animation. The text file can be used
+            Write a configuration text file for every output image or animation. The text file can be used to
             reproduce that particular output image or animation by piping it to dgenerate STDIN or by using the
             --file option, for example "dgenerate < config.dgen" or "dgenerate --file config.dgen". These files
             will be written to --output-path and are affected by --output-prefix and --output-overwrite as well.
@@ -2392,8 +2406,8 @@ Help Output
       -om, --output-metadata
             Write the information produced by --output-configs to the image metadata of each image. Metadata
             will not be written to animated files. For PNGs, the data is written to a PNG metadata property
-            named "DgenerateConfig" and can be read using ImageMagick like so: "magick identify -format
-            "%[Property:DgenerateConfig] generated_file.png". For JPEGs, the data is written to the EXIF
+            named "DgenerateConfig" and can be read using ImageMagick like so: magick identify -format
+            "%[Property:DgenerateConfig]" generated_file.png. For JPEGs, the data is written to the EXIF
             UserComment on the image. Only PNGs and JPEGs are supported for metadata writing, see:
             --image-format
             --------------
@@ -2413,13 +2427,13 @@ Help Output
             meaning that you cannot adjust token weights as you may be able to do in software such as
             ComfyUI, Automatic1111, CivitAI etc. And in some cases the length of your prompt is limited.
             Prompt weighters support these special token weighting syntaxes and long prompts,
-            currently there are two implementations "compel" and "sd-embed". See: --prompt-weighter-help
+            currently there are three implementations "compel", "sd-embed", and "llm4gen". See: --prompt-weighter-help
             for a list of implementation names. You may also use --prompt-weighter-help "name" to
             see comprehensive documentation for a specific prompt weighter implementation.
             ------------------------------------------------------------------------------
       -pw2, --second-model-prompt-weighter PROMPT_WEIGHTER_URI
-            --prompt-weighter URI value that that applies to to --sdxl-refiner or --s-cascade-decoder.
-            ------------------------------------------------------------------------------------------
+            --prompt-weighter URI value that applies to --sdxl-refiner or --s-cascade-decoder.
+            ----------------------------------------------------------------------------------
       --prompt-weighter-help [PROMPT_WEIGHTER_NAMES ...]
             Use this option alone (or with --plugin-modules) and no model specification in order to list
             available prompt weighter names. Specifying one or more prompt weighter names after this option will
@@ -2429,9 +2443,8 @@ Help Output
       -lp, --latents-processors LATENTS_PROCESSOR_URI [LATENTS_PROCESSOR_URI ...]
             Specify one or more latents processor URIs for processing raw input latents before pipeline
             execution. These processors are applied to latents provided through --image-seeds when using latents
-            syntax such as "latents: file.pt", "img2img.png;latents=file.pt", or directly "file.pt" (raw latents
-            used as noise initialization). The processors are applied in sequence before the latents are passed
-            to the diffusion pipeline.
+            syntax such as "latents: file.pt" or "img2img.png;latents=file.pt". The processors are applied in
+            sequence before the latents are passed to the diffusion pipeline.
             
             You may specify multiple processor URIs and they will be chained together sequentially.
             
@@ -2494,12 +2507,12 @@ Help Output
             --plugin-modules, latents processors implemented by the specified plugins will also be listed.
             ----------------------------------------------------------------------------------------------
       -pu, --prompt-upscaler, --prompt-upscalers PROMPT_UPSCALER_URI [PROMPT_UPSCALER_URI ...]
-            Specify a prompt upscaler implementation by URI, for example: --prompt-weighter dynamicprompts.
+            Specify a prompt upscaler implementation by URI, for example: --prompt-upscaler dynamicprompts.
             Prompt upscaler plugins can perform pure text processing and expansion on incoming prompt text,
             possibly resulting in more generation steps (variations) if the prompt upscaler returns multiple
             prompts per input prompt.
             
-            For example: --prompt-upscaler "dynamicprompts;scale=1.5"
+            For example: --prompt-upscaler "dynamicprompts;random=true"
             
             You may specify multiple upscaler URIs and they will be chained together sequentially.
             --------------------------------------------------------------------------------------
@@ -2527,7 +2540,7 @@ Help Output
             --------------------------------------------------------------------------------------------
       -p, --prompts PROMPT [PROMPT ...]
             One or more prompts to try, an image group is generated for each prompt, prompt data is split by ;
-            (semi-colon). The first value is the positive text influence, things you want to see. The Second
+            (semi-colon). The first value is the positive text influence, things you want to see. The second
             value is negative influence IE. things you don't want to see. A semicolon that belongs in the text
             is written \;.
             
@@ -2553,7 +2566,7 @@ Help Output
             The negative prompt component can be specified with the same syntax as --prompts
             --------------------------------------------------------------------------------
       -sp2, --second-model-second-prompts PROMPT [PROMPT ...]
-            One or more prompts to try with the SDXL refiner models secondary text encoder (Stable Cascade
+            One or more prompts to try with the SDXL refiner model's secondary text encoder (Stable Cascade
             Decoder is not supported), by default the SDXL refiner model gets the primary prompt passed to its
             second text encoder, this argument overrides that with a prompt of your choosing. The negative
             prompt component can be specified with the same syntax as --prompts
@@ -2602,12 +2615,13 @@ Help Output
             One or more clip skip values to try. Clip skip is the number of layers to be skipped from CLIP while
             computing the prompt embeddings, it must be a value greater than or equal to zero. A value of 1
             means that the output of the pre-final layer will be used for computing the prompt embeddings. This
-            is only supported for --model-type values "sd", "sdxl", and "sd3".
-            ------------------------------------------------------------------
+            is only supported for --model-type values "sd", "sdxl", "sd3", and "sd3-pix2pix", unless a
+            --prompt-weighter is specified.
+            -------------------------------
       -se, --seeds SEED [SEED ...]
             One or more seeds to try, define fixed seeds to achieve deterministic output. This argument may not
-            be used when --gse/--gen-seeds is used. (default: [randint(0, 99999999999999)])
-            -------------------------------------------------------------------------------
+            be used when -gse/--gen-seeds is used. (default: [randint(0, 99999999999999)])
+            ------------------------------------------------------------------------------
       -sei, --seeds-to-images
             When this option is enabled, each provided --seeds value or value generated by --gen-seeds is used
             for the corresponding image input given by --image-seeds. If the amount of --seeds given is not
@@ -2652,9 +2666,9 @@ Help Output
             by specifying a black and white mask image in each image seed string using a semicolon as the
             separating character, like so:
             
-            "my-seed-image.png;my-image-mask.png", white areas of the mask indicate where
+            "my-seed-image.png;my-image-mask.png"
             
-            generated content is to be placed in your seed image.
+            White areas of the mask indicate where generated content is to be placed in your seed image.
             
             Output dimensions specific to the image seed can be specified by placing the dimension at the end of
             the string following a semicolon like so:
@@ -2688,7 +2702,7 @@ Help Output
             In place of static images, you may pass a latents file generated by dgenerate containing the raw
             un-decoded latents from a previous generation, latents can be generated with --image-format pt, pth,
             or safetensors. Latents may be passed for img2img input only. Latents will first be decoded back
-            into pixel space (into a normal image) by the receiving models VAE. Except in the case of
+            into pixel space (into a normal image) by the receiving model's VAE, except in the case of
             --model-type upscaler-x2, which can handle the denoised latents directly.
             
             Latent img2img input is not supported for --model-type s-cascade as Stable Cascade cannot perform
@@ -2704,10 +2718,10 @@ Help Output
             img2img strength. Several references use the images: prefix and are one generation, for example
             "images: a.png, b.png". The files may differ in size. The prompt names them Picture 1, Picture 2,
             and so on. The checkpoint samples 6 steps with distilled guidance, so omit --inference-steps,
-            --guidance-scales, a negative prompt, and --scheduler. The default size is 2048. A smaller request
-            is generated on a larger canvas and resized back. Latents interchange is not supported: the six
-            steps and their output heads are fixed, so omit --output-latents, latents:, --denoising-start, and
-            --denoising-end.
+            --guidance-scales, and a negative prompt. The default size is 2048. A smaller request is generated
+            on a larger canvas and resized back. Latents interchange is not supported: the six steps and their
+            output heads are fixed, so omit --image-format pt, pth, and safetensors, latents:,
+            --denoising-start, and --denoising-end.
             
             For --model-type kandinsky6-video, one still image is the first frame of the clip. A mask, a second
             image, or a control image is rejected.
@@ -2751,10 +2765,7 @@ Help Output
             argument. With two chains, the first runs on the opening media and the second on "last-frame", for
             example: (--seed-image-processors grayscale +) processes only the opening media. Prefer
             --last-frame-image-processors when only the last-frame clip should be processed.
-            
-            To obtain more information about what image processors are available and how to use them, see:
-            --image-processor-help.
-            -----------------------
+            --------------------------------------------------------------------------------
       -mip, --mask-image-processors PROCESSOR_URI [PROCESSOR_URI ...]
             Specify one or more image processor actions to perform on the inpaint mask image(s) specified by
             --image-seeds.
@@ -2764,18 +2775,17 @@ Help Output
             To obtain more information about what image processors are available and how to use them, see:
             --image-processor-help.
             
-            If you have multiple masks specified for batching, for example --image-seeds ("images:
-            img2img-1.png, img2img-2.png; mask-1.png, mask-2.png"), you may use the delimiter "+" to separate
-            image processor chains, so that a certain chain affects a certain mask image, the plus symbol may
-            also be used to represent a null processor.
+            If you have multiple masks specified for batching, for example --image-seeds "images: img2img-1.png,
+            img2img-2.png; mask-1.png, mask-2.png"), you may use the delimiter "+" to separate image processor
+            chains, so that a certain chain affects a certain mask image, the plus symbol may also be used to
+            represent a null processor.
             
             For example: (--mask-image-processors affect-mask-1 + affect-mask-2), or (--mask-image-processors +
             affect-mask-2), or (--mask-image-processors affect-mask-1 +).
             
             The amount of processors / processor chains must not exceed the amount of input mask images, or you
-            will receive a syntax error message. To obtain more information about what image processors are
-            available and how to use them, see: --image-processor-help.
-            -----------------------------------------------------------
+            will receive a syntax error message.
+            ------------------------------------
       -cip, --control-image-processors PROCESSOR_URI [PROCESSOR_URI ...]
             Specify one or more image processor actions to perform on the control image specified by
             --image-seeds, this option is meant to be used with --control-nets.
@@ -2859,7 +2869,7 @@ Help Output
       -pp, --post-processors PROCESSOR_URI [PROCESSOR_URI ...]
             Specify one or more image processor actions to perform on generated output before it is saved.
             
-            For example: --post-processors "upcaler;model=4x_ESRGAN.pth".
+            For example: --post-processors "upscaler;model=4x_ESRGAN.pth".
             
             To obtain more information about what processors are available and how to use them, see:
             --image-processor-help.
@@ -2868,9 +2878,9 @@ Help Output
             One or more image strength values to try when using --image-seeds for img2img or inpaint mode.
             Closer to 0 means high usage of the seed image (less noise convolution), 1 effectively means no
             usage (high noise convolution). Low values will produce something closer or more relevant to the
-            input image, high values will give the AI more creative freedom. This value must be greater than 0
-            and less than or equal to 1. Each value is tried in turn. An image seed keyword strength= overrides
-            this option for that seed. Omitted, img2img, inpaint, and Wan video-to-video use 0.8.
+            input image, high values will give the AI more creative freedom. This value must be between 0 and 1
+            inclusive. Each value is tried in turn. An image seed keyword strength= overrides this option for
+            that seed. Omitted, img2img, inpaint, and Wan video-to-video use 0.8.
             
             For --model-type ltx2 and ltx-video, these values are the condition strength of image-seed groups
             that omit strength=. 1 keeps the conditioning frame. A lower value lets the generated frames leave
@@ -2938,7 +2948,7 @@ Help Output
             (default: none - simple paste without feathering)
             -------------------------------------------------
       -gs, --guidance-scales FLOAT [FLOAT ...]
-            One or more guidance scale values to try. Guidance scale effects how much your text prompt is
+            One or more guidance scale values to try. Guidance scale affects how much your text prompt is
             considered. Low values draw more data from images unrelated to text prompt.
             
             Omitting this lets the pipeline choose. Qwen-Image 2.1 uses 1. Krea 2 uses 0 when the checkpoint is
@@ -3013,7 +3023,7 @@ Help Output
             
             [Common Diffusion Noise Schedules and Sample Steps are Flawed](https://arxiv.org/pdf/2305.08891.pdf)
             
-            "guidance_scale" is defined as "φ" in equation 16. of
+            The guidance rescale factor is "φ" in equation 16. of
             
             [Common Diffusion Noise Schedules and Sample Steps are Flawed](https://arxiv.org/pdf/2305.08891.pdf).
             
@@ -3028,24 +3038,25 @@ Help Output
             (default: [0.0])
             ----------------
       -ifs, --inference-steps INTEGER [INTEGER ...]
-            One or more inference steps values to try. The amount of inference (de-noising) steps effects image
+            One or more inference steps values to try. The amount of inference (de-noising) steps affects image
             clarity to a degree, higher values bring the image closer to what the AI is targeting for the
             content of the image. Values between 30-40 produce good results, higher values may improve image
-            quality and or change image content.
+            quality and/or change image content.
             
             Omitting this lets the pipeline choose. RegionE uses 28. Qwen-Image 2.1 uses 40, or the length of
             the checkpoint's sample sigma list when it has one. Krea 2 uses 8 when the checkpoint is distilled
             and 28 otherwise. HunyuanImage 2.1 uses 50, or 4 for the refiner. Kandinsky 5 Image uses 50. FLUX.3
-            uses 16 on the distilled checkpoint and 50 on the base checkpoint.                     Kandinsky 6
-            video uses 10 when the loaded scheduler is PiflowScheduler and 50 otherwise. MiniMax-H3 uses 30.
-            That count includes the terminal sigma, so the model runs one evaluation fewer.
+            uses 16 on the distilled checkpoint and 50 on the base checkpoint. Kandinsky 6 video uses 10 when
+            the loaded scheduler is PiflowScheduler and 50 otherwise. MiniMax-H3 uses 30. That count includes
+            the terminal sigma, so the model runs one evaluation fewer.
             
             For --model-type ltx-video, omitted values follow the loaded LTXPipeline __call__ defaults
             (typically guidance 3 and 50 steps). A value you set is passed as written.
             
             For --model-type ltx2, omitting this uses the pipeline default (30 on full LTX2Pipeline when neither
-            --timesteps nor --sigmas is set). A distilled checkpoint uses its sigma table length regardless of
-            this option. --timesteps and --sigmas overwrite the step count to the length of the resulting list.
+            --timesteps nor --sigmas is set). A distilled checkpoint uses its sigma table length, and a value
+            you set resamples that table to that many steps. --timesteps and --sigmas overwrite the step count
+            to the length of the resulting list.
             
             For --model-type wan, wan-animate, and wan-animate-2, omitted values follow the loaded pipeline
             __call__ defaults when present.
@@ -3062,8 +3073,8 @@ Help Output
             the length from the prompt.
             
             Wan snaps to temporal*k+1 at --video-fps. The temporal factor comes from the loaded VAE (4 on Wan
-            2.1). Cannot be used with Wan video-to-video or --model-type wan-animate, where the output follows
-            the input clip.
+            2.1). Cannot be used with Wan video-to-video or --model-type wan-animate and wan-animate-2, where
+            the output follows the input clip.
             
             Kandinsky 6 snaps the same way and is trained for 5 seconds at 24 fps (121 frames). The clip
             includes audio. There is no separate audio option.
@@ -3101,8 +3112,8 @@ Help Output
             scale. The authors suggest keeping this higher than --guidance-scales (for example video 3 and audio
             7 on a full scheduler).
             
-            Omit this option and audio copies the video guidance that will be sent, except the unused default 5
-            on a full scheduler, which uses audio 7.
+            Omit this option and audio copies --guidance-scales when that is set. When both are omitted, a full
+            checkpoint uses audio 7 and a distilled checkpoint uses 1.
             
             (default: copy video guidance)
             ------------------------------
@@ -3117,33 +3128,35 @@ Help Output
             -----------------------------------
       -lxstg, --ltx-stg-scales FLOAT [FLOAT ...]
             One or more video spatio-temporal guidance scales for --model-type ltx2. Each value will be tried in
-            turn. 0 disables STG. LTX-2.5 full-transformer runs use 1, on transformer block 28
-            (--ltx-stg-blocks).
+            turn. 0 disables STG. LTX-2 full-transformer runs use 1 on transformer block 28 (--ltx-stg-blocks);
+            distilled checkpoints default to 0 (off).
             
-            (default: pipeline default, STG off)
-            ------------------------------------
+            (default: 1 for full checkpoints, 0 for distilled)
+            --------------------------------------------------
       -lxast, --ltx-audio-stg-scales FLOAT [FLOAT ...]
-            Audio spatio-temporal guidance scales for --model-type ltx2. Each value will be tried in turn. Omit
-            this option and audio copies --ltx-stg-scales.
+            Audio spatio-temporal guidance scales for --model-type ltx2. Each value will be tried in turn. Can
+            be given on its own without --ltx-stg-scales. Omit this option and audio copies --ltx-stg-scales (or
+            the checkpoint default when that is also omitted).
             
             (default: copy --ltx-stg-scales)
             --------------------------------
       -lxm, --ltx-modality-scales FLOAT [FLOAT ...]
             Video modality-isolation guidance scales for --model-type ltx2. Each value will be tried in turn. 1
-            disables it. LTX-2.5 full-transformer runs use 3.
+            disables it. LTX-2 full-transformer runs use 3; distilled checkpoints default to 1 (off).
             
-            (default: pipeline default, modality guidance off)
+            (default: 3 for full checkpoints, 1 for distilled)
             --------------------------------------------------
       -lxam, --ltx-audio-modality-scales FLOAT [FLOAT ...]
             Audio modality-isolation guidance scales for --model-type ltx2. Each value will be tried in turn.
-            Omit this option and audio copies --ltx-modality-scales.
+            Can be given on its own without --ltx-modality-scales. Omit this option and audio copies
+            --ltx-modality-scales (or the checkpoint default when that is also omitted).
             
             (default: copy --ltx-modality-scales)
             -------------------------------------
       -lxsb, --ltx-stg-blocks BLOCKS [BLOCKS ...]
             Transformer block indices for spatio-temporal guidance. One comma-separated list, for example 28.
-            Several lists are tried in turn. When --ltx-stg-scales is greater than 0 and this is omitted, block
-            28 is used.
+            Several lists are tried in turn. When video or audio STG is greater than 0 and this is omitted,
+            block 28 is used.
             
             (default: 28 when STG is on)
             ----------------------------
@@ -3152,10 +3165,10 @@ Help Output
             ---------------------------------------------------------------------------
       -lxlu, --ltx-latent-upscale [URI]
             Run LTX-2 as one two-stage generation, the way --sdxl-refiner runs after the base pass.
-            --output-size is the finished clip, and both sides are rounded down to a multiple of 64. The first
-            pass denoises at half of that size, the checkpoint latent upsampler doubles the video latents, and a
-            short second pass refines them at the full size. The same prompt, seed, and image seed are used. If
-            a URI is specified, it is used as the latent upsampler, for example
+            --output-size is required. It is the finished clip, and both sides are rounded down to a multiple of
+            64. The first pass denoises at half of that size, the checkpoint latent upsampler doubles the video
+            latents, and a short second pass refines them at the full size. The same prompt, seed, and image
+            seed are used. If a URI is specified, it is used as the latent upsampler, for example
             repo/model;subfolder=latent_upsampler. The URI accepts revision, variant, subfolder, and
             weight-name. "weight-name" selects one file; "subfolder" is that file's directory. The upsampler
             uses the main model's dtype. Stage-2 sigmas default to the published 3-value table, and stage-2
@@ -3362,8 +3375,9 @@ Help Output
             Wan-Animate mode. animate is character animation. replace needs wan-background= and mask= clips.
             ------------------------------------------------------------------------------------------------
       -wnsl, --wan-segment-frame-lengths INTEGER [INTEGER ...]
-            Wan-Animate segment lengths. Each value must be 4N+1. The default is 77.
-            ------------------------------------------------------------------------
+            Wan-Animate segment lengths. Each value must be 4N+1. The default is 77 for wan-animate and 81 for
+            wan-animate-2.
+            --------------
       -wnpf, --wan-prev-segment-frames INTEGER [INTEGER ...]
             Previous-segment overlap frames for Wan-Animate. 1 or 5 is recommended. The default is 1.
             -----------------------------------------------------------------------------------------
@@ -3396,8 +3410,8 @@ Help Output
             ----------------------------------------
       -ds, --denoising-start FLOAT
             Fraction of total timesteps at which denoising should start (0.0 to 1.0). This allows you to skip
-            the early noising steps and start denoising from a specific point in the noise schedule. Useful for
-            cooperative denoising workflows where one model handles the initial denoising and another model
+            the early denoising steps and start denoising from a specific point in the noise schedule. Useful
+            for cooperative denoising workflows where one model handles the initial denoising and another model
             refines the result.
             
             Scheduler Compatibility:
@@ -3406,7 +3420,7 @@ Help Output
             
             * EulerDiscreteScheduler
             * LMSDiscreteScheduler
-            * EDMEulerScheduler,
+            * EDMEulerScheduler
             * DPMSolverMultistepScheduler
             * DDIMScheduler
             * DDPMScheduler
@@ -3414,20 +3428,20 @@ Help Output
             
             For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
             
-            For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image, and Z-Image,
-            FlowMatchEulerDiscreteScheduler is supported. --model-type minimax-h3-image does not support
-            --denoising-start. Its six steps each have their own output head.
+            For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5
+            Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported. --model-type minimax-h3-image does
+            not support --denoising-start. Its six steps each have their own output head.
             
             Example: --denoising-start 0.8
             
             A value of 0.8 means denoising will start at 80 percent through the total timesteps, effectively
-            skipping the first 20 percent of the normal denoising process.
+            skipping the first 80 percent of the normal denoising process.
             --------------------------------------------------------------
       -de, --denoising-end FLOAT
             Fraction of total timesteps at which denoising should end (0.0 to 1.0). This allows you to stop
             denoising early, leaving the output in a partially noisy state. Useful for generating noisy latents
             that can be saved with --image-format pt/pth/safetensors and passed to another model or generation
-            stage using the "latents: ..." or "img2img.png;latents= ..." syntax of --image-seeds.
+            stage using the "latents: ..." or "img2img.png;latents=..." syntax of --image-seeds.
             
             Scheduler Compatibility:
             
@@ -3435,7 +3449,7 @@ Help Output
             
             * EulerDiscreteScheduler
             * LMSDiscreteScheduler
-            * EDMEulerScheduler,
+            * EDMEulerScheduler
             * DPMSolverMultistepScheduler
             * DDIMScheduler
             * DDPMScheduler
@@ -3443,9 +3457,9 @@ Help Output
             
             For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
             
-            For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image, and Z-Image,
-            FlowMatchEulerDiscreteScheduler is supported. --model-type minimax-h3-image does not support
-            --denoising-end. Its six steps each have their own output head.
+            For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5
+            Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported. --model-type minimax-h3-image does
+            not support --denoising-end. Its six steps each have their own output head.
             
             Example: --denoising-end 0.5
             
@@ -3459,12 +3473,14 @@ Network Installer
 =================
 
 Each release on the `Releases Page <Releases_Page_>`_
-includes a compiled installer. The Windows file is ``dgenerate-network-installer.exe``.
-The Linux and macOS file is ``dgenerate-network-installer``. Running the binary
-with no arguments opens the installer window.
+includes a compiled installer for each platform. The file name ends with the release version:
+``dgenerate-installer-win-6.0.0.exe``, ``dgenerate-installer-linux-6.0.0``, and
+``dgenerate-installer-macos-6.0.0``. Running the binary with no arguments opens the
+installer window.
 
-The same binary installs and uninstalls from a terminal. ``--silent`` is required
-for ``--version``, ``--branch``, and ``--extras``. A silent install overwrites an
+The same binary installs and uninstalls from a terminal. ``--silent`` installs
+without a window. Without it, ``--version`` or ``--branch`` opens the window with that
+release or branch selected, and ``--extras`` has no effect. A silent install overwrites an
 existing installation. ``--version`` and ``--branch`` cannot be used together.
 ``--uninstall`` removes the installation and does not open a window.
 
@@ -3494,34 +3510,38 @@ that does not provide the subcommand skips the step.
 .. code-block::
 
     # Windows
-    dgenerate-network-installer.exe --silent --version v5.0.0
+    .\dgenerate-installer-win-6.0.0.exe --silent --version v5.0.0
 
-    # Linux or macOS. Mark the download executable once.
-    chmod +x dgenerate-network-installer
-    ./dgenerate-network-installer --silent --version v5.0.0
+    # Linux. Mark the download executable once.
+    chmod +x dgenerate-installer-linux-6.0.0
+    ./dgenerate-installer-linux-6.0.0 --silent --version v5.0.0
+
+    # macOS. Also remove the quarantine attribute once, or macOS will not run it.
+    xattr -d com.apple.quarantine dgenerate-installer-macos-6.0.0
+    chmod +x dgenerate-installer-macos-6.0.0
+    ./dgenerate-installer-macos-6.0.0 --silent --version v5.0.0
 
     # a development branch
-    dgenerate-network-installer.exe --silent --branch version_6.0.0
+    .\dgenerate-installer-win-6.0.0.exe --silent --branch version_6.0.0
 
     # name the extras instead of accepting the GPU defaults
-    dgenerate-network-installer.exe --silent --extras bitsandbytes xllamacpp console_ui_vulkan
+    .\dgenerate-installer-win-6.0.0.exe --silent --extras bitsandbytes xllamacpp console_ui_vulkan
 
     # also install the MSVC compiler used by torch.compile (Windows)
-    dgenerate-network-installer.exe --silent --msvc
+    .\dgenerate-installer-win-6.0.0.exe --silent --msvc
 
     # remove the installation
-    dgenerate-network-installer.exe --uninstall
+    .\dgenerate-installer-win-6.0.0.exe --uninstall
 
-On Linux and macOS, use ``./dgenerate-network-installer`` in place of
-``dgenerate-network-installer.exe`` for the branch, extras, and uninstall
-commands above.
+On Linux and macOS, use the file name for that platform, with ``./`` in front,
+for the branch, extras, and uninstall commands above.
 
 Windows Install
 ===============
 
 You can install using the Windows installer provided with each release on the
 `Releases Page <Releases_Page_>`_. Running
-``dgenerate-network-installer.exe`` with no arguments opens the window. The
+``dgenerate-installer-win-6.0.0.exe`` with no arguments opens the window. The
 command line is described under :ref:`network-installer`. You can also install
 manually with pipx, (or pip if you want) as described below.
 
@@ -3534,8 +3554,8 @@ Use 3.14.10. Do not install 3.14.1.
 
 https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe
 
-Make sure you select the option "Add to PATH" in the python installer,
-otherwise invoke python directly using it's full path while installing the tool.
+Make sure you select the option "Add python.exe to PATH" in the python installer,
+otherwise invoke python directly using its full path while installing the tool.
 
 The published packages install from Windows wheels. That includes the Rust
 extensions (``tokenizers``, ``safetensors``, ``hf-xet``, ``pydantic-core``) and
@@ -3554,6 +3574,12 @@ https://gitforwindows.org/
 
 Install dgenerate
 -----------------
+
+For an AMD card, use the network installer. AMD publishes GPU builds of PyTorch for
+Windows on its own index, https://repo.amd.com/rocm/whl-multi-arch/, and the newest one
+can be older than the version dgenerate requires. The installer installs that build and
+keeps it. The pip and pipx commands below install the CPU build of PyTorch
+from PyPI instead, even with that index added.
 
 Using Windows CMD
 
@@ -3577,13 +3603,13 @@ Install dgenerate:
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
-    # * console_ui_vulkan (default Console UI preview on Windows and Linux (opt-in on macOS with DGENERATE_CONSOLE_UI_VULKAN=1);
-    #   plays video and audio. The network installer selects this extra.
+    # * console_ui_vulkan (default Console UI preview on Windows; plays video and audio.
+    #   The network installer selects this extra.
     #   DGENERATE_CONSOLE_UI_VULKAN=0 keeps the OpenGL viewer)
     #
     # Extras combine inside the brackets, for example
     # dgenerate[ncnn,xllamacpp,console_ui_vulkan]
-    # An install that includes xllamacpp still uses the xllamacpp index below.
+    # An install that includes xllamacpp also needs the GPU wheel command below.
 
     # The commands below use the CUDA 13.2 torch index.
     # CUDA 13.0 through 13.1 use --extra-index-url https://download.pytorch.org/whl/cu130/
@@ -3598,29 +3624,39 @@ Install dgenerate:
     pipx install dgenerate[ncnn] ^
     --pip-args "--extra-index-url https://download.pytorch.org/whl/cu132/"
 
-    # The GPU and CPU wheels share one version, so the GPU index is --index-url.
+    # The xllamacpp extra installs the CPU wheel from PyPI. The GPU wheels have the
+    # same name and version on other indexes, and pip does not prefer them.
+    # The second command in each pair replaces the CPU wheel with the GPU wheel.
 
     # CUDA 13.2+
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu132/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
     # CUDA 12.8 through 12.9
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # CUDA 13.0 through 13.1
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu130/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Windows AMD torch uses https://repo.amd.com/rocm/whl-multi-arch/
-    # with the Vulkan xllamacpp index. Intel Arc uses the XPU index.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
     # If you want a specific version
 
@@ -3642,21 +3678,29 @@ Install dgenerate:
 
     # CUDA 13.2+
 
-    pip install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
     # CUDA 12.8 through 12.9
 
-    pip install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # CUDA 13.0 through 13.1
 
-    pip install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Windows AMD torch uses https://repo.amd.com/rocm/whl-multi-arch/
-    # with the Vulkan xllamacpp index. Intel Arc uses the XPU index.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu
 
-    pip install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
 
 It is recommended to install dgenerate with pipx if you are just intending
@@ -3680,14 +3724,14 @@ a cloned repository like this:
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
-    # * console_ui_vulkan (default Console UI preview on Windows and Linux (opt-in on macOS with DGENERATE_CONSOLE_UI_VULKAN=1);
-    #   plays video and audio. The network installer selects this extra.
+    # * console_ui_vulkan (default Console UI preview on Windows; plays video and audio.
+    #   The network installer selects this extra.
     #   DGENERATE_CONSOLE_UI_VULKAN=0 keeps the OpenGL viewer)
     #
     # Extras combine inside the brackets, for example
     # dgenerate[ncnn,xllamacpp,console_ui_vulkan]
     # dev combines with them, for example .[dev,ncnn,xllamacpp]
-    # An install that includes xllamacpp still uses the xllamacpp index below.
+    # An install that includes xllamacpp also needs the GPU wheel command below.
 
     # The commands below use the CUDA 13.2 torch index.
     # CUDA 13.0 through 13.1 use --extra-index-url https://download.pytorch.org/whl/cu130/
@@ -3702,21 +3746,29 @@ a cloned repository like this:
 
     # CUDA 13.2+
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
     # CUDA 12.8 through 12.9
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # CUDA 13.0 through 13.1
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Windows AMD torch uses https://repo.amd.com/rocm/whl-multi-arch/
-    # with the Vulkan xllamacpp index. Intel Arc uses the XPU index.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
 
 Run ``dgenerate`` to generate images:
@@ -3739,7 +3791,7 @@ Linux or WSL Install
 
 You can install using the Linux installer provided with each release on the
 `Releases Page <Releases_Page_>`_. Running
-``dgenerate-network-installer`` with no arguments opens the window. The
+``dgenerate-installer-linux-6.0.0`` with no arguments opens the window. The
 command line is described under :ref:`network-installer`. You can also install
 manually with pipx, (or pip if you want) as described below.
 
@@ -3786,7 +3838,7 @@ When done editing ``~/.bashrc`` do:
 
 
 Install Python >=3.11.5, except 3.14.1, and older than 3.15 (Debian / Ubuntu) and pipx
--------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------
 
 .. code-block:: bash
 
@@ -3815,13 +3867,13 @@ Install dgenerate
     # * xllamacpp (used for the llama prompt upscaler plugin)
     # * bitsandbytes
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
-    # * console_ui_vulkan (default Console UI preview on Windows and Linux (opt-in on macOS with DGENERATE_CONSOLE_UI_VULKAN=1);
-    #   plays video and audio. The network installer selects this extra.
+    # * console_ui_vulkan (default Console UI preview on Linux; plays video and audio.
+    #   The network installer selects this extra.
     #   DGENERATE_CONSOLE_UI_VULKAN=0 keeps the OpenGL viewer)
     #
     # Extras combine inside the brackets, for example
     # dgenerate[ncnn,xllamacpp,bitsandbytes,console_ui_vulkan]
-    # An install that includes xllamacpp still uses the xllamacpp index below.
+    # An install that includes xllamacpp also needs the GPU wheel command below.
 
     # The commands below use the CUDA 13.2 torch index.
     # CUDA 13.0 through 13.1 use --extra-index-url https://download.pytorch.org/whl/cu130/
@@ -3838,28 +3890,39 @@ Install dgenerate
     pipx install dgenerate[ncnn] \
     --pip-args "--extra-index-url https://download.pytorch.org/whl/cu132/"
 
-    # The GPU and CPU wheels share one version, so the GPU index is --index-url.
+    # The xllamacpp extra installs the CPU wheel from PyPI. The GPU wheels have the
+    # same name and version on other indexes, and pip does not prefer them.
+    # The second command in each pair replaces the CPU wheel with the GPU wheel.
 
     # CUDA 13.2+
 
     pipx install "dgenerate[xllamacpp]" \
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu132/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
     # CUDA 12.8 through 12.9
 
     pipx install "dgenerate[xllamacpp]" \
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # CUDA 13.0 through 13.1
 
     pipx install "dgenerate[xllamacpp]" \
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu130/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc uses the XPU index. AMD on Linux uses the ROCm section.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu. AMD on Linux uses the ROCm section.
 
     pipx install "dgenerate[xllamacpp]" \
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
     # If you want a specific version
 
@@ -3876,20 +3939,29 @@ Install dgenerate
 
     # CUDA 13.2+
 
-    pip3 install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip3 install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
     # CUDA 12.8 through 12.9
 
-    pip3 install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip3 install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # CUDA 13.0 through 13.1
 
-    pip3 install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip3 install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc uses the XPU index. AMD on Linux uses the ROCm section.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu. AMD on Linux uses the ROCm section.
 
-    pip3 install "dgenerate[xllamacpp]==6.0.0" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip3 install "dgenerate[xllamacpp]==6.0.0" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
 
 It is recommended to install dgenerate with pipx if you are just intending
@@ -3914,7 +3986,7 @@ virtual environment you can do so like this:
     # --extra-index-url https://download.pytorch.org/whl/cu126/
     #
     # dev combines with the other extras, for example .[dev,ncnn,xllamacpp]
-    # An install that includes xllamacpp still uses the xllamacpp index below.
+    # An install that includes xllamacpp also needs the GPU wheel command below.
 
     pip3 install --editable .[dev] --extra-index-url https://download.pytorch.org/whl/cu132/
 
@@ -3924,20 +3996,29 @@ virtual environment you can do so like this:
 
     # CUDA 13.2+
 
-    pip3 install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip3 install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
     # CUDA 12.8 through 12.9
 
-    pip3 install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip3 install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # CUDA 13.0 through 13.1
 
-    pip3 install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip3 install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Intel Arc uses the XPU index. AMD on Linux uses the ROCm section.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu. AMD on Linux uses the ROCm section.
 
-    pip3 install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip3 install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip3 install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
 
 Run ``dgenerate`` to generate images:
@@ -3967,8 +4048,8 @@ those wheels for Linux. ROCm 7.2 uses
 ``--extra-index-url https://download.pytorch.org/whl/rocm7.14/``. The commands
 below use 7.2.
 
-Windows AMD does not use those indexes. Torch comes from
-``--extra-index-url https://repo.amd.com/rocm/whl-multi-arch/``.
+Windows AMD does not use those indexes. The network installer installs torch from
+https://repo.amd.com/rocm/whl-multi-arch/, see the Windows install section.
 xllamacpp uses ``--index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan``.
 The network installer selects those indexes on its own.
 
@@ -3982,7 +4063,7 @@ You need to first install ROCm support, follow: https://rocm.docs.amd.com/projec
 Then use the ROCm index above when installing via ``pip`` or ``pipx``.
 
 Install Python >=3.11.5, except 3.14.1, and older than 3.15 (Debian / Ubuntu) and pipx
--------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------
 
 .. code-block:: bash
 
@@ -4028,7 +4109,7 @@ Install dgenerate
 
     # * ncnn
     # * xllamacpp (used for the llama prompt upscaler plugin)
-    # * bitsandbytes (the version --quantizer bnb uses; sdnq is already installed)
+    # * bitsandbytes (needed for --quantizer bnb; sdnq is always installed)
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
     # * console_ui_vulkan (default Console UI preview; plays video and audio.
     #   DGENERATE_CONSOLE_UI_VULKAN=0 keeps the OpenGL viewer)
@@ -4091,17 +4172,17 @@ Install dgenerate
 Linux with opencv-python-headless (libGL.so.1 issues)
 =====================================================
 
-If you are running into issues with OpenCV being unable to load ``libGL.so.1``
-because your system is headless and you are using the extra: ``ncnn``
+This section applies if OpenCV cannot load ``libGL.so.1`` because your system
+is headless and you are using the ``ncnn`` extra.
 
-If it is applicable, install these: ``libgl1 libglib2.0-0``
+If you can install system packages, install these: ``libgl1 libglib2.0-0``
 
 .. code-block:: bash
 
     sudo apt install libgl1 libglib2.0-0
 
-If that does not sound reasonable for your systems setup. install dgenerate into
-a virtual environment as described above in the linux install section.
+If that is not reasonable for your system's setup, install dgenerate into
+a virtual environment as described above in the Linux install section.
 
 Then activate the environment and remove ``opencv-python`` and ``opencv-python-headless``,
 then reinstall ``opencv-python-headless``.
@@ -4115,7 +4196,7 @@ then reinstall ``opencv-python-headless``.
     pip install opencv-python-headless~=5.0.0.93
 
 
-This work around is needed because ``ncnn`` depends on ``opencv-python`` and pip
+This workaround is needed because ``ncnn`` depends on ``opencv-python`` and pip
 gives no way to prevent it from being installed when installing from a wheel.
 
 ``opencv-python`` expects you to probably have a window manager and GL, maybe mesa.
@@ -4138,7 +4219,7 @@ MacOS on Apple Silicon (arm64) is experimentally supported.
 
 You can install using the MacOS installer provided with each release on the
 `Releases Page <Releases_Page_>`_. Running
-``dgenerate-network-installer`` with no arguments opens the window. The
+``dgenerate-installer-macos-6.0.0`` with no arguments opens the window. The
 command line is described under :ref:`network-installer`. You can also install
 manually with pipx, (or pip if you want) as described below.
 
@@ -4151,8 +4232,9 @@ dgenerate requires Python >=3.11.5, except 3.14.1, and older than 3.15.
 You can install on MacOS by first installing python from the universal ``pkg`` installer
 located at: https://www.python.org/downloads/release/python-31410/
 
-It is also possible to install Python using `homebrew <https://brew.sh/>`_, though tkinter will
-not be available meaning that you cannot run the Console UI.
+It is also possible to install Python using `homebrew <https://brew.sh/>`_, though tkinter is
+not included. The Console UI needs it, so also install the ``python-tk`` formula for the same
+Python version, for example ``brew install python-tk@3.14``.
 
 Once you have done so, you can install using ``pipx`` (recommended), or create a virtual
 environment in a directory of your choosing and install ``dgenerate`` into it.
@@ -4160,7 +4242,7 @@ environment in a directory of your choosing and install ``dgenerate`` into it.
 Do not specify any ``--extra-index-url`` to ``pip``, it is not necessary on MacOS.
 
 When using SDXL on MacOS with ``--dtype float16``, you might need to specify
-``--vae AutoencoderKL;model=madebyollin/sdxl-vae-fp16-fix`` if your images
+``--vae "AutoencoderKL;model=madebyollin/sdxl-vae-fp16-fix"`` if your images
 are rendering solid black.
 
 MacOS pipx install
@@ -4186,6 +4268,7 @@ global python site packages.
 
     # * ncnn
     # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
     #   DGENERATE_CONSOLE_UI_VULKAN=1 to use Vulkan. Needs MoltenVK / a Vulkan loader)
@@ -4196,14 +4279,14 @@ global python site packages.
 
     # or with extras
 
-    pipx install dgenerate[ncnn,xllamacpp,console_ui_vulkan]==6.0.0
+    pipx install "dgenerate[ncnn,xllamacpp,console_ui_vulkan]==6.0.0"
 
     # open a new terminal or logout & login
 
     # launch the Console UI to test the install.
     # tkinter will be available when you install
-    # python using the dmg from pythons official
-    # website
+    # python using the pkg installer from python's
+    # official website
 
     dgenerate --console
 
@@ -4250,6 +4333,7 @@ of your own creation.
 
     # * ncnn
     # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
     #   DGENERATE_CONSOLE_UI_VULKAN=1 to use Vulkan. Needs MoltenVK / a Vulkan loader)
@@ -4260,12 +4344,12 @@ of your own creation.
 
     # or with extras
 
-    pip3 install dgenerate[ncnn,xllamacpp,console_ui_vulkan]==6.0.0
+    pip3 install "dgenerate[ncnn,xllamacpp,console_ui_vulkan]==6.0.0"
 
     # launch the Console UI to test the install.
     # tkinter will be available when you install
-    # python using the dmg from pythons official
-    # website
+    # python using the pkg installer from python's
+    # official website
 
     dgenerate --console
 
@@ -4336,7 +4420,7 @@ You can also install dgenerate directly from git to try out versions in developm
 
 In this instance, replace ``BRANCH_NAME`` with the branch you want to install from.
 
-Note that the name of the ``pip`` executable may be named ``pip3`` on some systems.
+Note that the ``pip`` executable may be named ``pip3`` on some systems.
 
 .. code-block:: bash
 
@@ -4349,14 +4433,16 @@ Note that the name of the ``pip`` executable may be named ``pip3`` on some syste
     pip install git+https://github.com/Teriks/dgenerate@BRANCH_NAME --extra-index-url https://download.pytorch.org/whl/rocm7.2/
 
     # With extras. quant is not an extra. These are:
-    # ncnn, xllamacpp, bitsandbytes, console_ui_vulkan, console_ui_opengl
+    # ncnn, xllamacpp, bitsandbytes, console_ui_vulkan, console_ui_opengl, triton_windows
     # console_ui_opengl is Windows and Linux only. macOS uses Metal.
+    # triton_windows is Windows only.
     # Any of those names combine inside the brackets.
 
     pip install "dgenerate[ncnn,console_ui_vulkan] @ git+https://github.com/Teriks/dgenerate@BRANCH_NAME" --extra-index-url https://download.pytorch.org/whl/cu132
 
 
-This same syntax should work with ``pipx`` as well, as long as you have ``git`` installed.
+``pipx install`` accepts the same package specifiers. Pass the index URL inside ``--pip-args``,
+as shown in the install sections above. Both ``pip`` and ``pipx`` need ``git`` installed.
 
 Basic Usage
 ===========
@@ -4372,7 +4458,7 @@ Also set ``--output-size`` to ``512x512`` and write generated images to the ``as
 The size is width then height, so ``512x768`` is 512 wide and 768 tall. One number, such as ``1024`` in the SDXL example, sets both dimensions.
 
 When ``--output-path`` is not specified, the default output location is the ``output`` folder
-in the current working directory, if the path that is specified does not exist then it will be created.
+in the current working directory. If the path that is specified does not exist then it will be created.
 
 .. code-block:: bash
 
@@ -4404,9 +4490,9 @@ Loading models from huggingface blob links is also supported:
 
 SDXL is supported and can be used to generate highly realistic images.
 
-Prompt only generation, img2img, and inpainting is supported for SDXL.
+Prompt only generation, img2img, and inpainting are supported for SDXL.
 
-Refiner models can be specified, ``fp16`` model variant and a datatype of ``float16`` is
+Refiner models can be specified. The ``fp16`` model variant and a datatype of ``float16`` are
 recommended to prevent out of memory conditions on the average GPU :)
 
 .. code-block:: bash
@@ -4449,9 +4535,9 @@ or ``horse wearing a saddle`` etc.
     --output-size 512x512
 
 
-A semicolon that belongs in the prompt text is written ``\\;``. The first
+A semicolon that belongs in the prompt text is written ``\;``. The first
 ``;`` that is not escaped starts the negative prompt. The dgenerate config
-shell, Bash, cmd, and PowerShell all leave ``\\;`` unchanged inside quotes,
+shell, Bash, cmd, and PowerShell all leave ``\;`` unchanged inside quotes,
 so the spelling is the same in each. The examples below produce the positive
 text ``a sign that says hello; world`` and the negative text ``blurry``.
 
@@ -4483,7 +4569,7 @@ In ``powershell``:
     dgenerate sd2-community/stable-diffusion-2-1 --prompts "a sign that says hello\; world; blurry"
 
 Quote the prompt in PowerShell. An unquoted ``;`` starts a new statement.
-Do not write ``\\\\;``. Bash removes one of those backslashes and PowerShell
+Do not write ``\\;``. Bash removes one of those backslashes and PowerShell
 does not, so the two shells would not agree.
 
 In a config template, ``quote_prompt(pos, neg)`` escapes the semicolons for you.
@@ -4536,7 +4622,7 @@ Image Seeds
 The ``--image-seeds`` argument can be used to specify one or more image input resource groups
 for use in rendering, and allows for the specification of img2img source images, inpaint masks,
 noisy latents, controlnet guidance images, deep floyd stage images, image group resizing, and frame slicing values
-for animations. It possesses it's own URI syntax for defining different image inputs used for image generation,
+for animations. It possesses its own URI syntax for defining different image inputs used for image generation,
 the example described below is the simplest case for one image input (img2img).
 
 This example uses a photo of Buzz Aldrin on the moon to generate a photo of an astronaut standing on mars
@@ -4551,7 +4637,7 @@ seed individually.
     #!/usr/bin/env bash
 
     # Generate this image using 5 different seeds, 3 different inference-step values, 3 different
-    # guidance-scale values as above.
+    # guidance-scale values.
 
     # In addition this image will be generated using 3 different image seed strengths.
 
@@ -4576,7 +4662,7 @@ seed individually.
 
 
 ``--image-seeds`` serves as the entire mechanism for determining if img2img or inpainting is going to occur via
-it's URI syntax described further in the section `Inpainting`_.
+its URI syntax described further in the section `Inpainting`_.
 
 In addition to this it can be used to provide control guidance images in the case of txt2img, img2img, or inpainting
 via the use of a URI syntax involving keyword arguments.
@@ -4596,21 +4682,22 @@ on the same URI. VACE reads ``control=``, ``mask=``, and ``reference=``.
 embeds the first frame. See
 `Video Generation`_.
 
-IP Adapter images may be provided via a special ``adapters: ...`` syntax and
-via the ``adapters`` URI argument discussed in: `Specifying IP Adapters`_
+IP Adapter images may be provided via a special ``adapter: ...`` syntax and
+via the ``adapter`` URI argument discussed in: `Specifying IP Adapters`_
 
 Batching or providing multiple image inputs for the same generation, resulting in multiple output
 variations possibly using different input images, or multiple image prompts, is possible using the
 ``images: ...`` syntax discussed in the section: `Batching Input Images and Inpaint Masks`_.
 
 For ``img2img`` sources, you may also specify a ``pt``, ``pth``, or ``safetensors`` file,
-this is for passing in latents in place of images in pixel space, image processing will not be
-applied to these inputs and will be ignored with warnings, this includes resizing, aspect
-correction, alignment, and image processors. Latents can be generated by using the
+this is for passing in latents in place of images in pixel space. The tensor is loaded as is,
+and the ``resize``, ``aspect``, and ``align`` arguments of the image seed are ignored.
+Latents can be generated by using the
 option ``--image-format`` with the value ``pt``, ``pth``,  or ``safetensors``.
 
-These latents will be decoded by the receiving VAE and used as the img2img input,
-for passing raw latents without a VAE decode, see: `Latents Interchange`_ for details.
+These latents will be decoded by the receiving VAE and used as the img2img input.
+``--output-size`` and ``--seed-image-processors`` are applied to the decoded image.
+``--model-type upscaler-x2`` uses the latents directly, without a VAE decode. For passing raw latents without a VAE decode, see: `Latents Interchange`_ for details.
 
 Latent ``img2img`` input is not supported for ``--model-type s-cascade`` as Stable Cascade
 cannot perform traditional ``img2img``, and will result in an error if attempted. Latent input
@@ -4631,12 +4718,12 @@ Some possible definitions for inpainting are:
     * ``--image-seeds "my-image-seed.png;my-mask-image.png"``
     * ``--image-seeds "my-image-seed.png;mask=my-mask-image.png"``
 
-The format is your image seed and mask image separated by ``;``, optionally ``mask`` can be named argument.
+The format is your image seed and mask image separated by ``;``, optionally ``mask`` can be a named argument.
 The alternate syntax is for disambiguation when performing img2img or inpainting operations while `Specifying ControlNets`_
 or other operations where keyword arguments might be necessary for disambiguation such as per image seed `Animation Slicing`_,
 and the specification of the image from a previous Deep Floyd stage using the ``floyd`` argument.
 
-Mask images can be downloaded from URL's just like any other resource mentioned in an ``--image-seeds`` definition,
+Mask images can be downloaded from URLs just like any other resource mentioned in an ``--image-seeds`` definition,
 however for this example files on disk are used for brevity.
 
 You can download them here:
@@ -4671,9 +4758,12 @@ The simplest way to enable inpaint cropping is with the ``--inpaint-crop`` argum
 
     #!/usr/bin/env bash
     
+    # The horse is black in this mask, so the mask is inverted
+
     dgenerate stabilityai/stable-diffusion-xl-base-1.0 \
     --model-type sdxl \
     --image-seeds "examples/media/horse1.jpg;examples/media/horse1-mask.jpg" \
+    --mask-image-processors invert \
     --inpaint-crop \
     --output-size 1024 \
     --prompts "a pink horse from a fantasy world"
@@ -4720,7 +4810,7 @@ Padding formats for ``--inpaint-crop-paddings``:
     # softer
     
     # This crops to the mask area (32 padding by default), upscales that area to 1024 (aspect correct),
-    # preforms inpainting on it, and then pastes the generated content back over the original image
+    # performs inpainting on it, and then pastes the generated content back over the original image
     
     stabilityai/stable-diffusion-xl-base-1.0
     --model-type sdxl
@@ -4753,7 +4843,7 @@ You can also use automatic mask detection with `SAM <Segment Anything Mask Gener
     # create the face mask with u-sam
     
     # This crops to the mask area (32 padding by default), upscales that area to 1024 (aspect correct),
-    # preforms inpainting on it, and then pastes the generated content back over the original image
+    # performs inpainting on it, and then pastes the generated content back over the original image
     
     stabilityai/stable-diffusion-xl-base-1.0
     --model-type sdxl
@@ -4785,7 +4875,7 @@ You can also use automatic mask detection with `SAM <Segment Anything Mask Gener
     # Create the face mask with yolo
     
     # This crops to the mask area (32 padding by default), upscales that area to 1024 (aspect correct),
-    # preforms inpainting on it, and then pastes the generated content back over the original image
+    # performs inpainting on it, and then pastes the generated content back over the original image
     
     stabilityai/stable-diffusion-xl-base-1.0
     --model-type sdxl
@@ -4874,7 +4964,7 @@ but not easily for animations:
     # the initial mask is used again to calculate the bounding box where the generated
     # image will be pasted, reverse=True means we are taking the image that is
     # being processed and pasting it onto "image", we add identical padding to the
-    # bounding box (50) where it will be pasted
+    # bounding box (32) where it will be pasted
     
     # The generated image will be scaled into this box, to fit where it needs to
     # go to replace the original content
@@ -4890,7 +4980,7 @@ Per Image Seed Resizing
 
 If you want to specify multiple image seeds that will have different output sizes irrespective
 of their input size or a globally defined output size defined with ``--output-size``,
-You can specify their output size individually at the end of each provided image seed.
+you can specify their output size individually at the end of each provided image seed.
 
 This will work when using a mask image for inpainting as well, including when using animated inputs.
 
@@ -4914,17 +5004,17 @@ The alternate syntax with named arguments is for disambiguation when `Specifying
 performing per image seed `Animation Slicing`_, or specifying the previous Deep Floyd stage output
 with the ``floyd`` keyword argument.
 
-When one dimension is specified, that dimension is the width, and the height.
+When one dimension is specified, it is used for both the width and the height.
 
 The height of an image is calculated to be aspect correct by default for all resizing
 methods unless ``--no-aspect`` has been given as an argument on the command line or the
 ``aspect`` keyword argument is used in the ``--image-seeds`` definition.
 
-The the aspect correct resize behavior can be controlled on a per image seed definition basis
+The aspect correct resize behavior can be controlled on a per image seed definition basis
 using the ``aspect`` keyword argument.  Any value given to this argument overrides the presence
-or absense of the ``--no-aspect`` command line argument.
+or absence of the ``--no-aspect`` command line argument.
 
-the ``aspect`` keyword argument can only be used when all other components of the image seed
+The ``aspect`` keyword argument can only be used when all other components of the image seed
 definition are defined using keyword arguments. ``aspect=false`` disables aspect correct resizing,
 and ``aspect=true`` enables it.
 
@@ -4940,7 +5030,7 @@ the specification of ``resize``.
 
 Some possible definitions with ``align``:
 
-    * ``--image-seeds "my-image-seed.png;resize=1000;align=64"`` (equates to ``960x960``)
+    * ``--image-seeds "my-image-seed.png;resize=1000;align=64"`` (equates to ``960x960`` for a square image)
     * ``--image-seeds "my-image-seed.png;align=64"`` (force the original size to 64 pixel alignment)
 
 The following example performs img2img generation, followed by inpainting generation using 2 image seed definitions.
@@ -4975,8 +5065,8 @@ and no intermediate frames, though using this option with ``--animation-format f
 is considered an error.
 
 If the animation is not 1:1 aspect ratio, the width will be fixed to the width of the
-requested output size, and the height calculated to match the aspect ratio of the animation.
-Unless ``--no-aspect`` or the ``--image-seeds`` keyword argument ``aspect=false`` are specified,
+requested output size, and the height calculated to match the aspect ratio of the animation,
+unless ``--no-aspect`` or the ``--image-seeds`` keyword argument ``aspect=false`` are specified,
 in which case the video will be resized to the requested dimension exactly.
 
 If you do not set an output size, the size of the input animation will be used.
@@ -5012,14 +5102,14 @@ And also: `Specifying T2I Adapters`_
 As well as the information about ``--image-seeds`` from dgenerate's ``--help``
 output.
 
-IP Adapter images can also be animated inputs see: `Specifying IP Adapters`_
+IP Adapter images can also be animated inputs, see: `Specifying IP Adapters`_
 
 In general, every image component of an ``--image-seeds`` specification may be an
 animated file, animated files may be mixed with static images. The animated input with the
 shortest length determines the number of output frames, and any static image components
 are duplicated over that amount of frames.
 
-``--model-type ltx2`` and ``ltx-video`` write a whole clip in one generation step.
+Video model types such as ``--model-type ltx2`` and ``wan`` write a whole clip in one generation step.
 See :ref:`video-generation`.
 
 .. _video-generation:
@@ -5037,7 +5127,7 @@ arguments writes one animation file.
 * MiniMax-H3 (``minimax-h3-video``)
 * Kandinsky 5 (``kandinsky5-video``)
 * Kandinsky 6 (``kandinsky6-video``)
-* LTX-2.5 (``ltx2``) and LTX-Video (``ltx-video``)
+* LTX-2 / LTX-2.5 (``ltx2``) and LTX-Video (``ltx-video``)
 * Wan 2.1 / 2.2 (``wan``, ``wan-animate``, and ``wan-animate-2``)
 
 HunyuanVideo 1.5, Motif-Video, and Kandinsky 5 write frames only.
@@ -5100,15 +5190,16 @@ With no image seed, a prompt generates a clip from noise. With one still in
 one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
-are aligned down to a multiple of 16. When ``--output-size`` is omitted, the
-still supplies the aspect ratio, and the image is resized to the canvas.
+are aligned down to a multiple of 16. With an opening still, the pipeline picks
+the canvas from the checkpoint's own resolution and the still's aspect ratio,
+so ``--output-size`` does not set the clip size.
 The video VAE is tiled, so ``--vae-tiling`` is rejected. ``--vae-slicing``
 is available. There is no soundtrack. ``--batch-size`` greater than 1 is
 rejected.
 
 ``--transformer`` replaces the denoising transformer. The parent checkpoint
-still supplies the VAE and text encoders. ``--quantizer-map`` can name the
-transformer and the Hunyuan text components.
+still supplies the VAE and text encoders. ``--quantizer-map`` can name
+``transformer``, ``text_encoder``, and ``text_encoder_2``.
 
 LoRA and offload
 ~~~~~~~~~~~~~~~~
@@ -5150,14 +5241,14 @@ one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
 are aligned down to a multiple of 16. When ``--output-size`` is omitted, the
-still supplies the aspect ratio, and the image is resized to the canvas.
+still supplies the canvas size, and the image is resized to the canvas.
 The video VAE is tiled, so ``--vae-tiling`` is rejected. ``--vae-slicing``
 is available. There is no soundtrack. ``--batch-size`` greater than 1 is
 rejected.
 
 ``--transformer`` replaces the denoising transformer. The parent checkpoint
-still supplies the VAE and text encoders. ``--quantizer-map`` can name the
-transformer and the Motif text components. A GGUF transformer can be used
+still supplies the VAE and text encoders. ``--quantizer-map`` can name
+``transformer`` and ``text_encoder``. A GGUF transformer can be used
 for either mode while the model path stays the parent Diffusers repository.
 
 Timestep schedule
@@ -5170,8 +5261,8 @@ expressions evaluated with the scheduler's default array named ``timesteps``
 The number of selected timesteps replaces ``--inference-steps`` for that run.
 ``--timesteps`` cannot be combined with ``--sigmas``. Both work with any model
 type whose scheduler takes them, including pipelines that do not accept them
-as call arguments; the schedule is applied at the scheduler. Motif's default
-``DPMSolverMultistepScheduler`` takes timesteps only; select
+as call arguments; the schedule is applied at the scheduler.
+``DPMSolverMultistepScheduler`` takes timesteps only; use
 ``FlowMatchEulerDiscreteScheduler`` for ``--sigmas``.
 
 LoRA and GGUF
@@ -5235,15 +5326,15 @@ and `examples/minimax_h3_video/keyframes/config.dgen <https://github.com/Teriks/
 
 .. code-block:: shell
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --inference-steps 30 --video-lengths 5 \\
-        --animation-format mp4 --output-size 1344x768 \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --inference-steps 30 --video-lengths 5 \
+        --animation-format mp4 --output-size 1344x768 \
         --prompts "A red fox trotting through a snowy pine forest, snow crunching underfoot"
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --video-lengths 5 --animation-format mp4 \\
-        --output-size 1024x576 \\
-        --image-seeds "examples/media/man-fighting-pose.jpg;last-frame=examples/media/beach.jpg" \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --video-lengths 5 --animation-format mp4 \
+        --output-size 1024x576 \
+        --image-seeds "examples/media/man-fighting-pose.jpg;last-frame=examples/media/beach.jpg" \
         --prompts "The man in the opening frame walks onto the beach in the closing frame"
 
 References
@@ -5263,10 +5354,10 @@ See `examples/minimax_h3_video/references/config.dgen <https://github.com/Teriks
 
 .. code-block:: shell
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --video-lengths 5 --animation-format mp4 \\
-        --output-size 1024x576 \\
-        --image-seeds "reference=examples/media/man-fighting-pose.jpg, examples/media/rickroll-roll.gif" \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --video-lengths 5 --animation-format mp4 \
+        --output-size 1024x576 \
+        --image-seeds "reference=examples/media/man-fighting-pose.jpg, examples/media/rickroll-roll.gif" \
         --prompts "The man in the image dances with the motion in the video"
 
 Fun control
@@ -5289,12 +5380,12 @@ See `examples/minimax_h3_video/controlnet/config.dgen <https://github.com/Teriks
 
 .. code-block:: shell
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --video-lengths 5 --animation-format mp4 \\
-        --output-size 1024x576 \\
-        --control-nets "alibaba-pai/MiniMax-H3-Fun-Controlnet-Union-2.0;weight-name=MiniMax-H3-Fun-Controlnet-Union-2.0.safetensors" \\
-        --control-image-processors "openpose;include-hand=true;include-face=true" \\
-        --image-seeds examples/media/rickroll-roll.gif \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --video-lengths 5 --animation-format mp4 \
+        --output-size 1024x576 \
+        --control-nets "alibaba-pai/MiniMax-H3-Fun-Controlnet-Union-2.0;weight-name=MiniMax-H3-Fun-Controlnet-Union-2.0.safetensors" \
+        --control-image-processors "openpose;include-hand=true;include-face=true" \
+        --image-seeds examples/media/rickroll-roll.gif \
         --prompts "A person dancing, following the pose in the control video"
 
 Weights
@@ -5346,7 +5437,7 @@ one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
 are aligned down to a multiple of 16. When ``--output-size`` is omitted, the
-still supplies the aspect ratio, and the image is resized to the canvas.
+still supplies the canvas size, and the image is resized to the canvas.
 The video VAE is tiled, so ``--vae-tiling`` is rejected. ``--vae-slicing``
 is available. There is no soundtrack. ``--batch-size`` greater than 1 is
 rejected.
@@ -5411,19 +5502,19 @@ prompt or audio guidance scale. Describe the sound in the same prompt.
 
 .. code-block:: shell
 
-    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \\
-        --model-type kandinsky6-video --dtype bfloat16 \\
-        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \\
-        --video-lengths 5 --video-fps 24 --animation-format mp4 \\
-        --output-size 864x480 \\
+    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \
+        --model-type kandinsky6-video --dtype bfloat16 \
+        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \
+        --video-lengths 5 --video-fps 24 --animation-format mp4 \
+        --output-size 864x480 \
         --prompts "A red kite glides above a windswept coastal meadow at golden hour. Audio: wind and distant surf."
 
-    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \\
-        --model-type kandinsky6-video --dtype bfloat16 \\
-        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \\
-        --image-seeds examples/media/man-fighting-pose.jpg \\
-        --video-lengths 5 --video-fps 24 --animation-format mp4 \\
-        --output-size 864x480 \\
+    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \
+        --model-type kandinsky6-video --dtype bfloat16 \
+        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \
+        --image-seeds examples/media/man-fighting-pose.jpg \
+        --video-lengths 5 --video-fps 24 --animation-format mp4 \
+        --output-size 864x480 \
         --prompts "The person slowly lowers their arms and turns toward the camera. Audio: cloth movement, a quiet room."
 
 * `Text-to-video, Lite distilled <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky6/text_to_video/config.dgen>`_
@@ -5473,7 +5564,9 @@ time axis on the checkpoint table. The reference long side defaults to 864.
 sequential CPU offload. ``--model-cpu-offload`` and ``--model-group-offload``
 are available as well. The video VAE is tiled already, so ``--vae-tiling`` is
 rejected. ``--vae-slicing`` is available. ``--batch-size`` greater than 1 is
-rejected. ``--timesteps`` sets an explicit timestep schedule.
+rejected. ``--timesteps`` sets an explicit timestep schedule when
+``FlowMatchEulerDiscreteScheduler`` is loaded. ``PiflowScheduler`` takes
+neither ``--timesteps`` nor ``--sigmas``.
 
 * `Spectrum <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky6/spectrum/lite-config.dgen>`_
 * `DyPE <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky6/dype/lite-config.dgen>`_
@@ -5542,8 +5635,7 @@ and
 * ``images:`` is rejected.
 
 Width and height are rounded down to a multiple of 32, with a warning. ``--video-fps`` defaults to 24.
-``--video-lengths`` snaps to ``8k+1`` frames at that rate, the same rule as a
-conditioning clip.
+``--video-lengths`` snaps to the nearest ``8k+1`` frames at that rate.
 
 ``--model-sequential-offload``, ``--model-cpu-offload``, and ``--model-group-offload``
 work the same way they do for image models. ``--torch-compile`` compiles the
@@ -5589,9 +5681,11 @@ repository still supplies the VAE and text encoders. ``--scheduler`` accepts
 ``FlowMatchEulerDiscreteScheduler`` and its URI arguments.
 
 These options are rejected: ``--ltx-audio-guidance-scales``,
-``--ltx-audio-guidance-rescales``, ``--sigmas``, ``--ltx-ic-lora``,
-``--ltx-latent-upscale``, ``--ltx-stg-scales``, ``--ltx-modality-scales``,
-``--ltx-video-decoder diffusion``, ``--ltx-diffusion-decode-tile``, ``--pipeline-prompt-enhance``,
+``--ltx-audio-guidance-rescales``, ``--ltx-ic-lora``,
+``--ltx-latent-upscale``, ``--ltx-stg-scales``, ``--ltx-audio-stg-scales``,
+``--ltx-stg-blocks``, ``--ltx-modality-scales``, ``--ltx-audio-modality-scales``,
+``--ltx-video-decoder diffusion``, ``--ltx-diffusion-decoder``,
+``--ltx-diffusion-decode-tile``, ``--pipeline-prompt-enhance``, ``--prompt-upsampler``,
 ``--ltx-image-crfs``, ``--ltx-no-cross-timestep``,
 ``--ltx-video-min-seconds``, and ``--ltx-video-max-seconds``.
 
@@ -5643,8 +5737,8 @@ choose which frames of the video are used. The slice applies to both the main pa
 
 Frame counts:
 
-* Each conditioning clip is cut to a frame count of ``8k+1``, the same rule as the
-  output length. A 54 frame gif gives 49 conditioning frames.
+* Each conditioning clip is cut down to a frame count of ``8k+1``.
+  A 54 frame gif gives 49 conditioning frames.
 * A clip longer than the output is cut to fit. With ``--video-lengths`` set, only the
   frames that can be used are decoded. Without it the whole slice is decoded, so use
   ``--frame-end`` on long files.
@@ -5771,8 +5865,8 @@ distilled checkpoint with an omitted step count runs its 8-value sigma table.
 * Omitted guidance is ``1`` (unguided). Any explicit guidance value is used as written.
 * Video guidance and audio guidance receive that same number unless
   ``--ltx-audio-guidance-scales`` is set.
-* After the clip runs, the written config records 8 steps and the guidance that
-  was actually used.
+* After the clip runs, the written config records the step count and guidance that
+  were actually used. An omitted step count is recorded as 8.
 
 **Scheduler with dynamic shifting**
 
@@ -5789,12 +5883,16 @@ distilled checkpoint with an omitted step count runs its 8-value sigma table.
 This path wins over both of the above.
 
 * A CSV list is the schedule. An ``expr:`` expression is evaluated against the
-  distilled table when the scheduler has no dynamic shifting, or against
-  ``scheduler.set_timesteps(--inference-steps)`` when it does.
+  distilled table when the scheduler has no dynamic shifting, or against the
+  evenly spaced schedule from 1 down to ``1 / --inference-steps``, before the
+  pipeline's shift, when it does.
 * The step count becomes the length of the resulting list. ``--inference-steps``
   is overwritten to match, including in the written config.
 * ``--guidance-scales`` is used as written. Video and audio guidance get the same
   value unless ``--ltx-audio-guidance-scales`` is set.
+* With ``--model-type ltx2``, omitted guidance is ``1`` when the scheduler has no
+  dynamic shifting. With dynamic shifting it uses the pipeline's own video ``3``
+  and audio ``7``.
 
 ``--sigmas`` is combinatorial with ``--guidance-scales``, ``--inference-steps``,
 ``--guidance-rescales``, ``--ltx-audio-guidance-scales``,
@@ -5806,14 +5904,16 @@ This path wins over both of the above.
 
 LTX accepts this. A value you set is sent as video guidance rescale, and as
 audio rescale unless ``--ltx-audio-guidance-rescales`` is set. If you omit it,
-the pipeline keeps its own default (``0.7``). The rescale only applies while
+the pipeline keeps its own default (``0.7`` on LTX-2, ``0`` on LTX-Video). The rescale only applies while
 classifier-free guidance is on (guidance greater than 1).
 
 ``--max-sequence-length``
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-LTX accepts this as Gemma's prompt token budget, from 1 to 1024. If you omit
-it, the pipeline keeps 1024.
+With ``--model-type ltx2`` this is Gemma's prompt token budget, from 1 to 1024.
+If you omit it, the pipeline keeps 1024. With ``--model-type ltx-video`` it is
+T5's budget, from 1 to 512. If you omit it, the pipeline default is used: 128,
+or 256 when the clip has a ``last-frame=``, an opening clip, or a placed condition.
 
 ``--vae-slicing``
 ^^^^^^^^^^^^^^^^^
@@ -5831,6 +5931,9 @@ and ``--ltx-stg-blocks`` is omitted, block ``28`` is used.
 when omitted. ``--ltx-no-cross-timestep`` selects the LTX-2.0 cross-modality timestep.
 LTX-2.3 and LTX-2.5 leave that timestep on.
 
+When ``--ltx-stg-scales`` and ``--ltx-modality-scales`` are omitted, a full
+checkpoint uses the pipeline defaults (STG ``1`` and modality guidance ``3``),
+and a distilled checkpoint turns both off (STG ``0`` and modality guidance ``1``).
 A full-transformer one-pass call uses video guidance ``3``, audio guidance ``7``,
 STG ``1``, and modality guidance ``3``. The distilled checkpoint stays at guidance ``1``
 and does not use those extra terms.
@@ -5869,7 +5972,7 @@ Submodels
 ``--unet`` is rejected. ``--vae`` and ``--text-encoders`` work like they do
 for image models, including ``+`` to keep a slot's checkpoint default.
 ``--vae`` accepts ``AutoencoderKLLTX2Video`` (and ``AutoencoderKLLTXVideo``
-for LTX-Video). ``--transformer`` and ``--loras`` do.
+for LTX-Video). ``--transformer`` and ``--loras`` are described below.
 
 ``--quantizer`` quantizes the diffusion transformer, the text encoder, and the text
 connectors. ``--quantizer-map`` can limit that to ``transformer``, ``text_encoder``, or
@@ -6036,7 +6139,7 @@ A still placed on a latent frame is held across the output frames that latent
 frame covers, so the picture stays still there instead of moving through it.
 ``ltx-index=0`` holds the opening. ``ltx-index=-1`` holds the last latent frame,
 the same slot ``last-frame=`` uses. ``ltx-index=4`` on a long clip is the latent frame
-that begins at output frame 33 (``1 + 4*8``).
+that begins at output frame 25 (``1 + 3*8``).
 
 A video or animated image placed at an index starts at that latent frame. Its
 frame count is still cut to ``8k+1`` before it is placed, using the same rule as
@@ -6130,11 +6233,13 @@ for Wan 2.2 MoE.
 ``--video-fps`` defaults to 16 for wan, 30 for wan-animate, and 24 for
 wan-animate-2. ``--video-lengths`` is seconds. Wan snaps that duration to
 ``temporal*k+1`` frames, where ``temporal`` comes from the loaded VAE (4 on Wan
-2.1). Five seconds at 16 fps is 81 frames. Width and height must be divisible
-by the checkpoint's spatial multiple, which is 16 on the published Diffusers
-checkpoints. ``832x480`` and ``1280x720`` are the sizes used in the examples.
+2.1). Five seconds at 16 fps is 81 frames. Width and height are rounded down to
+the checkpoint's spatial multiple, with a warning. It is 16 on the published 1.3B
+and 14B checkpoints and 32 on ``Wan-AI/Wan2.2-TI2V-5B-Diffusers``.
+``832x480`` and ``1280x720`` are the sizes used in the examples.
 
-``--scheduler`` for ``--model-type wan`` is ``FlowMatchEulerDiscreteScheduler``.
+``--scheduler`` for ``--model-type wan`` accepts ``UniPCMultistepScheduler``, which
+the published checkpoints load, and ``FlowMatchEulerDiscreteScheduler``.
 Wan-Animate uses ``UniPCMultistepScheduler``. Wan-Animate-2 also accepts
 ``EulerDiscreteScheduler``, ``DPMSolverMultistepScheduler``, and
 ``FlowMatchEulerDiscreteScheduler``.
@@ -6149,7 +6254,7 @@ the small Wan 2.1 checkpoint.
 
 .. code-block:: bash
 
-    Wan-AI/Wan2.2-T2V-A14B-Diffusers --model-type wan \
+    dgenerate Wan-AI/Wan2.2-T2V-A14B-Diffusers --model-type wan \
         --guidance-scales 4 --wan-low-noise-guidance-scales 3 \
         --video-lengths 5 --video-fps 16 --output-size 832x480 \
         --prompts "a red fox riding a horse down a highway;static, blurry"
@@ -6162,10 +6267,12 @@ for Wan 2.2.
 Image to video
 ~~~~~~~~~~~~~~
 
-One still is the first frame. The checkpoint needs an image encoder.
+One still is the first frame. Load an image-to-video checkpoint.
 ``Wan-AI/Wan2.2-I2V-A14B-Diffusers`` is the Wan 2.2 image-to-video model.
-It only embeds the opening still. ``last-frame=`` still needs a first-last-frame
-checkpoint such as ``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers``.
+It has no image encoder, and it also accepts ``last-frame=``. The Wan 2.1 I2V
+checkpoints embed only the opening still with their image encoder. On Wan 2.1,
+``last-frame=`` needs a first-last-frame checkpoint such as
+``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers``.
 
 .. code-block:: bash
 
@@ -6180,7 +6287,8 @@ First and last frame
 ~~~~~~~~~~~~~~~~~~~~
 
 ``last-frame=`` is first-last-frame (FLF2V). Load a checkpoint such as
-``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers``. Combining ``last-frame=`` with a
+``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers`` or
+``Wan-AI/Wan2.2-I2V-A14B-Diffusers``. Combining ``last-frame=`` with a
 Wan 2.1 I2V transformer is rejected, because that transformer cannot embed
 the first and last images together. The published FLF2V size is ``1280x720``.
 
@@ -6196,10 +6304,12 @@ Video to video
 A video or animated image in the seed path is video-to-video. ``--video-lengths``
 is rejected. The output follows the input clip. Trim it with ``frame-start=``
 and ``frame-end=`` on the seed, or with ``--frame-start`` and ``--frame-end``.
-``--image-seed-strengths``, or ``strength=`` on the seed, is how strongly the
-result stays with the input. ``--timesteps`` takes an explicit timestep schedule
-in this mode only. Each value is a comma-separated integer list or an ``expr:``
-expression, tried in turn.
+``--image-seed-strengths``, or ``strength=`` on the seed, is how far the
+result may move from the input. A lower value stays closer to it. The default
+is 0.8. ``--timesteps`` takes an explicit timestep schedule in every mode of
+``--model-type wan``. It needs ``--scheduler FlowMatchEulerDiscreteScheduler``, because
+``UniPCMultistepScheduler`` does not take one. Each value is a comma-separated
+integer list or an ``expr:`` expression, tried in turn.
 
 .. code-block:: bash
 
@@ -6286,7 +6396,7 @@ use this option.
     --image-seeds "character.jpg;wan-driving=motion.mp4;frame-end=48" \
         --wan-animate-preprocess
 
-    --wan-animate-mode replace \
+    --wan-animate-mode replace --wan-animate-preprocess \
         --image-seeds "character.jpg;wan-driving=motion.mp4;wan-background=scene.mp4;mask=person.gif"
 
 ``last-frame=``, ``control=``, and ``reference=`` are rejected. Those keywords
@@ -6358,7 +6468,8 @@ offload move a GGUF or SDNQ transformer. Bitsandbytes 8-bit stays on the GPU
 where it was loaded, and bitsandbytes 4-bit stays on the GPU under sequential
 offload. Group offload streams the full-precision modules, such as the VAE and text
 encoder, and places a GGUF, SDNQ, or bitsandbytes transformer on the run
-device instead of streaming its packed weights.
+device instead of streaming its packed weights. On Wan-Animate-2 a quantized
+transformer stays on the run device under all three offload options.
 
 See `examples/wan/gguf <examples/wan/gguf_>`_
 and `examples/wan/lora/lora-config.dgen <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/wan/lora/lora-config.dgen>`_.
@@ -6376,16 +6487,18 @@ Flow Matching Models
 These ``--model-type`` values are the later flow-matching image models:
 
     * ``flux2``
+    * ``flux3``
     * ``z-image``
     * ``qwen-image``
     * ``qwen-image-21``
     * ``krea2``
     * ``kandinsky5-image``
     * ``hyimage-21``
+    * ``minimax-h3-image``
 
-The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family.
+The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family. ``flux3`` has no section below. See `examples/flux3 <https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/flux3>`_.
 
-Each model has one text encoder. The prompt is a chat template.
+The prompt is encoded with a chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
 Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``.
 
@@ -6393,14 +6506,18 @@ LoRAs use ``--loras`` and fuse the same way as Flux.1.
 
 :ref:`specifying-a-transformer` replaces the diffusion transformer, including a ``.gguf`` file. See :ref:`gguf-checkpoints`.
 
-Pixel width and height snap down to a multiple of 16, because latents are packed into 2x2 patches. Qwen-Image 2.1 and HunyuanImage 2.1 use a 16x VAE, so they snap to 32. 1024 is already aligned. The default sample size is 1024. HunyuanImage 2.1 examples use 2048.
+Pixel width and height snap down to a multiple of 16, because latents are packed into 2x2 patches. Qwen-Image 2.1, HunyuanImage 2.1, and MiniMax-H3-Image have VAEs that compress more, so they snap to 32. 1024 is already aligned. The default size is 1024, or 2048 for HunyuanImage 2.1 and MiniMax-H3-Image.
 
 These arguments are rejected:
 
     * ``--t2i-adapters``
     * ``--ip-adapters``
+    * ``--control-loras``
+    * ``--unet``
     * ``--pag``
     * ``--clip-skips``
+    * ``--second-prompts``
+    * ``--third-prompts``
     * ``--sdxl-refiner``
     * ``--prompt-weighter``
 
@@ -6550,7 +6667,7 @@ ControlNet unions are ``--control-nets`` on ``z-image`` only, one model.
 
 Text to image uses ``Z-Image-Turbo-Fun-Controlnet-Union.safetensors`` from ``alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union``.
 
-Inpaint uses ``Z-Image-Turbo-Fun-Controlnet-Union-2.0.safetensors`` from ``alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.0``. The inpaint pipeline rejects the 1.0 union. There is no img2img ControlNet class.
+Inpaint needs a 2.x union. The example uses ``Z-Image-Turbo-Fun-Controlnet-Union-2.1.safetensors`` from ``alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.0``. The inpaint pipeline rejects the 1.0 union. There is no img2img ControlNet class.
 
 The pipeline rebuilds the ControlNet with ``from_transformer`` against the loaded transformer, so both are loaded together.
 
@@ -6580,7 +6697,9 @@ Qwen-Image
 
 True CFG runs when ``--guidance-scales`` is above 1. A negative prompt is optional. If you do not write one and guidance is above 1, dgenerate passes a single space, which is what the pipeline expects.
 
-Img2img and inpaint strength default to 0.6. The inpaint mask is packed and concatenated with the latents.
+The pipeline's own img2img and inpaint strength is 0.6. If ``--image-seed-strengths`` is omitted, dgenerate uses 0.8. The inpaint mask blends the encoded image. It is not concatenated into the transformer.
+
+``--inpaint-crop`` with one padding integer, and without feathering or masked paste, is passed as ``padding_mask_crop``. The pipeline then crops and pastes. A two-sided or four-sided padding, a feather, or masked paste stays on dgenerate's crop.
 
 See `examples/qwen_image/basic/base-config.dgen <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/qwen_image/basic/base-config.dgen>`_,
 `examples/qwen_image/img2img/config.dgen <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/qwen_image/img2img/config.dgen>`_,
@@ -6608,9 +6727,9 @@ ControlNet stays ``--model-type qwen-image`` with ``--control-nets``. More than 
 
 Text to image uses the seed image as the control image with ``InstantX/Qwen-Image-ControlNet-Union``.
 
-Inpaint uses ``--image-seeds "image.png;mask.png"`` with ``InstantX/Qwen-Image-ControlNet-Inpainting``. That image and mask are ``control_image`` and ``control_mask``. ``--inpaint-crop`` with one padding integer, and without feathering or masked paste, is passed as ``padding_mask_crop``. The pipeline then crops and pastes. A two-sided or four-sided padding, a feather, or masked paste stays on dgenerate's crop.
+Inpaint uses ``--image-seeds "image.png;mask.png"`` with ``InstantX/Qwen-Image-ControlNet-Inpainting``. That image and mask are ``control_image`` and ``control_mask``. This pipeline has no ``padding_mask_crop``, so ``--inpaint-crop`` always uses dgenerate's crop.
 
-White mask pixels are repainted. Black are kept. Prefer a small white region. Wiping most of the frame often yields a black fill. The shipped example inverts ``horse1-mask.jpg`` so the horse is painted.
+White mask pixels are repainted. Black pixels are kept. Prefer a small white region. Wiping most of the frame often yields a black fill. The shipped example uses the image and mask that InstantX publishes with the ControlNet.
 
 Union ControlNets have ``extra_condition_channels=0`` and cannot be used with a mask. The inpainting ControlNet has ``extra_condition_channels=4``.
 
@@ -6632,7 +6751,7 @@ The default is 40 steps with true CFG off (guidance 1). ``--guidance-scales`` ab
 
 ``--qwen21-resolution`` is the pipeline's target-side setting. It is not a width, a height, or a maximum side. The pipeline uses the square of that value as the target area and derives width and height, keeping the reference aspect ratio when conditioning.
 
-Use ``--output-size`` when you need explicit dimensions. The pipeline defaults the target side to 1024. ``--qwen21-no-kv-cache`` disables the prefix key/value cache. That cache is on by default.
+Use ``--output-size`` when you need explicit dimensions. It cannot be combined with ``--qwen21-resolution``. If you omit both, the output is 1024x1024, with or without a reference. ``--qwen21-no-kv-cache`` disables the prefix key/value cache. That cache is on by default.
 
 The Turbo checkpoint supplies a short sigma schedule. Run it with that schedule, not the base checkpoint's 40 steps.
 
@@ -6676,16 +6795,16 @@ The examples use ``Kandinsky-5.0-T2I-Lite-sft-Diffusers`` for generation and ``K
 
 For editing, pass the source image in ``--image-seeds`` and describe the change in the prompt. The image is a condition, not an img2img strength. There is no inpaint and no ControlNet.
 
-A negative prompt goes after ``;`` in the prompt. The defaults are 50 steps and guidance 3.5. ``--max-sequence-length`` adjusts the text token limit. The default is 512.
+A negative prompt goes after ``;`` in the prompt. The defaults are 50 steps and guidance 3.5. ``--max-sequence-length`` adjusts the text token limit. The default is 512 for text to image and 1024 for editing.
 
-The examples use ``--output-size 1024x1024``, ``bfloat16``, and sequential CPU offload.
+The examples use ``bfloat16`` and sequential CPU offload. The text-to-image example uses ``--output-size 1024``.
 
-Kandinsky 5 Image supports PyTorch latent output and input, and FlowMatch cooperative denoising. ``--transformer`` can replace the image transformer.
-
-There is no Kandinsky 5 Image GGUF example yet. The Kandinsky 5 Video GGUF is a different transformer and is not an image example.
+Kandinsky 5 Image supports PyTorch latent output and input, and FlowMatch cooperative denoising. ``--transformer`` can replace the image transformer, including with a GGUF file. Text to image and editing have separate GGUF files. The Kandinsky 5 Video GGUF is a different transformer.
 
 * `Text-to-image <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky5/text_to_image/config.dgen>`_
 * `Image editing <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky5/image_edit/config.dgen>`_
+* `Text-to-image GGUF transformer <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky5/gguf/text-to-image-config.dgen>`_
+* `Image editing GGUF transformer <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/kandinsky5/gguf/image-edit-config.dgen>`_
 * `Kandinsky 5 Image cooperative denoising <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/latents_interchange/kandinsky5_image/cooperative-denoising-config.dgen>`_
 
 Qwen-Image Edit
@@ -6739,7 +6858,7 @@ MiniMax-H3-Image
 
 Guidance is distilled. The checkpoint samples six steps, and the transformer has one output head per step, so omit ``--inference-steps``, ``--sigmas``, ``--timesteps``, ``--guidance-scales``, and a negative prompt. ``--scheduler MiniMaxH3Scheduler`` overlays that checkpoint scheduler. The six-step sigma grid stays fixed.
 
-Latents interchange is not supported. Those six steps and their output heads are fixed, so a saved latent cannot be resumed by another stage. Omit ``--output-latents``, ``latents:``, ``--denoising-start``, and ``--denoising-end``.
+Latents interchange is not supported. Those six steps and their output heads are fixed, so a saved latent cannot be resumed by another stage. Omit the tensor values of ``--image-format`` (``pt``, ``pth``, and ``safetensors``), ``latents:``, ``--denoising-start``, and ``--denoising-end``.
 
 The default size is 2048. Width and height are multiples of 32. A request smaller than 2048×2048 is generated on a larger canvas of the same aspect ratio and resized back to the requested size.
 
@@ -6764,15 +6883,15 @@ syntax for ``--image-seeds``, for example:
 
     * ``--image-seeds "animated.gif;frame-start=3;frame-end=10"``.
 
-When using animation slicing at the ``--image-seed`` level, all image input definitions
+When using animation slicing at the ``--image-seeds`` level, all image input definitions
 other than the main image must be specified using keyword arguments.
 
 For example here are some possible definitions:
 
     * ``--image-seeds "seed.gif;frame-start=3;frame-end=10"``
-    * ``--image-seeds "seed.gif;mask=mask.gif;frame-start=3;frame-end=10``
-    * ``--image-seeds "seed.gif;control=control-guidance.gif;frame-start=3;frame-end=10``
-    * ``--image-seeds "seed.gif;mask=mask.gif;control=control-guidance.gif;frame-start=3;frame-end=10``
+    * ``--image-seeds "seed.gif;mask=mask.gif;frame-start=3;frame-end=10"``
+    * ``--image-seeds "seed.gif;control=control-guidance.gif;frame-start=3;frame-end=10"``
+    * ``--image-seeds "seed.gif;mask=mask.gif;control=control-guidance.gif;frame-start=3;frame-end=10"``
     * ``--image-seeds "seed.gif;floyd=stage1.gif;frame-start=3;frame-end=10"``
     * ``--image-seeds "seed.gif;mask=mask.gif;floyd=stage1.gif;frame-start=3;frame-end=10"``
 
@@ -6785,7 +6904,7 @@ order to save time in finding good parameters for generating every frame. You co
 slice to only the first frame using ``--frame-start 0 --frame-end 0``, which will be much
 faster than rendering the entire video/gif outright.
 
-The slice range zero indexed and also inclusive, inclusive means that the starting and ending frames
+The slice range is zero indexed and inclusive. Inclusive means that the starting and ending frames
 specified by ``--frame-start`` and ``--frame-end`` will be included in the slice.  Both slice points
 do not have to be specified at the same time. You can exclude the tail end of a video with
 just ``--frame-end`` alone, or seek to a certain start frame in the video with ``--frame-start`` alone
@@ -6795,7 +6914,7 @@ If your slice only results in the processing of a single frame, an animated file
 not be generated, only a single image output will be generated for that image seed during the
 generation step.
 
-For ``--model-type ltx2`` and ``ltx-video`` the slice picks the frames of a conditioning clip instead,
+For video model types such as ``--model-type ltx2`` and ``wan`` the slice picks the frames of a conditioning clip instead,
 and the output is always one clip. See `Video conditioning`_.
 
 
@@ -6828,7 +6947,7 @@ The first animation present in an image seed specification always determines the
 
 When an animated seed is used with an animated mask, the mask for every corresponding frame in the input is taken from the animated mask,
 the runtime of the animated output will be equal to the shorter of the two animated inputs. IE: If the seed animation and the mask animation
-have different length, the animated output is clipped to the length of the shorter of the two.
+have different lengths, the animated output is clipped to the length of the shorter of the two.
 
 When a static image is used as a mask, that image is used as an inpaint mask for every frame of the animated seed.
 
@@ -6926,19 +7045,26 @@ allowing for creative combinations and enhanced control over the generation proc
 
 In addition to this, latents can also be passed into the ``--image-seeds`` arguments ``img2img``
 position, and they will be decoded by the receiving VAE (converted back into an image) prior
-to use.
+to use. This works for every model type listed below except Qwen-Image Layered, and for
+MiniMax-H3-Image. For models that take
+the image as a condition, such as Qwen-Image 2.1 and the HunyuanImage 2.1 refiner, the decoded
+image is the condition image.
 
 Supported Model Types:
 
-- Stable Diffusion 1.5/2.x models (use ``latents: ...`` or ``latents= ...`` syntax)
+- Stable Diffusion 1.5/2.x models (use ``latents: ...`` syntax, or ``latents= ...`` with an inpaint mask)
 - Stable Diffusion 3 models (use ``latents: ...`` or ``latents= ...`` syntax)
 - Flux.1 models (use ``latents: ...`` or ``latents= ...`` syntax)
 - Flux.2 models (use ``latents: ...`` or ``latents= ...`` syntax)
+- Flux.3 (use ``latents: ...`` or ``latents= ...`` syntax)
 - Qwen-Image models (use ``latents: ...`` or ``latents= ...`` syntax; not Layered)
-- Qwen-Image 2.1 (use ``latents: ...`` syntax)
+- Qwen-Image 2.1 (use ``latents: ...`` or ``latents= ...`` syntax)
 - Krea 2 (use ``latents: ...`` syntax)
-- Kandinsky 5 Image (use ``latents: ...`` syntax)
+- Kandinsky 5 Image (use ``latents: ...`` or ``latents= ...`` syntax)
 - Z-Image models (use ``latents: ...`` or ``latents= ...`` syntax)
+- Hunyuan-DiT (use ``latents: ...`` syntax)
+- HunyuanImage 2.1 (use ``latents: ...`` syntax)
+- HunyuanImage 2.1 refiner (use ``latents= ...`` syntax, with its condition image)
 - SDXL / Kolors models (use direct img2img latents input, no special syntax)
 
 Latents Input Syntax
@@ -6960,8 +7086,8 @@ Note for SDXL: SDXL models do not use the ``latents: ...`` syntax (or ``latents=
 cooperative denoising. Instead, SDXL takes latent tensors directly through the standard img2img slot
 without special syntax.
 
-SD3, Flux.1, Flux.2, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image,
-and Z-Image use the ``latents:`` syntax similar to SD 1.5/2.x models.
+SD3, Flux.1, Flux.2, Flux.3, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image,
+Z-Image, Hunyuan-DiT, and HunyuanImage 2.1 use the ``latents:`` syntax similar to SD 1.5/2.x models.
 
 Combined Image and Latents Input:
 
@@ -7015,12 +7141,12 @@ with each model handling a specific portion of the denoising steps. This is acco
 the ``--denoising-start`` and ``--denoising-end`` arguments in combination with latents interchange.
 
 This is supported for SD1.5/2.x (with certain schedulers), SDXL, Kolors, SD3,
-Flux.1, Flux.2, Qwen-Image (not Layered), Qwen-Image 2.1, Krea 2 Raw,
-Kandinsky 5 Image, and Z-Image models. Flow-matching image models require
+Flux.1, Flux.2, Flux.3, Qwen-Image (not Layered), Qwen-Image 2.1, Krea 2 Raw,
+Kandinsky 5 Image, Z-Image, Hunyuan-DiT, and HunyuanImage 2.1 (base and refiner) models. Flow-matching image models require
 ``FlowMatchEulerDiscreteScheduler`` for denoising splits.
 MiniMax-H3-Image is not included: it always runs the same six steps, and each
-step has its own output head, so omit ``--output-latents``, ``latents:``,
-``--denoising-start``, and ``--denoising-end``.
+step has its own output head, so omit ``latents:``, ``--denoising-start``,
+``--denoising-end``, and the tensor values of ``--image-format``.
 
 The process works as follows:
 
@@ -7469,6 +7595,13 @@ Krea 2 Cooperative Denoising:
     # Split Krea 2 Raw denoising between two calls. Turbo is distilled and is not
     # intended for cooperative denoising; this uses the full Raw checkpoint.
     
+    \set token %HF_TOKEN%
+    
+    {% if not token.strip() and not '--auth-token' in injected_args %}
+        \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+        \exit
+    {% endif %}
+    
     \set split 0.8
     
     krea/Krea-2-Raw
@@ -7683,7 +7816,7 @@ HunyuanImage 2.1 Refiner Cooperative Denoising:
     # needs the same conditioning image on both stages; stage two adds saved latents.
     
     \set split 0.5
-    \set condition "https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/diffusers/ip_adapter_diner.png"
+    \set condition https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/diffusers/ip_adapter_diner.png
     \set prompt "A red fox standing in a snowy pine forest at sunrise, detailed photography"
     
     hunyuanvideo-community/HunyuanImage-2.1-Refiner-Diffusers
@@ -7710,14 +7843,14 @@ HunyuanImage 2.1 Refiner Cooperative Denoising:
     --guidance-scales 3.25
     --gen-seeds 1
     --output-path cooperative
-    --image-seeds "{{ condition }};latents: {{ quote(last_images) }}"
+    --image-seeds "{{ condition }};latents={{ quote(last_images) }}"
     --output-size 1024
     --denoising-start {{ split }}
     --prompts "A red fox standing in a snowy pine forest at sunrise, crisp detailed photography"
 
 SDXL and Kolors models handle latents interchange differently than other model families.
 For SDXL or Kolors cooperative denoising, latents are passed directly as img2img input without
-the special ``latents:`` syntax, these latents will not be decoded by the receiving VAE
+the special ``latents:`` syntax. These latents will not be decoded by the receiving VAE
 when ``--denoising-start`` has been specified with an SDXL or Kolors model:
 
 .. code-block:: jinja
@@ -7779,17 +7912,22 @@ when ``--denoising-start`` has been specified with an SDXL or Kolors model:
 
 Advanced Usage with Image Input:
 
-You can also combine cooperative denoising with img2img input by using the combined syntax,
-this works for SD1.5/2.x, SD3, Flux.1, Flux.2, Flux.3, Qwen-Image, Qwen-Image 2.1,
+You can also combine cooperative denoising with img2img input by using the combined syntax.
+This works for SD3, Flux.1, Flux.2, Flux.3, Qwen-Image, Qwen-Image 2.1,
 Kandinsky 5 Image, and Z-Image
-models using the ``latents= ...`` syntax:
+models using the ``latents= ...`` syntax. SD1.5/2.x models only use ``latents= ...``
+when an inpaint mask is also given.
+
+In the second stage, use ``--image-seed-strengths 1`` with models that have an image seed
+strength. A lower value skips steps after ``--denoising-start``.
 
 .. code-block:: bash
 
     #!/usr/bin/env bash
     
     # First stage: Process an input image with partial denoising
-    dgenerate sd2-community/stable-diffusion-2-1 \
+    dgenerate stabilityai/stable-diffusion-3-medium-diffusers \
+    --model-type sd3 \
     --image-seeds "input.png" \
     --prompts "enhanced version of the input" \
     --image-seed-strengths 0.7 \
@@ -7797,10 +7935,12 @@ models using the ``latents= ...`` syntax:
     --image-format pt \
     --output-path cooperative
     
-    # Second stage: Continue with a different model using the latents
-    dgenerate Lykon/DreamShaper \
-    --image-seeds "input.png;latents=cooperative/*.pt" \
+    # Second stage: Continue with a different prompt using the latents
+    dgenerate stabilityai/stable-diffusion-3-medium-diffusers \
+    --model-type sd3 \
+    --image-seeds "input.png;latents=$(ls cooperative/*.pt)" \
     --prompts "artistic interpretation with enhanced details" \
+    --image-seed-strengths 1 \
     --denoising-start 0.6 \
     --output-path cooperative
 
@@ -7862,15 +8002,16 @@ If you generate an image you like using a random seed, you can later reuse that 
 
 Updates to the backing model may affect determinism in the generation.
 
-Output images have a name format that starts with the seed, IE: ``s_(seed here)_ ...png``
+Output images have a name format that starts with the seed, IE: ``s_(seed here)_ ...png``. An
+``--output-prefix`` value or a ``--scheduler`` name is placed before the seed when you specify one.
 
 Reusing a seed has the effect of perfectly reproducing the image in the case that all
 other parameters are left alone, including the model version.
 
 You can output a configuration file for each image / animation produced that will reproduce it
-exactly using the option ``--output-configs``, that same information can be written to the
-metadata of generated PNG files using the option ``--output-metadata`` and can be read back
-with ImageMagick for example as so:
+exactly using the option ``--output-configs``. That same information can be written to the
+metadata of generated PNG files using the option ``--output-metadata``, and can be read back
+with ImageMagick, for example:
 
 .. code-block:: bash
 
@@ -7918,7 +8059,9 @@ Specifying a specific GPU for CUDA
 ==================================
 
 The desired GPU to use for CUDA acceleration can be selected using ``--device cuda:N`` where ``N`` is
-the device number of the GPU as reported by ``nvidia-smi``.
+the CUDA device number of the GPU. CUDA numbers the fastest GPU first by default, which can differ
+from the order reported by ``nvidia-smi``. Set the environmental variable ``CUDA_DEVICE_ORDER=PCI_BUS_ID``
+to make the two match.
 
 .. code-block:: bash
 
@@ -7960,8 +8103,7 @@ queried using ``--scheduler help`` or ``--second-model-scheduler help``.
 In order to use the query feature it is ideal that you provide all the other arguments
 that you plan on using while making the query, as different combinations of arguments
 will result in different underlying pipeline implementations being created, each of which
-may have different compatible scheduler names listed. The model needs to be loaded in order to
-gather this information.
+may have different compatible scheduler names listed.
 
 For example there is only one compatible scheduler for this upscaler configuration:
 
@@ -7978,7 +8120,7 @@ For example there is only one compatible scheduler for this upscaler configurati
 
     # Outputs:
     #
-    # Compatible schedulers for "stabilityai/sd-x2-latent-upscaler" are:
+    # Schedulers compatible with: stabilityai/sd-x2-latent-upscaler
     #
     #    "EulerDiscreteScheduler"
 
@@ -7998,7 +8140,7 @@ Typically however, there will be many compatible schedulers:
 
     # Outputs:
     #
-    # Compatible schedulers for "sd2-community/stable-diffusion-2" are:
+    # Schedulers compatible with: sd2-community/stable-diffusion-2
     #
     #     "DDIMScheduler"
     #     "DDPMScheduler"
@@ -8037,7 +8179,7 @@ can be overridden via a URI syntax, for every possible scheduler.
 
     # Outputs (shortened for brevity...):
     #
-    # Compatible schedulers for "sd2-community/stable-diffusion-2" are:
+    # Schedulers compatible with: sd2-community/stable-diffusion-2
     #    ...
     #
     #    PNDMScheduler:
@@ -8049,8 +8191,8 @@ can be overridden via a URI syntax, for every possible scheduler.
     #            trained-betas: list | None = None
     #            skip-prk-steps: bool = False
     #            set-alpha-to-one: bool = False
-    #            prediction-type: str = epsilon
-    #            timestep-spacing: str = leading
+    #            prediction-type: typing.Literal['epsilon', 'v_prediction'] = epsilon
+    #            timestep-spacing: typing.Literal['linspace', 'leading', 'trailing'] = leading
     #            steps-offset: int = 0
     #   ...
 
@@ -8077,18 +8219,18 @@ In the case of list / array arguments such as ``trained-betas`` you may use pyth
 literal syntax, i.e: ``[1, 2, 3]`` or CSV (tuple) ``1,2,3``.
 
 Take note that the default values displayed by ``helpargs`` may not be how the scheduler
-gets configured internally unless you manually specify scheduler config argument
-with said value, this is due to the default behavior of cloning the models original
+gets configured internally unless you manually specify a scheduler config argument
+with said value, this is due to the default behavior of cloning the model's original
 scheduler configuration into the alternate scheduler that you have specified.
 
 You may notice that every scheduler possesses the argument ``clone-config`` with a default
-value of ``True``.  This indicates that the schedulers config will be cloned from the
+value of ``True``.  This indicates that the scheduler's config will be cloned from the
 scheduler config that the model was originally loaded with.
 
 Usually a diffusion model will be loaded with a pre-configured scheduler that is appropriate
 for the way it was trained. And when you specify an alternate scheduler, the original configuration or
 parts of it that are applicable to the alternate scheduler, are cloned into the new
-schedulers config.
+scheduler's config.
 
 This allows you to have a somewhat sane configuration for the alternate scheduler without
 specifying many argument overrides.
@@ -8108,7 +8250,7 @@ These scheduler arguments and default values may also be easily viewed in the `C
 Like diffusion parameter arguments, you may specify multiple scheduler URIs and they will be tried in turn,
 this allows you to iterate over alternate schedulers, to produce variations that use different schedulers.
 
-When you specify multiple schedulers in this manner they will be added to the beginning of the
+When you specify a scheduler, its name is added to the beginning of the
 output file name, in the order: ``(scheduler)_(refiner / decoder scheduler)``
 
 .. code-block:: bash
@@ -8148,7 +8290,7 @@ Specifying Sigmas (denoising schedule)
 The denoising schedule sigma values can be overridden with the options ``--sigmas`` or ``--sdxl-refiner-sigmas``
 
 This is supported when the selected ``--scheduler`` or ``--second-model-scheduler`` supports overriding
-sigma values.  Which is the case in the default scheduler for most model types.
+sigma values, which is the case for the default scheduler of most model types.
 
 An error will be issued if this particular operation is not supported for the model or the model and
 selected scheduler.
@@ -8176,10 +8318,13 @@ in the expression environment is a numpy array, so the multiplication operator
 scales the whole schedule.
 
 For most schedulers, ``sigmas`` is the schedule from ``set_timesteps``. For
+``FlowMatchEulerDiscreteScheduler``, and ``UniPCMultistepScheduler`` with flow
+sigmas, it is the evenly spaced schedule before the scheduler's shift, and the
+shift is applied to your result. For
 ``--model-type flux``, ``flux-fill``, ``flux-kontext``, ``flux2``,
 ``flux2-klein-kv``, ``flux3``, ``z-image``, ``z-image-omni``, ``qwen-image``,
-``qwen-image-edit``, ``qwen-image-layered``, ``krea2``, ``hyimage-21``, and
-``hyimage-21-refiner``, ``sigmas`` is the evenly spaced schedule from 1 down
+``qwen-image-edit``, ``qwen-image-layered``, ``krea2``, ``hyimage-21``,
+``hyimage-21-refiner``, and ``hyvideo-15``, ``sigmas`` is the evenly spaced schedule from 1 down
 to ``1 / steps``. The pipeline builds its timesteps from that result, including
 any resolution-dependent shift. Qwen-Image layered and HunyuanImage write that
 same sequence. ``--model-type qwen-image-21`` uses the checkpoint's
@@ -8223,7 +8368,7 @@ CSV from inside of a dgenerate config.
     \set sigmas {{ csv(np.linspace(1.0, 1 / inference_steps, inference_steps) * sigma_scale) }}
     
     black-forest-labs/FLUX.1-dev
-    --model-type flux {{ auth_token }} {{ optimization }}
+    --model-type flux {{ optimization }}
     --dtype bfloat16
     --inference-steps {{ inference_steps }}
     --guidance-scales 3.5
@@ -8267,7 +8412,7 @@ HunyuanImage.
     # Python builtins such as max and min are available too.
     
     black-forest-labs/FLUX.1-dev
-    --model-type flux {{ auth_token }} {{ optimization }}
+    --model-type flux {{ optimization }}
     --dtype bfloat16
     --inference-steps 50
     --guidance-scales 3.5
@@ -8277,18 +8422,19 @@ HunyuanImage.
     --output-size 1024x1024
     --prompts "a horse standing inside a barn"
 
-For SDXL and other models, the expression receives the scheduler's
-``set_timesteps`` schedule. That is useful when the initial schedule is not a
+For SDXL and other models without a flow-matching scheduler, the expression receives
+the scheduler's ``set_timesteps`` schedule. That is useful when the initial schedule is not a
 simple line.
 
 ``--model-type ltx2`` and ``ltx-video`` accept the same CSV lists and ``expr:`` forms.
-When the loaded scheduler has no dynamic shifting, ``sigmas`` in the expression
+For ``ltx-video``, ``sigmas`` in the expression is the evenly spaced schedule before the shift.
+For ``ltx2``, when the loaded scheduler has no dynamic shifting, ``sigmas`` in the expression
 is the distilled 8-value table, resampled to ``--inference-steps`` when that is
 set, not a schedule from ``set_timesteps``.
-When the scheduler uses dynamic shifting, ``sigmas`` comes from
-``set_timesteps`` using ``--inference-steps``. Passing ``--sigmas`` sets the
-step count to the length of the result and uses your ``--guidance-scales``
-value as written. See :ref:`video-generation`.
+When the scheduler uses dynamic shifting, ``sigmas`` is the evenly spaced
+schedule from 1 down to ``1 / steps`` for ``--inference-steps``, before the
+pipeline's shift. Passing ``--sigmas`` sets the step count to the length of
+the result and uses your ``--guidance-scales`` value as written. See :ref:`video-generation`.
 
 .. code-block:: jinja
 
@@ -8337,6 +8483,7 @@ VAEs are supported for these model types:
     * ``--model-type flux-kontext``
     * ``--model-type flux2``
     * ``--model-type flux2-klein-kv``
+    * ``--model-type flux3``
     * ``--model-type qwen-image``
     * ``--model-type qwen-image-edit``
     * ``--model-type qwen-image-layered``
@@ -8346,9 +8493,12 @@ VAEs are supported for these model types:
     * ``--model-type krea2``
     * ``--model-type kandinsky5-image``
     * ``--model-type kandinsky5-video``
+    * ``--model-type kandinsky6-video``
     * ``--model-type hydit``
     * ``--model-type hyimage-21``
     * ``--model-type hyimage-21-refiner``
+    * ``--model-type minimax-h3-image``
+    * ``--model-type minimax-h3-video``
     * ``--model-type ltx2``
     * ``--model-type ltx-video``
     * ``--model-type wan``
@@ -8362,12 +8512,13 @@ The URI syntax for ``--vae`` is ``AutoEncoderClass;model=(huggingface repository
 Named arguments when loading a VAE are separated by the ``;`` character and are not positional,
 meaning they can be defined in any order.
 
-Loading arguments available when specifying a VAE are: ``model``, ``revision``, ``variant``, ``subfolder``, ``dtype``, and ``extract``
+Loading arguments available when specifying a VAE are: ``model``, ``revision``, ``variant``, ``subfolder``, ``weight-name``, ``dtype``, and ``compile``
 
-``extract`` means ``model`` is a combined single-file checkpoint and the VAE should be taken out of it. ``subfolder`` is then the checkpoint key, defaulting to ``vae``.
+``weight-name`` is the name of a weights file inside the repository or folder. ``compile=true`` compiles
+the VAE, even when ``--torch-compile`` is omitted.
 
 The only named arguments compatible with loading a .safetensors or other model file
-directly off disk are ``model`` and ``dtype``
+directly off disk are ``model``, ``dtype``, and ``compile``
 
 The other named arguments are available when loading from a huggingface repository or folder
 that may or may not be a local git repository on disk.
@@ -8390,10 +8541,11 @@ Available encoder classes are:
 * AutoencoderKLLTXVideo
 * AutoencoderKLLTX2Video
 
-The AutoencoderKL encoder class accepts huggingface repository slugs/blob links,
-.pt, .pth, .bin, .ckpt, and .safetensors files. Other encoders can only accept huggingface
-repository slugs/blob links, or a path to a folder on disk with the model
-configuration and model file(s).
+Every encoder class accepts a huggingface repository slug, or a path to a folder on disk with
+the model configuration and model file(s). These classes also accept a huggingface blob link or a
+single .pt, .pth, .bin, .ckpt, or .safetensors file: AutoencoderKL, AutoencoderKLFlux2,
+AutoencoderKLQwenImage, AutoencoderKLQwenImage21, AutoencoderKLHunyuanImage, AutoencoderKLWan,
+AutoencoderKLLTXVideo, and AutoencoderKLLTX2Video.
 
 Wan pipelines default the checkpoint VAE to ``float32`` (``AutoencoderKLWan`` is
 fragile in ``bfloat16``). Override with ``--vae`` and ``dtype=``, for example:
@@ -8433,8 +8585,8 @@ of the specified huggingface repository.
 
 
 If you wish to specify a weights variant IE: load ``pytorch_model.<variant>.safetensors``, from a huggingface
-repository that has variants of the same model, use the named argument ``variant``. this value does NOT default to the value
-``--variant`` to prevent errors during common use cases. If you wish to select a variant you must specify it in the URI.
+repository that has variants of the same model, use the named argument ``variant``. This value does NOT default to the value of
+``--variant``, to prevent errors during common use cases. If you wish to select a variant you must specify it in the URI.
 
 .. code-block:: bash
 
@@ -8483,8 +8635,8 @@ accepted values are the same as ``--dtype``, IE: ``float32``, ``float16``, ``aut
     --output-size 512x512
 
 
-If you are loading a .safetensors or other file from a path on disk, only the ``model``, and ``dtype``
-arguments are available.
+If you are loading a .safetensors or other file from a path on disk, only the ``model``, ``dtype``,
+and ``compile`` arguments are available.
 
 .. code-block:: bash
 
@@ -8503,10 +8655,12 @@ arguments are available.
 VAE Tiling and Slicing
 ======================
 
-You can use ``--vae-tiling`` and ``--vae-slicing`` to enable to generation of huge images
-without running your GPU out of memory. Note that if you are using ``--control-nets`` you may
-still be memory limited by the size of the image being processed by the ControlNet, and still
-may run in to memory issues with large image inputs.
+You can use ``--vae-tiling`` and ``--vae-slicing`` to generate huge images without running
+your GPU out of memory. Note that if you are using ``--control-nets`` you may still be memory
+limited by the size of the image being processed by the ControlNet, and may still run into
+memory issues with large image inputs.
+
+``--vae-tiling`` is rejected for video model types, which always tile the video VAE.
 
 When ``--vae-tiling`` is used, the VAE will split the input tensor into tiles to
 compute decoding and encoding in several steps. This is useful for saving a large amount of
@@ -8581,7 +8735,10 @@ The latent consistency UNet for SDXL can be specified with the ``--unet`` argume
     --output-size 1024 \
     --prompts "a close-up picture of an old man standing in the rain"
 
-Loading arguments available when specifying a UNet are: ``revision``, ``variant``, ``subfolder``, ``dtype``, and ``quantizer``
+Loading arguments available when specifying a UNet are: ``revision``, ``variant``, ``subfolder``, ``weight-name``, ``dtype``, ``quantizer``, and ``compile``
+
+``weight-name`` is the name of a weights file inside the repository or folder. ``compile=true`` compiles
+the UNet, even when ``--torch-compile`` is omitted.
 
 In the case of ``--unet`` the ``variant`` loading argument defaults to the value
 of ``--variant`` if you do not specify it in the URI.
@@ -8591,7 +8748,7 @@ The ``--second-model-unet`` option can be used to specify a UNet for the
 and uses the same syntax as ``--unet``.
 
 The ``quantizer`` argument may be used to set a ``--quantizer`` URI (quantization backend)
-specifically for the UNet model.
+specifically for the UNet model. It is not supported for ``--model-type kolors``.
 
 Here is an example of using the ``lite`` variants of Stable Cascade's
 UNet models which have a smaller memory footprint using ``--unet`` and ``--second-model-unet``.
@@ -8621,9 +8778,10 @@ UNet models which have a smaller memory footprint using ``--unet`` and ``--secon
 Specifying a Transformer (SD3, Flux, and later flow models)
 ===========================================================
 
-Stable Diffusion 3, Flux, Flux.2, Z-Image, Qwen-Image, Krea 2, Kandinsky 5,
-Hunyuan-DiT, and HunyuanImage 2.1 do not use a UNet.
-They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do too; see `Video Generation`_.
+Stable Diffusion 3, Flux, Flux.2, Flux.3, Z-Image, Qwen-Image, Krea 2, Kandinsky 5,
+Hunyuan-DiT, HunyuanImage 2.1, and MiniMax-H3-Image do not use a UNet.
+They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, Motif, Kandinsky 6,
+and MiniMax-H3 do too; see `Video Generation`_.
 
 ``--transformer`` is supported for these model types:
 
@@ -8634,6 +8792,7 @@ They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do to
     * ``--model-type flux-kontext``
     * ``--model-type flux2``
     * ``--model-type flux2-klein-kv``
+    * ``--model-type flux3``
     * ``--model-type z-image``
     * ``--model-type z-image-omni``
     * ``--model-type qwen-image``
@@ -8643,9 +8802,12 @@ They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do to
     * ``--model-type krea2``
     * ``--model-type kandinsky5-image``
     * ``--model-type kandinsky5-video``
+    * ``--model-type kandinsky6-video``
     * ``--model-type hydit``
     * ``--model-type hyimage-21``
     * ``--model-type hyimage-21-refiner``
+    * ``--model-type minimax-h3-image``
+    * ``--model-type minimax-h3-video``
     * ``--model-type ltx2``
     * ``--model-type ltx-video``
     * ``--model-type wan``
@@ -8658,11 +8820,12 @@ They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do to
 
 A specific transformer model can be specified using the ``--transformer`` argument.
 
-This argument is nearly identical to ``--unet``, however it can support single file loads
-from safetensors files or huggingface blob links if desired.
+This argument is nearly identical to ``--unet``. It accepts a huggingface repository, a folder on disk,
+a single file, or a huggingface blob link.
 
-In addition to the arguments that ``--unet`` supports, ``--transformer`` supports the ``quantizer``
-URI argument for enabling a quantization backend using the same URI syntax as ``--quantizer``.
+It takes the same URI arguments as ``--unet``. The ``quantizer`` URI argument enables a quantization
+backend for the transformer, using the same URI syntax as ``--quantizer``. It cannot be used with a
+single file.
 
 SD3 Example:
 
@@ -8806,9 +8969,16 @@ This is the simplest way to use one of these files.
     #! dgenerate 6.0.0
     
     # Krea 2 Raw with ComfyUI's INT8 ConvRot transformer. The quantized linears
-    # stay packed. On CUDA (sm75+), ROCm, and XPU, large layers run as INT8
+    # stay packed. On CUDA (sm75+), ROCm, XPU, and MPS, large layers run as INT8
     # matmuls; elsewhere the weights are decoded per layer. The repository still
     # supplies the text encoder and VAE.
+    
+    \set token %HF_TOKEN%
+    
+    {% if not token.strip() and not '--auth-token' in injected_args %}
+        \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+        \exit
+    {% endif %}
     
     krea/Krea-2-Raw
     --model-type krea2
@@ -8831,6 +9001,13 @@ This is the simplest way to use one of these files.
     # matmuls, and MPS uses MLX's NVFP4 Metal kernel; other devices decode the
     # 4-bit weights per layer. ComfyUI does not publish a 4-bit Qwen3-VL text
     # encoder for Krea 2; the GGUF example uses Q4_K_M.
+    
+    \set token %HF_TOKEN%
+    
+    {% if not token.strip() and not '--auth-token' in injected_args %}
+        \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+        \exit
+    {% endif %}
     
     krea/Krea-2-Turbo
     --model-type krea2
@@ -8952,8 +9129,8 @@ Text Encoders
 -------------
 
 ComfyUI quantized text encoder files load through ``--text-encoders``, and their
-linears stay packed. Monolithic CLIP and Flux / SD3 T5 files use the ``mode``
-argument as usual. ``UMT5EncoderModel`` and the language-model encoders need no
+linears stay packed. Monolithic CLIP and Flux / SD3 T5 files accept the ``mode``
+argument, but do not need it. ``UMT5EncoderModel`` and the language-model encoders need no
 ``mode``: the configuration is matched from the file. T5 keeps its feed-forward
 output projection dense, as T5 runs it in float32.
 
@@ -9140,8 +9317,8 @@ match. The ``quantizer`` argument is not supported for these files.
     
     # LTX-2.5 with an NVFP4 Gemma 4 text encoder. The class is
     # Gemma4UnifiedForConditionalGeneration. The file is already quantized. Do
-    # not set quantizer. NVFP4 matmuls need Blackwell; other devices decode the
-    # weights for the matmul. The parent repository still supplies the connectors.
+    # not set quantizer. NVFP4 matmuls need Blackwell or MPS; other devices decode
+    # the weights for the matmul. The parent repository still supplies the connectors.
     
     # This is the distilled checkpoint. Guidance stays at 1 and --inference-steps
     # is omitted so the distilled sigma table is used.
@@ -9219,7 +9396,7 @@ match. The ``quantizer`` argument is not supported for these files.
     # LTX-2.5 full (dev) INT8 ConvRot transformer with an NVFP4 Gemma 4 text
     # encoder. The class is Gemma4UnifiedForConditionalGeneration. The encoder
     # file is already quantized. Do not set quantizer. NVFP4 matmuls need
-    # Blackwell; other devices decode the weights for the matmul. The parent
+    # Blackwell or MPS; other devices decode the weights for the matmul. The parent
     # repository still supplies the connectors.
     
     # The published scheduler only resamples the distilled 8-value table to
@@ -9299,8 +9476,8 @@ match. The ``quantizer`` argument is not supported for these files.
     
     # LTX-2 19B with Comfy-Org's FP4 Gemma 3 text encoder. The class is
     # Gemma3ForConditionalGeneration. The file is already quantized. Do not set
-    # quantizer. FP4 matmuls need Blackwell; other devices decode the weights
-    # for the matmul. The parent is Lightricks/LTX-2.
+    # quantizer. FP4 matmuls need Blackwell or MPS; other devices decode the
+    # weights for the matmul. The parent is Lightricks/LTX-2.
     
     # The distilled transformer uses the 8-value sigma table. Guidance stays at 1
     # and --inference-steps is omitted.
@@ -9370,8 +9547,8 @@ match. The ``quantizer`` argument is not supported for these files.
     
     # LTX-2 19B dev GGUF with Comfy-Org's FP4 Gemma 3 text encoder. The class is
     # Gemma3ForConditionalGeneration. The file is already quantized. Do not set
-    # quantizer. FP4 matmuls need Blackwell; other devices decode the weights
-    # for the matmul. The parent is Lightricks/LTX-2.
+    # quantizer. FP4 matmuls need Blackwell or MPS; other devices decode the
+    # weights for the matmul. The parent is Lightricks/LTX-2.
     
     # The published scheduler already uses dynamic shifting, so --inference-steps
     # applies. Video guidance 4 and audio guidance 4.
@@ -9465,8 +9642,8 @@ match. The ``quantizer`` argument is not supported for these files.
     # Qwen-Image with ComfyUI's NVFP4 transformer and NVFP4 Qwen2.5-VL text
     # encoder. The text encoder file includes the vision tower, so the same URI
     # works for image edit. No mode and no quantizer: the linears stay packed.
-    # Blackwell GPUs run NVFP4 matmuls; other devices decode the 4-bit weights
-    # per layer.
+    # Blackwell GPUs run NVFP4 matmuls, and MPS uses MLX's NVFP4 Metal kernel;
+    # other devices decode the 4-bit weights per layer.
     
     Qwen/Qwen-Image
     --model-type qwen-image
@@ -9645,7 +9822,8 @@ INT8
 FP8
     CUDA (sm89+) and XPU: ``torch._scaled_mm``. ROCm MI300, MI350, and
     RDNA4: AITER ``gemm_a8w8``, then ``torch._scaled_mm``. MPS: MLX
-    ``quantized_matmul``.
+    ``quantized_matmul``. These kernels are for ``float8_e4m3fn``. A
+    ``float8_e5m2`` layer is always decoded.
 
 NVFP4
     CUDA Blackwell: block scaled ``scaled_mm``, then a Triton unpack
@@ -9678,8 +9856,9 @@ MXFP8 and NVFP4 Triton unpacks, also leave the activations as they are. The
 MPS kernels decode the weights inside the matmul and keep the activations as
 they are, so they serve those layers too.
 
-On MPS and CPU, MXFP8, NVFP4, and W4A4 are decoded to the activation dtype
-for the matmul. CUDA, ROCm, and XPU do that when Triton is not installed.
+CPU decodes every format to the activation dtype for the matmul. MPS does that
+for MXFP8, W4A4, W4A8, and W6A8. Without Triton, CUDA, ROCm, and XPU do that
+for the same four formats, and for NVFP4 on anything but Blackwell.
 
 The AITER (ROCm) and MLX (MPS) kernels are downloaded from the Hugging Face Hub
 through the ``kernels`` package, ``kernels-community/aiter-kernels`` and
@@ -9769,9 +9948,9 @@ repository on the model line still supplies the VAE and text encoders. Wan
     \setp gpu_memory_gib total_memory(unit='gib')
     
     {% if have_cuda() and have_feature('bitsandbytes') and gpu_memory_gib > 15 %}
-        \set te_quant --quantizer bnb;bits=4 --quantizer-map text_encoder
+        \set te_quant --quantizer bnb;bits=4 --quantizer-map text_encoder_2
     {% elif have_cuda() and have_feature('sdnq') and gpu_memory_gib > 15 %}
-        \set te_quant --quantizer sdnq;type=int4 --quantizer-map text_encoder
+        \set te_quant --quantizer sdnq;type=int4 --quantizer-map text_encoder_2
     {% endif %}
     
     black-forest-labs/FLUX.1-dev
@@ -9879,9 +10058,9 @@ skips one. A file that already contains text encoders keeps those encoders.
     \setp gpu_memory_gib total_memory(unit='gib')
     
     {% if have_cuda() and have_feature('bitsandbytes') and gpu_memory_gib > 15 %}
-        \set te_quant --quantizer bnb;bits=4 --quantizer-map text_encoder
+        \set te_quant --quantizer bnb;bits=4 --quantizer-map text_encoder_2
     {% elif have_cuda() and have_feature('sdnq') and gpu_memory_gib > 15 %}
-        \set te_quant --quantizer sdnq;type=int4 --quantizer-map text_encoder
+        \set te_quant --quantizer sdnq;type=int4 --quantizer-map text_encoder_2
     {% endif %}
     
     https://huggingface.co/city96/FLUX.1-dev-gguf/blob/main/flux1-dev-Q4_K_S.gguf
@@ -9946,6 +10125,10 @@ selects task and resolution.
   Klein 4B is width 3072. Klein 9B is width 4096,
   ``black-forest-labs/FLUX.2-klein-base-9B``. ``--model-type flux2-klein-kv``
   selects Klein KV from that same width.
+* FLUX.3 is recognized from its per-mode image embedder and image blocks. A
+  file with the target timestep embedder uses
+  ``black-forest-labs/flux-3-image-klein``. Otherwise the config is
+  ``black-forest-labs/flux-3-image-klein-base``.
 * Z-Image is recognized from ``cap_embedder`` and ``adaLN``. Base and Turbo
   share one shape, so the module config is Turbo. A file name that says
   Z-Image and does not say turbo uses ``Tongyi-MAI/Z-Image``.
@@ -9960,6 +10143,12 @@ selects task and resolution.
   ``krea/Krea-2-Raw``, or Turbo when the file name says turbo.
 * Kandinsky 5 video is recognized from ``visual_transformer_blocks``. Hidden
   width 1792 is Lite and 4096 is Pro.
+* Kandinsky 6 is recognized from its audio embedder. The same two widths select
+  ``kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers`` and
+  ``kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers``.
+* MiniMax-H3 is recognized from its audio projections, and uses
+  ``MiniMaxAI/MiniMax-H3``. The image transformer has none, and uses
+  ``MiniMaxAI/MiniMax-H3-Image``.
 * LTX-2 and LTX-2.5 both have ``audio_patchify_proj``.
   ``keyframes_abs_pos_embedding`` or ``prompt_adaln_single`` selects
   ``Lightricks/LTX-2.5-Diffusers``. Without those tensors the file is the
@@ -9983,21 +10172,22 @@ Text Encoders
 -------------
 
 Point ``--text-encoders`` at a ``.gguf`` file and name the encoder class.
-There is no ``mode`` and no ``subfolder``. The configuration is matched from
-the file's vocabulary, hidden size, and layer count. If none matches, the
+There is no ``mode``. ``subfolder`` is only used with ``weight-name``, as the
+directory of that file. The configuration is matched from the file's
+vocabulary, hidden size, and layer count. If none matches, the
 pipeline repository's text encoder config is used. A quant does not ship
 ``config.json``, and a ``config.json`` next to the file is not read. Do not
 set ``quantizer``.
 
-llama.cpp architectures ``t5``, ``t5encoder``, ``llama``, ``qwen2vl``,
-``qwen3``, ``qwen3vl``, ``qwen35``, ``gemma3``, and ``gemma4`` are accepted. llama.cpp
-tensor names are renamed to Hugging Face names, and the quantized linears
-stay packed. A file that already stores Hugging Face or ComfyUI names,
+GGUF architectures ``t5``, ``t5encoder``, ``llama``, ``qwen2``, ``qwen2vl``,
+``qwen3``, ``qwen3vl``, ``qwen35``, ``qwen35moe``, ``gemma3``, ``gemma4``,
+``t5gemma2``, ``clip``, ``clip_l``, and ``clip_g`` are accepted. A ``t5gemma2``
+file has to store Hugging Face names. llama.cpp tensor names are renamed to
+Hugging Face names, and the quantized linears stay packed. A file that already stores Hugging Face or ComfyUI names,
 including the LTX-2.5 Gemma 4 GGUF, is loaded as stored. Llama and Mistral
 query and key rows are restored only when the file used llama.cpp names.
-T5 keeps its
-feed-forward output projection dense, because T5 runs that projection in
-float32. Gemma norms written by llama.cpp are converted back to the
+T5 keeps its feed-forward output projection dense, because T5 runs that
+projection in float32. Gemma norms written by llama.cpp are converted back to the
 Hugging Face values.
 
 The class is the one the pipeline expects: ``T5EncoderModel`` and
@@ -10119,7 +10309,8 @@ Specifying an SDXL Refiner
 ==========================
 
 When the main model is an SDXL model and ``--model-type sdxl`` is specified,
-you may specify a refiner model with ``--sdxl-refiner``.
+you may specify a refiner model with ``--sdxl-refiner``. ``--model-type sdxl-pix2pix``
+and ``--model-type kolors`` also accept a refiner.
 
 You can provide a path to a huggingface repo/blob link, folder on disk, or a model file
 on disk such as a .pt, .pth, .bin, .ckpt, or .safetensors file.
@@ -10127,7 +10318,9 @@ on disk such as a .pt, .pth, .bin, .ckpt, or .safetensors file.
 This argument is parsed in much the same way as the argument ``--vae``, except the
 model is the first value specified.
 
-Loading arguments available when specifying a refiner are: ``revision``, ``variant``, ``subfolder``, and ``dtype``
+Loading arguments available when specifying a refiner are: ``revision``, ``variant``, ``subfolder``, ``weight-name``, and ``dtype``
+
+``weight-name`` is the name of a weights file inside the repository or folder.
 
 The only named argument compatible with loading a .safetensors or other file directly off disk is ``dtype``
 
@@ -10228,7 +10421,7 @@ If you are loading a .safetensors or other file from a path on disk, simply do:
     --sdxl-refiner my_refinermodel.safetensors
 
 
-When performing inpainting or when using `ControlNets <#specifying-control-nets>`_, the
+When performing inpainting, or when using `ControlNets <#specifying-controlnets>`_, T2I adapters, or adetailer, the
 refiner will automatically operate in edit mode instead of cooperative denoising mode.
 Edit mode can be forced in other situations with the option ``--sdxl-refiner-edit``.
 
@@ -10248,7 +10441,7 @@ Specifying a Stable Cascade Decoder
 ===================================
 
 When the main model is a Stable Cascade prior model and ``--model-type s-cascade`` is specified,
-you may specify a decoder model with ``--s-cascade-decoder``.
+you must specify a decoder model with ``--s-cascade-decoder``.
 
 The syntax (and URI arguments) for specifying the decoder model is identical to specifying an SDXL refiner
 model as mentioned above.
@@ -10284,12 +10477,17 @@ LoRAs are supported for these model types:
     * ``--model-type sdxl``
     * ``--model-type sdxl-pix2pix``
     * ``--model-type kolors``
+    * ``--model-type if``
+    * ``--model-type ifs``
+    * ``--model-type ifs-img2img``
     * ``--model-type sd3``
+    * ``--model-type sd3-pix2pix``
     * ``--model-type flux``
     * ``--model-type flux-fill``
     * ``--model-type flux-kontext``
     * ``--model-type flux2``
     * ``--model-type flux2-klein-kv``
+    * ``--model-type flux3``
     * ``--model-type z-image``
     * ``--model-type z-image-omni``
     * ``--model-type qwen-image``
@@ -10307,13 +10505,15 @@ LoRAs are supported for these model types:
     * ``--model-type wan-animate-2``
     * ``--model-type hyvideo-15``
     * ``--model-type motif-video``
+    * ``--model-type minimax-h3-video``
 
 When multiple specifications are given, all mentioned models will be fused together
 into one set of weights at their individual scale, and then those weights will be
 fused into the main model at the scale value of ``--lora-fuse-scale``, which
 defaults to 1.0. With ``--quantizer``, or when the weights are already packed
 (GGUF, ComfyUI, bitsandbytes, or SDNQ), the LoRA stays active instead.
-``--lora-disk-fuse`` fuses and caches a copy to disk before quantization. See :ref:`video-generation` for LTX adapters.
+``--lora-disk-fuse`` fuses and caches a copy to disk before quantization. ``minimax-h3-video``
+requires ``--lora-disk-fuse`` when ``--quantizer`` quantizes its transformer. See :ref:`video-generation` for LTX adapters.
 
 You can provide a huggingface repository slug, blob link, raw http/https URL,
 .pt, .pth, .bin, .ckpt, or .safetensors file, or a model folder.
@@ -10330,7 +10530,7 @@ Loading arguments available when specifying a LoRA are: ``scale``, ``revision``,
 
 ``component=transformer_2`` loads that LoRA onto the Wan 2.2 low-noise expert. The default is the primary transformer.
 
-The only named argument compatible with loading a .safetensors or other file directly off disk is ``scale``
+The only named arguments compatible with loading a .safetensors or other file directly off disk are ``scale`` and ``component``
 
 The other named arguments are available when loading from a huggingface repository or folder
 that may or may not be a local git repository on disk.
@@ -10342,7 +10542,7 @@ This example shows loading a LoRA using a huggingface repository slug and specif
     #!/usr/bin/env bash
 
     # Don't expect great results with this example,
-    # Try models and LoRA's downloaded from CivitAI
+    # Try models and LoRAs downloaded from CivitAI
 
     dgenerate Lykon/dreamshaper-8 \
     --loras "pcuenq/pokemon-lora;scale=0.5" \
@@ -10398,7 +10598,7 @@ If your weights file exists in a subfolder of the repository, use the named argu
     --loras "huggingface/lora_repo;scale=1.0;subfolder=repo_subfolder;weight-name=lora_weights.safetensors"
 
 
-If you are loading a .safetensors or other file from a path on disk, only the ``scale`` argument is available.
+If you are loading a .safetensors or other file from a path on disk, only the ``scale`` and ``component`` arguments are available.
 
 .. code-block:: bash
 
@@ -10422,7 +10622,7 @@ Textual inversions are supported for these model types:
     * ``--model-type upscaler-x4``
     * ``--model-type sdxl``
     * ``--model-type sdxl-pix2pix``
-    * ``--model-type flux`` (``txt2img``, ``txt2img + ControlNets``, ``inpainting + ControlNets`` only)
+    * ``--model-type flux`` (``txt2img``, ``txt2img + Control LoRAs``, ``inpainting + Control LoRAs`` only)
     * ``--model-type flux-fill`` (``inpainting`` only)
     * ``--model-type flux-kontext``
 
@@ -10430,22 +10630,22 @@ You can provide a huggingface repository slug, blob link, raw http/https URL,
 .pt, .pth, .bin, .ckpt, or .safetensors file, or a model folder.
 
 Arguments pertaining to the loading of each textual inversion model may be specified in the same
-way as when using ``--loras`` minus the scale argument.
+way as when using ``--loras`` minus the ``scale`` and ``component`` arguments.
 
 Available arguments are: ``token``,  ``revision``, ``subfolder``, and ``weight-name``
 
 Named arguments are available when loading from a huggingface repository or folder
-that may or may not be a local git repository on disk, when loading directly from a .safetensors file
-or other file from a path on disk they should not be used.
+that may or may not be a local git repository on disk. When loading directly from a .safetensors file
+or other file from a path on disk, only ``token`` should be used.
 
 The ``token`` argument may be used to override the prompt token value, which is the text token
-in the prompt that triggers the inversion, textual inversions for stable diffusion usually
+in the prompt that triggers the inversion. Textual inversions for stable diffusion usually
 include this token value in the model itself, for instance in the example below the token
 for ``Isometric_Dreams-1000.pt`` is ``Isometric_Dreams``.
 
 The token value used for SDXL and Flux models is a bit different, a default
 value is not provided in the model file. If you do not provide a token value, dgenerate
-will assign the tokens default value to the filename of the model with any spaces converted to
+will set the token's default value to the filename of the model with any spaces converted to
 underscores, and with the file extension removed.
 
 
@@ -10453,7 +10653,7 @@ underscores, and with the file extension removed.
 
     #!/usr/bin/env bash
 
-    # Load a textual inversion from a huggingface repository specifying it's name in the repository
+    # Load a textual inversion from a huggingface repository specifying its name in the repository
     # as an argument
 
     dgenerate Duskfallcrew/isometric-dreams-sd-1-5  \
@@ -10470,7 +10670,7 @@ You can change the ``token`` value to affect the prompt token used to trigger th
 
     #!/usr/bin/env bash
 
-    # Load a textual inversion from a huggingface repository specifying it's name in the repository
+    # Load a textual inversion from a huggingface repository specifying its name in the repository
     # as an argument
 
     dgenerate Duskfallcrew/isometric-dreams-sd-1-5  \
@@ -10537,6 +10737,7 @@ ControlNet models are supported for these model types:
     * ``--model-type hydit`` (text-to-image)
     * ``--model-type z-image`` (one ControlNet union; text-to-image and inpaint)
     * ``--model-type qwen-image`` (text-to-image and inpaint; more than one ControlNet is allowed)
+    * ``--model-type minimax-h3-video`` (one MiniMax-H3 Fun control branch, see :ref:`video-generation`)
 
 You can provide a huggingface repository slug / blob link, .pt, .pth, .bin, .ckpt, or .safetensors files.
 
@@ -10558,6 +10759,8 @@ Multiple control image sources can be specified in these ways when using multipl
 
 It is considered a syntax error if you specify a non-equal amount of control guidance
 images and ``--control-nets`` URIs and you will receive an error message if you do so.
+The exception is inpainting with one ControlNet on ``qwen-image`` or ``minimax-h3-video``,
+where ``control`` may be omitted.
 
 ``resize=WIDTHxHEIGHT`` can be used to select a per ``--image-seeds`` resize dimension for all image
 sources involved in that particular specification, as well as ``align``, ``aspect=true/false``, and
@@ -10572,23 +10775,27 @@ in an image seed specification always determines the output FPS of the animation
 Arguments pertaining to the loading of each ControlNet model specified with ``--control-nets`` may be
 declared in the same way as when using ``--vae`` with the addition of a ``scale`` argument.
 
-Available arguments are: ``scale``, ``start``, ``end``, ``mode``, ``revision``, ``variant``, ``subfolder``, and ``dtype``
+Available arguments are: ``scale``, ``start``, ``end``, ``mode``, ``revision``, ``variant``, ``subfolder``,
+``weight-name``, ``dtype``, ``quantizer``, and ``compile``
 
 Most named arguments apply to loading from a huggingface repository or folder
-that may or may not be a local git repository on disk, when loading directly from a .safetensors file
-or other file from a path on disk the available arguments are ``scale``, ``start``, and ``end``.
+that may or may not be a local git repository on disk. When loading directly from a .safetensors file
+or other file from a path on disk the available arguments are ``scale``, ``start``, ``end``, ``mode``,
+``dtype``, and ``compile``.
 
-The ``scale`` argument indicates the affect scale of the controlnet model.
+The ``scale`` argument indicates the effect scale of the controlnet model.
 
-For torch, the ``start`` argument indicates at what fraction of the total inference steps
+The ``start`` argument indicates the fraction of the total inference steps
 at which the controlnet model starts to apply guidance. If you have multiple
 controlnet models specified, they can apply guidance over different segments
 of the inference steps using this option, it defaults to 0.0, meaning start at the
 first inference step.
 
-for torch, the ``end`` argument indicates at what fraction of the total inference steps
+The ``end`` argument indicates the fraction of the total inference steps
 at which the controlnet model stops applying guidance. It defaults to 1.0, meaning
 stop at the last inference step.
+
+``z-image`` and ``minimax-h3-video`` do not accept ``start`` and ``end``.
 
 
 These examples use: `vermeer_canny_edged.png <vermeer_canny_edged.png_>`_
@@ -10651,7 +10858,8 @@ If you want to select the repository revision, such as ``main`` etc, use the nam
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --control-nets "huggingface/cn_repo;revision=main"
+    --control-nets "huggingface/cn_repo;revision=main" \
+    --image-seeds "control-image.png"
 
 
 If your weights file exists in a subfolder of the repository, use the named argument ``subfolder``
@@ -10664,7 +10872,8 @@ If your weights file exists in a subfolder of the repository, use the named argu
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --control-nets "huggingface/cn_repo;subfolder=repo_subfolder"
+    --control-nets "huggingface/cn_repo;subfolder=repo_subfolder" \
+    --image-seeds "control-image.png"
 
 
 If you are loading a .safetensors or other file from a path on disk, simply do:
@@ -10677,7 +10886,8 @@ If you are loading a .safetensors or other file from a path on disk, simply do:
 
     dgenerate Lykon/dreamshaper-8 \
     --prompts "Syntax example" \
-    --control-nets "my_cn_model.safetensors"
+    --control-nets "my_cn_model.safetensors" \
+    --image-seeds "control-image.png"
 
 Specifying Control LoRAs
 ========================
@@ -10693,9 +10903,11 @@ expects, for example ``canny``. Style LoRAs still use ``--loras`` and are
 applied after the Control LoRA.
 
 Flux.1 loads the LoRA onto the transformer and runs ``FluxControlPipeline``.
-``--quantizer`` on a full-precision Flux checkpoint fuses that LoRA before
-quantization and caches the transformer. A transformer that is already packed
-(GGUF, Comfy, bitsandbytes, or SDNQ) keeps the Control LoRA active as an adapter.
+A full-precision transformer is fused. With ``--quantizer``, the Control LoRA stays
+active as an adapter on the quantized transformer, unless ``--lora-disk-fuse`` is
+given. That fuses the LoRA before quantization and caches the transformer. A
+transformer that is already packed (GGUF, Comfy, bitsandbytes, or SDNQ) always
+keeps the Control LoRA active as an adapter.
 
 SD and SDXL clone the UNet into a ControlNet and fuse a Stability-style control
 LoRA into that clone. The clone is built from full-precision UNet weights, so a
@@ -10706,7 +10918,7 @@ so leaving it out of the map keeps a full-precision copy in memory.
 
 The URI arguments are ``scale``, ``revision``, ``subfolder``, and ``weight-name``.
 ``scale`` is the LoRA weight, defaulting to 1.0, and it is combined with
-``--control-lora-fuse-scale`` when the weights are fused.
+``--control-lora-fuse-scale``, whether the weights are fused or stay active.
 
 .. code-block:: jinja
 
@@ -10734,7 +10946,7 @@ SDXL ControlNet Union Mode
 
 SDXL can utilize a combined control-net model called ControlNet Union, i.e ``xinsir/controlnet-union-sdxl-1.0``.
 
-This model is a union (combined weights) of different several different controlnet models for SDXL in one
+This model is a union (combined weights) of several different controlnet models for SDXL in one
 file under one HuggingFace repository.
 
 Contained within the safetensors file are ControlNet weights which cover 12 different types of control image input.
@@ -10770,9 +10982,9 @@ Here is an example making use of ``depth`` and ``openpose``:
 
     # The models used must be exactly the same model specification,
     # or dgenerate will throw a relevant error, the only URI arguments
-    # that can vary are the "mode" and "scale" argument.
+    # that can vary are "mode", "scale", "start", and "end".
 
-    # The "start" and "end" argument can be used with the first specification.
+    # The "start" and "end" arguments can be used with the first specification.
     # Only the "start" and "end" values from the first specification are used
     # and any further specifications are ignored.  These values apply to
     # the ControlNet model globally, (technically it is one model being used)
@@ -10857,7 +11069,7 @@ what is described in the main `Specifying ControlNets`_ section.
 Specifying T2I Adapters
 =======================
 
-One or more T2I Adapters models may be specified with ``--t2i-adapters``, and multiple
+One or more T2I Adapter models may be specified with ``--t2i-adapters``, and multiple
 T2I Adapter guidance images can be specified via ``--image-seeds`` in the case that you specify
 multiple T2I Adapter models.
 
@@ -10865,7 +11077,7 @@ T2I Adapters are similar to ControlNet models and are mutually exclusive with Co
 IE: they cannot be used together.
 
 T2I Adapters are more lightweight than ControlNet models, but only support txt2img generation
-with control images for guidance, img2img and inpainting is not supported with T2I Adapters.
+with control images for guidance, img2img and inpainting are not supported with T2I Adapters.
 
 T2I Adapter models are supported for these model types:
 
@@ -10884,16 +11096,20 @@ Multiple control image sources can be specified like this when using multiple T2
 
     * ``--image-seeds "control-1.png, control-2.png"`` (txt2img)
 
+With ``--model-type sdxl`` and ``--ip-adapters``, IP Adapter images are given with the ``adapter:`` syntax:
+
+    * ``--image-seeds "adapter: adapter-image.png;control=control-image.png"`` (txt2img)
+
 
 It is considered a syntax error if you specify a non-equal amount of control guidance
 images and ``--t2i-adapters`` URIs and you will receive an error message if you do so.
 
-Available URI arguments are: ``scale``, ``revision``, ``variant``, ``subfolder``, ``dtype``
+Available URI arguments are: ``scale``, ``revision``, ``variant``, ``subfolder``, ``weight-name``, and ``dtype``
 
-The ``scale`` argument indicates the affect scale of the T2I Adapter model.
+The ``scale`` argument indicates the effect scale of the T2I Adapter model.
 
 When using SDXL, the dgenerate argument ``--sdxl-t2i-adapter-factors`` can be used to specify
-multiple adapter factors to try generating images with, the adapter factor is value between ``0.0`` and ``1.0``
+multiple adapter factors to try generating images with, the adapter factor is a value between ``0.0`` and ``1.0``
 indicating the fraction of time-steps over which the T2I adapter guidance is applied.
 
 For example, a ``--sdxl-t2i-adapter-factors`` value of ``0.5`` would mean to only apply guidance
@@ -10940,7 +11156,8 @@ If you want to select the repository revision, such as ``main`` etc, use the nam
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --t2i-adapters "huggingface/t2i_repo;revision=main"
+    --t2i-adapters "huggingface/t2i_repo;revision=main" \
+    --image-seeds "control-image.png"
 
 
 If your weights file exists in a subfolder of the repository, use the named argument ``subfolder``
@@ -10953,7 +11170,8 @@ If your weights file exists in a subfolder of the repository, use the named argu
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --t2i-adapters "huggingface/t2i_repo;subfolder=repo_subfolder"
+    --t2i-adapters "huggingface/t2i_repo;subfolder=repo_subfolder" \
+    --image-seeds "control-image.png"
 
 
 If you are loading a .safetensors or other file from a path on disk, simply do:
@@ -10966,14 +11184,16 @@ If you are loading a .safetensors or other file from a path on disk, simply do:
 
     dgenerate Lykon/dreamshaper-8 \
     --prompts "Syntax example" \
-    --t2i-adapters "my_t2i_model.safetensors"
+    --t2i-adapters "my_t2i_model.safetensors" \
+    --image-seeds "control-image.png"
 
 Specifying IP Adapters
 ======================
 
 One or more IP Adapter models can be specified with the ``--ip-adapters`` argument.
 
-The URI syntax for this argument is identical to ``--loras``, which is discussed in: `Specifying LoRAs`_
+The URI syntax for this argument is identical to ``--loras``, minus the ``component`` argument,
+which is discussed in: `Specifying LoRAs`_
 
 IP Adapters are supported for these model types:
 
@@ -10981,10 +11201,10 @@ IP Adapters are supported for these model types:
     * ``--model-type pix2pix``
     * ``--model-type sdxl``
     * ``--model-type kolors``
-    * ``--model-type sd3``
-    * ``--model-type flux`` (basic adapter image specification only)
-    * ``--model-type flux-kontext`` (basic adapter image specification only)
-    * ``--model-type hydit``
+    * ``--model-type sd3`` (one IP Adapter model)
+    * ``--model-type flux`` (one IP Adapter model, ``--image-encoder`` is required, ControlNets with txt2img only)
+    * ``--model-type flux-kontext`` (one IP Adapter model, ``--image-encoder`` is required, img2img and inpainting only)
+    * ``--model-type hydit`` (txt2img only)
 
 Here is a brief example of loading an IP Adapter in the most basic way and passing it an image via ``--image-seeds``.
 
@@ -11021,10 +11241,10 @@ shown above.
 Each IP Adapter model can accept multiple IP Adapter input images, and they do not need to all be the same dimension or aligned in any
 particular way for the model to work.
 
-In addition, IP Adapter models can be used with ControlNet and T2I Adapter models introducing additional complexities in specifying
-image input.
+In addition, IP Adapter models can be used with ControlNet models, introducing additional complexities in specifying
+image input. With ``--model-type sdxl`` they can also be used with T2I Adapter models, in txt2img mode only.
 
-If you specify multiple IP Adapters, they must all have the same ``variant`` URI argument value or you will receive a usage error.
+If you specify multiple IP Adapters, they must all have the same ``revision`` URI argument value or you will receive a usage error.
 
 ----
 
@@ -11034,7 +11254,7 @@ basic --image-seeds specification
 The first syntax we can use with ``--image-seeds`` is designed to allow using IP Adapter images alone or with ControlNet images.
 
     * ``--image-seeds "adapter: adapter-image.png"`` (txt2img)
-    * ``--image-seeds "adapter: adapter-image.png;control=control-image.png"`` (txt2img + ControlNet or T2I Adapter)
+    * ``--image-seeds "adapter: adapter-image.png;control=control-image.png"`` (txt2img + ControlNet, or T2I Adapter on SDXL)
 
 You may specify multiple IP Adapter images with the ``+`` image syntax, and multiple control images as you normally would with control images.
 
@@ -11067,8 +11287,8 @@ dimension, image alignment, and whether or not the image resize that occurs is a
 
 These arguments mirror the behavior of the top level ``--image-seeds`` arguments with the same names.
 
-However, alignment for IP Adapter images defaults to 1, meaning that there is no forced alignment
-unless you force it manually.
+However, ``align`` for IP Adapter images defaults to 1. Each IP Adapter image is still resized
+to a multiple of 8 before it is passed to the model.
 
 ----
 
@@ -11086,7 +11306,7 @@ Including the ``+`` syntax and sub-uri resizing syntax.
 
 
     * ``--image-seeds "img2img-input.png;adapter=adapter-image.png"`` (img2img)
-    * ``--image-seeds "img2img-input.png;adapter=adapter-image.png;control=control-image.png"`` (img2img + ControlNet or T2I Adapter)
+    * ``--image-seeds "img2img-input.png;adapter=adapter-image.png;control=control-image.png"`` (img2img + ControlNet)
 
 
 ----
@@ -11100,7 +11320,7 @@ The ``mask`` argument in this case does not refer to IP Adapter mask images, but
 
 
     * ``--image-seeds "img2img-input.png;mask=inpaint-mask.png;adapter=adapter-image.png"`` (inpaint)
-    * ``--image-seeds "img2img-input.png;mask=inpaint-mask.png;adapter=adapter-image.png;control=control-image.png"`` (inpaint + ControlNet or T2I Adapter)
+    * ``--image-seeds "img2img-input.png;mask=inpaint-mask.png;adapter=adapter-image.png;control=control-image.png"`` (inpaint + ControlNet)
 
 
 ----
@@ -11144,7 +11364,7 @@ text encoder sub models, currently up to 3. ``--model-type sd3``
 for instance uses 3 text encoder sub models, all of which can be
 individually specified from the command line if desired.
 
-To specify a Text Encoder models directly use ``--text-encoders`` for
+To specify Text Encoder models directly use ``--text-encoders`` for
 the primary model and ``--second-model-text-encoders`` for the SDXL Refiner or
 Stable Cascade decoder.
 
@@ -11152,9 +11372,9 @@ The syntax for specifying text encoders is similar to that of ``--vae``
 
 The URI syntax for ``--text-encoders`` is ``TextEncoderClass;model=(huggingface repository slug or folder path)``
 
-Loading arguments available when specifying a Text Encoder are: ``model``, ``revision``, ``variant``, ``subfolder``, ``dtype``, ``quantizer``, and ``mode``
+Loading arguments available when specifying a Text Encoder are: ``model``, ``revision``, ``variant``, ``subfolder``, ``weight-name``, ``dtype``, ``quantizer``, ``mode``, ``mmproj``, and ``compile``
 
-The ``model`` argument is the path to the the model, this may be a Hugging Face slug, a folder on disk,
+The ``model`` argument is the path to the model, this may be a Hugging Face slug, a folder on disk,
 a checkpoint file on disk, a URL pointing to a single file model, or a Hugging Face blob link.
 
 The ``revision`` argument is used to specify the repo revision when loading out
@@ -11169,6 +11389,9 @@ be used to specify the sub-model inside the checkpoint, for instance ``text_enco
 work identically on a single file checkpoint containing said text encoder as it does
 with a Hugging Face repository or folder on disk.  This is useful for monolithic
 checkpoints from places like CivitAI which contain a UNet + Text Encoders.
+
+The ``weight-name`` argument selects one file in a Hugging Face repository or a folder on disk.
+``subfolder`` is then the directory of that file.
 
 The ``dtype`` argument defaults to the value of ``--dtype`` and specifies the dtype
 for the weights to be loaded in, for example: ``float32``, ``float16``, or ``bfloat16``.
@@ -11208,9 +11431,9 @@ those same encoders. The T5Gemma2 file keeps Hugging Face names, including
 its vision tower.
 
 The configuration is one shipped with dgenerate, chosen from the file's
-vocabulary, hidden size, and layer count. If none matches, the text encoder
-config from the pipeline is used: the ``--model`` repository or folder, or the
-repository detected for a single-file checkpoint. A quant does not ship
+vocabulary, hidden size, and layer count. If none matches a ``.gguf`` file, the
+text encoder config from the pipeline is used: the main model's repository or
+folder, or the repository detected for a single-file checkpoint. A quant does not ship
 ``config.json``, and a ``config.json`` next to the file is not read. If the
 class you named does not match the GGUF, dgenerate
 warns and names the class the file matches.
@@ -11219,7 +11442,7 @@ warns and names the class the file matches.
 can still use ``mode`` when the file is a monolithic full-precision checkpoint.
 
 ``mmproj`` is a separate argument. It is the llama.cpp vision-tower GGUF for a
-Qwen2-VL, Qwen3-VL, or Gemma 4 text encoder, including a published file such as
+Qwen2.5-VL, Qwen3-VL, or Gemma 4 text encoder, including a published file such as
 Unsloth's ``mmproj-F16.gguf``. Give that file's path or its URL. A bare file
 name is not searched for beside the text GGUF or in its repository. Any other
 encoder class rejects ``mmproj``.
@@ -11235,7 +11458,8 @@ Qwen-Image 2.1 image conditioning with that tower is
 
 diffusers usually shards T5 / large weights for performance, though monolithic checkpoints
 are often available for use with ComfyUI or distributed on CivitAI. This is for compatibility 
-with other software. The ``mode`` option is mutually exclusive with ``subfolder``.
+with other software. The ``mode`` option is mutually exclusive with ``variant``, and with
+``subfolder`` and ``revision`` unless ``weight-name`` is given.
 
 Available encoder classes are:
 
@@ -11243,24 +11467,24 @@ Available encoder classes are:
 * ``CLIPTextModelWithProjection``
 * ``T5EncoderModel``
 * ``UMT5EncoderModel`` (Wan)
-* ``DistillT5EncoderModel`` (see: [LifuWang/DistillT5](https://huggingface.co/LifuWang/DistillT5))
+* ``DistillT5EncoderModel`` (see: `LifuWang/DistillT5 <https://huggingface.co/LifuWang/DistillT5>`_)
 * ``ChatGLMModel`` (Kolors)
 * ``Gemma3ForConditionalGeneration``
 * ``Gemma4ForConditionalGeneration``
 * ``Gemma4UnifiedForConditionalGeneration`` (LTX-2.5)
 * ``Mistral3ForConditionalGeneration`` (Flux.2)
-* ``Qwen2_5_VLForConditionalGeneration`` (Qwen-Image, Kandinsky 5)
+* ``Qwen2_5_VLForConditionalGeneration`` (Qwen-Image, Kandinsky 5, Kandinsky 6)
 * ``Qwen2_5_VLTextModel`` (HunyuanVideo 1.5)
 * ``Qwen3ForCausalLM`` (Flux.2 Klein)
 * ``Qwen3Model`` (Z-Image)
-* ``Qwen3VLForConditionalGeneration`` (Qwen-Image 2.1)
+* ``Qwen3VLForConditionalGeneration`` (Qwen-Image 2.1, FLUX.3, MiniMax-H3)
 * ``Qwen3VLModel`` (Krea 2)
 * ``T5Gemma2Encoder`` (Motif Video)
 
 You can query the text encoder types and position for a model by passing ``help``
-as an argument to ``--text-encoders`` or ``--second-model-text-encoders``. This feature
-may not be used for both arguments simultaneously, and also may not be used
-when passing ``help`` or ``helpargs`` to any ``--scheduler`` type argument.
+as an argument to ``--text-encoders`` or ``--second-model-text-encoders``. Both arguments
+can ask for help at once, and either can be combined with ``help`` or ``helpargs`` on a
+``--scheduler`` type argument.
 
 .. code-block:: bash
 
@@ -11276,7 +11500,7 @@ when passing ``help`` or ``helpargs`` to any ``--scheduler`` type argument.
 
     # outputs:
 
-    # Text encoder type help:
+    # Text encoders compatible with: https://huggingface.co/stabilityai/stable-diffusion-3-medium/blob/main/sd3_medium_incl_clips.safetensors
     #
     #     0 = CLIPTextModelWithProjection
     #     1 = CLIPTextModelWithProjection
@@ -11340,7 +11564,7 @@ repository on huggingface.
 
 You may also use the URI value ``null``, to indicate that you do not want to ever load a specific text encoder at all.
 
-For instance, you can prevent Stable Diffusion 3 from loading and using the T5 encoder all together.
+For instance, you can prevent Stable Diffusion 3 from loading and using the T5 encoder altogether.
 
 .. code-block:: jinja
 
@@ -11374,7 +11598,7 @@ For instance, you can prevent Stable Diffusion 3 from loading and using the T5 e
     --prompts "a horse outside a barn"
 
 
-Any text encoder shared via the ``\use_modules`` directive in a config files is considered a default
+Any text encoder shared via the ``\use_modules`` directive in a config file is considered a default
 value for the text encoder in the next pipeline that runs, using ``+`` will maintain this value
 and using ``null`` will override it.
 
@@ -11438,7 +11662,7 @@ and using ``null`` will override it.
     --prompts "a horse outside a barn"
 
 
-Monolithic CLIP-L, CLIP-G, and T5-XXL checkpoints (Used with Flux and SD3) can be loaded by utilizing the ``mode`` argument.
+Monolithic CLIP-L, CLIP-G, and T5-XXL checkpoints (Used with Flux and SD3) can be loaded with the ``mode`` argument.
 
 For instance, this can be used to load the Flux text encoders from ComfyUI style checkpoints,
 which are also sometimes distributed alongside Flux transformer only checkpoints on CivitAI
@@ -11464,7 +11688,7 @@ with additional fine-tuning.
     {% endif %}
     
     # Loading flux checkpoints from CivitAI becomes tricky because you need to provide
-    # The recommended text encoder models and the VAE manually for it to be able
+    # the recommended text encoder models and the VAE manually for it to be able
     # to load the pipeline correctly when using safetensors checkpoints.
     
     
@@ -11495,7 +11719,7 @@ with additional fine-tuning.
     # this can also be a URL to an arbitrary model such as a model on CivitAI if needed
     
     # These are slower to load without sharding due to IO bottlenecking, but some models on CivitAI
-    # provide their own clip-l, or possible t5-xxl checkpoint in this format, this is how
+    # provide their own clip-l, or possibly t5-xxl checkpoint in this format, this is how
     # you would load those
     
     \set model https://civitai.com/api/download/models/992642?type=Model&format=SafeTensor&size=full&fp=bf16
@@ -11664,13 +11888,6 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     # GGUF Flux and SD3 use. The T5 file is already quantized. Do not set quantizer.
     # Its feed-forward output projection is loaded dense, because T5 runs it in float32.
     
-    \set token %HF_TOKEN%
-    
-    {% if not token.strip() and not '--auth-token' in injected_args %}
-        \print Set HF_TOKEN environmental variable or --auth-token to run this example!
-        \exit
-    {% endif %}
-    
     Lightricks/LTX-Video
     --model-type ltx-video
     --dtype bfloat16
@@ -11728,8 +11945,8 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     
     # LTX-2.5 with an NVFP4 Gemma 4 text encoder. The class is
     # Gemma4UnifiedForConditionalGeneration. The file is already quantized. Do
-    # not set quantizer. NVFP4 matmuls need Blackwell; other devices decode the
-    # weights for the matmul. The parent repository still supplies the connectors.
+    # not set quantizer. NVFP4 matmuls need Blackwell or MPS; other devices decode
+    # the weights for the matmul. The parent repository still supplies the connectors.
     
     # This is the distilled checkpoint. Guidance stays at 1 and --inference-steps
     # is omitted so the distilled sigma table is used.
@@ -11885,7 +12102,7 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     # LTX-2.5 full (dev) INT8 ConvRot transformer with an NVFP4 Gemma 4 text
     # encoder. The class is Gemma4UnifiedForConditionalGeneration. The encoder
     # file is already quantized. Do not set quantizer. NVFP4 matmuls need
-    # Blackwell; other devices decode the weights for the matmul. The parent
+    # Blackwell or MPS; other devices decode the weights for the matmul. The parent
     # repository still supplies the connectors.
     
     # The published scheduler only resamples the distilled 8-value table to
@@ -11965,8 +12182,8 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     
     # LTX-2 19B with Comfy-Org's FP4 Gemma 3 text encoder. The class is
     # Gemma3ForConditionalGeneration. The file is already quantized. Do not set
-    # quantizer. FP4 matmuls need Blackwell; other devices decode the weights
-    # for the matmul. The parent is Lightricks/LTX-2.
+    # quantizer. FP4 matmuls need Blackwell or MPS; other devices decode the
+    # weights for the matmul. The parent is Lightricks/LTX-2.
     
     # The distilled transformer uses the 8-value sigma table. Guidance stays at 1
     # and --inference-steps is omitted.
@@ -12036,8 +12253,8 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     
     # LTX-2 19B dev GGUF with Comfy-Org's FP4 Gemma 3 text encoder. The class is
     # Gemma3ForConditionalGeneration. The file is already quantized. Do not set
-    # quantizer. FP4 matmuls need Blackwell; other devices decode the weights
-    # for the matmul. The parent is Lightricks/LTX-2.
+    # quantizer. FP4 matmuls need Blackwell or MPS; other devices decode the
+    # weights for the matmul. The parent is Lightricks/LTX-2.
     
     # The published scheduler already uses dynamic shifting, so --inference-steps
     # applies. Video guidance 4 and audio guidance 4.
@@ -12218,8 +12435,8 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     # Qwen-Image with ComfyUI's NVFP4 transformer and NVFP4 Qwen2.5-VL text
     # encoder. The text encoder file includes the vision tower, so the same URI
     # works for image edit. No mode and no quantizer: the linears stay packed.
-    # Blackwell GPUs run NVFP4 matmuls; other devices decode the 4-bit weights
-    # per layer.
+    # Blackwell GPUs run NVFP4 matmuls, and MPS uses MLX's NVFP4 Metal kernel;
+    # other devices decode the 4-bit weights per layer.
     
     Qwen/Qwen-Image
     --model-type qwen-image
@@ -12302,10 +12519,18 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     
     # Krea 2 Raw with a GGUF transformer and the official Qwen3-VL 4B GGUF as
     # the text encoder. Raw and Turbo share this encoder. The GGUF is the
-    # language tower; its mmproj sidecar is not loaded. Image conditioning
-    # should use the ComfyUI safetensors encoder, which includes the vision
-    # tower: examples/krea2/comfy_quant/text-encoder-config.dgen
+    # language tower; its mmproj sidecar is not loaded here. For image
+    # conditioning, set "mmproj" to the vision tower GGUF, or use the ComfyUI
+    # safetensors encoder, which includes the vision tower:
+    # examples/krea2/comfy_quant/text-encoder-config.dgen
     # The file is already quantized. Do not set quantizer.
+    
+    \set token %HF_TOKEN%
+    
+    {% if not token.strip() and not '--auth-token' in injected_args %}
+        \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+        \exit
+    {% endif %}
     
     krea/Krea-2-Raw
     --model-type krea2
@@ -12327,6 +12552,13 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     # the vision tower, so image conditioning can use this URI. No mode and
     # no quantizer: the linears stay packed. ComfyUI does not publish a 4-bit
     # Qwen3-VL 4B file. The Q4 encoder is examples/krea2/gguf/text-encoder-config.dgen.
+    
+    \set token %HF_TOKEN%
+    
+    {% if not token.strip() and not '--auth-token' in injected_args %}
+        \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+        \exit
+    {% endif %}
     
     krea/Krea-2-Turbo
     --model-type krea2
@@ -12680,8 +12912,7 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
     # Kandinsky 5 T2V Pro with the Q4_K_S GGUF transformer and ComfyUI's NVFP4
     # Qwen2.5-VL, the same file Qwen-Image uses. "+" keeps the CLIP encoder
     # from the repository. The file includes the vision tower. No mode and no
-    # quantizer: the linears stay packed. The image checkpoints have no published
-    # quantized transformer.
+    # quantizer: the linears stay packed.
     
     kandinskylab/Kandinsky-5.0-T2V-Pro-sft-5s-Diffusers
     --model-type kandinsky5-video
@@ -12906,7 +13137,7 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
 Prompt Upscaling
 ================
 
-Prompt upscaler plugins can preprocess your prompt text, and or expand the number of prompts used automatically
+Prompt upscaler plugins can preprocess your prompt text, and/or expand the number of prompts used automatically
 by the use of txt2txt LLMs or other methods.
 
 They can be specified globally with the ``--prompt-upscaler`` related arguments of dgenerate, or
@@ -12959,14 +13190,18 @@ prompt variations using a special prompting syntax.
         The "random" argument specifies that instead of strictly combinatorial output, dynamicprompts should
         produce N random variations of your prompt given the possibilities you have provided.
     
-        The "seed" argument can be used to specify a seed for the "random" prompt generation.
+        The "seed" argument can be used to specify a seed for the "random" prompt generation. This argument cannot
+        be used without specifying "random".
     
         The "variations" argument specifies how many variations should be produced when "random" is set to true.
         This argument cannot be used without specifying "random". The default value is 1.
     
         The "wildcards" argument can be used to specify a wildcards directory for dynamicprompts wildcard syntax.
     
-    =============================================================================================================
+        The "auth-token" argument is a Hugging Face token used when this prompt upscaler downloads a model. It
+        defaults to --auth-token.
+    
+    ==============================================================================================================
 
 
 The magicprompt prompt upscaler
@@ -13025,7 +13260,7 @@ Which is a GPT2 finetune focused specifically on prompt generation.
         The "part" argument indicates which parts of the prompt to act on, possible values are: "both",
         "positive", and "negative"
     
-        The "model" specifies the model path for magicprompt, the default value is:
+        The "model" argument specifies the model path for magicprompt, the default value is:
         "Gustavosta/MagicPrompt-Stable-Diffusion". This can be a folder on disk, a Hugging Face repository slug,
         or a GGUF file path or URL. "weight-name" selects one .gguf file in a repository or folder. The class is
         the text encoder dgenerate would load for that file: the architecture and the embedding shape pick it, and
@@ -13042,10 +13277,10 @@ Which is a GPT2 finetune focused specifically on prompt generation.
         given by "device". A GGUF is already quantized, so "quantizer" does not apply to it.
     
         The "image" argument is a path or URL to an image. When it is set, "model" must be a vision-language model
-        that transformers can load, such as heretic-org/MiniCPM-V-4.6-heretic. The image is attached to every
-        prompt, and the prompt text is the instruction, for example a request to write an image-generation prompt
-        for the picture. Animated files use the first frame. With an image, "max-length" is the maximum number of
-        new tokens to generate.
+        that transformers can load, such as heretic-org/MiniCPM-V-4.6-heretic, or a vision GGUF. The image is
+        attached to every prompt, and the prompt text is the instruction, for example a request to write an
+        image-generation prompt for the picture. Animated files use the first frame. With an image, "max-length"
+        is the maximum number of new tokens to generate.
     
         The "dtype" argument specifies the torch dtype (compute dtype) to load the model with, this defaults to:
         float32, and may be one of: float32, float16, or bfloat16. With bitsandbytes 8-bit quantization, float32
@@ -13055,26 +13290,26 @@ Which is a GPT2 finetune focused specifically on prompt generation.
     
         The "variations" argument specifies how many variations should be produced.
     
-        The "max-length" argument is the max prompt length for a generated prompt, this value defaults to 100.
+        The "max-length" argument is the max length in tokens for a generated prompt, this value defaults to 100.
         With a chat template it is the length of the reply. The transcript is not counted.
     
         The "temperature" argument sets the sampling temperature to use when generating prompts. Larger values
         increase creativity but decrease factuality.
     
-        The "top_k" argument sets the "top_k" generation value, i.e. randomly sample from the "top_k" most likely
+        The "top-k" argument sets the "top_k" generation value, i.e. randomly sample from the "top_k" most likely
         tokens at each generation step. Set this to 1 for greedy decoding.
     
-        The "top_p" argument sets the "top_p" generation value, i.e. randomly sample at each generation step from
+        The "top-p" argument sets the "top_p" generation value, i.e. randomly sample at each generation step from
         the top most likely tokens whose probabilities add up to "top_p".
     
         The "presence-penalty" argument lowers the score of each token that has already been generated, once. 0
         leaves those tokens alone. A positive value reduces repetition. A negative value encourages it.
     
         The "system" argument sets the system instruction for the LLM. A value of "file:path.txt" reads that
-        instruction from a UTF-8 text file. Shell-quote the path when it contains spaces.     A tokenizer that has
-        a chat template receives the system instruction and the preamble through that template. A template that
-        does not render a system role gets that instruction at the start of the user message. Thinking is left off
-        when the template accepts that.
+        instruction from a UTF-8 text file. Shell-quote the path when it contains spaces. A tokenizer that has a
+        chat template receives the system instruction and the preamble through that template. A template that does
+        not render a system role gets that instruction at the start of the user message. Thinking is left off when
+        the template accepts that.
     
         The "preamble" argument sets a text input preamble for the LLM, this preamble will be removed from the
         output generated by the LLM. A value of "file:path.txt" reads that preamble from a UTF-8 text file.
@@ -13091,8 +13326,8 @@ Which is a GPT2 finetune focused specifically on prompt generation.
         are memory constrained, but processing is much slower.
     
         The "max-batch" argument allows you to adjust how many prompts can be processed by the LLM simultaneously,
-        processing too many prompts at once will run your system out of memory, processing too little prompts at
-        once will be slow. Specifying "None" indicates unlimited batch size.
+        processing too many prompts at once will run your system out of memory, processing too few prompts at once
+        will be slow. Specifying "None" indicates unlimited batch size.
     
         The "quantizer" argument allows you to specify a quantization backend for loading the LLM, this is the
         same syntax and supported backends as with the dgenerate --quantizer argument.
@@ -13113,11 +13348,14 @@ Which is a GPT2 finetune focused specifically on prompt generation.
     
         The "cleanup-config" argument allows you to specify a custom LLM output cleanup configuration file in
         .json, .toml, or .yaml format. This file can be used to run custom pattern substitutions or python
-        functions over the LLMs raw output, and overrides the built-in cleanup excluding "smart-truncate" which
+        functions over the LLM's raw output, and overrides the built-in cleanup excluding "smart-truncate" which
         occurs before your configuration.
     
         The "device" argument can be used to set the device the prompt upscaler will run any models on, for
         example: cpu, cuda, cuda:1. this argument will default to the value of the dgenerate argument --device.
+    
+        The "auth-token" argument is a Hugging Face token used when this prompt upscaler downloads a model. It
+        defaults to --auth-token.
     
     ==============================================================================================================
 
@@ -13129,28 +13367,33 @@ The ``llama`` upscaler runs GGUF models through llama.cpp.
 
 The default model used is: `Phi-3 Mini Abliterated Q4 GGUF by failspy <Phi-3_Mini_Abliterated_Q4_GGUF_by_failspy_>`_
 
-``xllamacpp`` is used for the llama prompt upscaler plugin. The GPU and CPU wheels share one version, so the GPU
-index has to be ``--index-url`` or pip keeps the PyPI build (CPU on Linux and Windows,
-Metal on macOS). PyPI and the torch index stay on ``--extra-index-url``.
-The network installer selects the index for you.
+``xllamacpp`` is used for the llama prompt upscaler plugin. The extra installs the PyPI build (CPU on Linux and
+Windows, Metal on macOS). The GPU wheels have the same name and version on other indexes, and pip does not
+prefer them, so a second command replaces the wheel. The network installer does this for you.
 
 CUDA 13.2+:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==2026.9.11063
 
 CUDA 12.8 through 12.9:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
 CUDA 13.0 through 13.1:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==2026.9.11063
 
 Linux ROCm 7.2:
 
@@ -13158,11 +13401,15 @@ Linux ROCm 7.2:
 
     pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/rocm-7.2.4 --extra-index-url https://download.pytorch.org/whl/rocm7.2/ --extra-index-url https://pypi.org/simple
 
-Older NVIDIA, Windows AMD, and Intel Arc:
+Older NVIDIA, Windows AMD, and Intel Arc use the Vulkan index. The torch index in the first command
+is for older NVIDIA. Replace it with ``https://download.pytorch.org/whl/xpu`` for Intel Arc. For Windows
+AMD, install dgenerate with the network installer, which also selects this wheel:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==2026.9.11063
 
 
 .. code-block:: bash
@@ -13212,7 +13459,8 @@ Older NVIDIA, Windows AMD, and Intel Arc:
         through a chat request.
     
         The "mmproj" argument is a path or URL to the GGUF multimodal projector for "model". A URL is downloaded.
-        A file name is not looked up beside "model" or in its repository. It is required when "image" is set.
+        A file name is not looked up beside "model" or in its repository. It is required when "image" is set, and
+        cannot be used without "image".
     
         The "image" argument is a path or URL to an image. The image is attached to every prompt sent to the
         model, and the prompt text is the instruction, for example a request to write an image-generation prompt
@@ -13258,8 +13506,12 @@ Older NVIDIA, Windows AMD, and Intel Arc:
     
         The "smart-truncate" argument removes an incomplete trailing sentence using spaCy.
     
-        The "cleanup-config" argument is a .json, .toml, or .yaml file of extra substitutions applied to the model
-        output.
+        The "cleanup-config" argument is a .json, .toml, or .yaml file of pattern substitutions or python
+        functions to run on the model output. It overrides the built-in cleanup, excluding "smart-truncate" which
+        occurs before your configuration.
+    
+        The "auth-token" argument is a Hugging Face token used when this prompt upscaler downloads a model. It
+        defaults to --auth-token.
     
     ==============================================================================================================
 
@@ -13267,10 +13519,10 @@ Older NVIDIA, Windows AMD, and Intel Arc:
 The attention prompt upscaler
 -----------------------------
 
-The ``attention`` upscaler can locate noun chunks in your prompt text and add random ``sd-embed`` or ``compel``
-compatible attention values to your prompt.
+The ``attention`` upscaler locates the noun chunks in your prompt text, picks one at random, and gives it a
+random ``sd-embed`` or ``compel`` compatible attention value.
 
-This is supported for multiple languages, though, CLIP usually really only understands english.
+This is supported for multiple languages, but CLIP usually only understands english.
 
 .. code-block:: bash
 
@@ -13286,32 +13538,35 @@ This is supported for multiple languages, though, CLIP usually really only under
     attention:
         arguments:
             part: str = "both"
-            min: int = 0.1
-            max: int = 0.9
+            min: float = 0.1
+            max: float = 0.9
             seed: int | None = None
             lang: str = "en"
             syntax: str = "sd-embed"
             auth-token: str | None = None
     
-        Add random attention values to your prompt tokens.
+        Add a random attention value to a randomly chosen noun chunk in your prompt.
     
-        This is ment for use with --prompt-weighter plugins such as "sd-embed" or "compel"
+        This is meant for use with --prompt-weighter plugins such as "sd-embed" or "compel"
     
         The "part" argument indicates which parts of the prompt to act on, possible values are: "both",
         "positive", and "negative"
     
         The "min" argument sets the minimum value for random attention added. The default value is 0.1
     
-        The "max" argument sets the maximum value for random attention added. The Default value is 0.9
+        The "max" argument sets the maximum value for random attention added. The default value is 0.9
     
-        The "seed" argument can be used to specify a seed for the random attenuation values that are added to your
-        prompt.
+        The "seed" argument can be used to specify a seed for the chosen noun chunk and the random attention value
+        that is added to your prompt.
     
         The "lang" argument can be used to specify the prompt language, the default value is 'en' for english,
-        this can be one of: 'en', 'de', 'fr', 'es', 'it', 'nl', 'pt', 'ru', 'zh'.
+        this can be one of: 'en', 'de', 'fr', 'es', 'it', 'nl', 'pt'.
     
         The "syntax" argument specifies the token attention value syntax, this can be one of "sd-embed" (SD Web UI
         Syntax) or "compel" (InvokeAI Syntax).
+    
+        The "auth-token" argument is a Hugging Face token used when this prompt upscaler downloads a model. It
+        defaults to --auth-token.
     
     ==============================================================================================================
 
@@ -13325,8 +13580,8 @@ The ``translate`` upscaler can use ``argostranslate`` or `Helsinki-NLP <https://
 All translation models require a one time download that is performed when the ``translate`` prompt upscaler is first invoked
 with specific ``input`` and ``output`` values.
 
-The translator upscaler defaults to translating your provided ``input`` language code to english, which is useful for CLIP
-based diffusion models which usually only understand english.
+The ``translate`` upscaler defaults to translating from the language given by ``input`` to english, which is useful for CLIP
+based diffusion models, which usually only understand english.
 
 This can be used to translate between any language supported by ``argostranslate`` or ``Helsinki-NLP``.
 
@@ -13335,7 +13590,7 @@ This can be used to translate between any language supported by ``argostranslate
 
     #!/usr/bin/env bash
 
-    # print out the documentation for the attention prompt upscaler
+    # print out the documentation for the translate prompt upscaler
 
     dgenerate --prompt-upscaler-help translate
 
@@ -13368,6 +13623,9 @@ This can be used to translate between any language supported by ``argostranslate
         The "output" argument indicates the output language code (IETF), or literal name of the language, this
         value defaults to "en" (English).
     
+        The "part" argument indicates which parts of the prompt to act on, possible values are: "both",
+        "positive", and "negative"
+    
         The "provider" argument indicates the translation provider, which may be one of "argos" or "mariana". The
         default value is "argos", indicating argostranslate. argos will only ever use the "cpu" regardless of the
         current --device or "device" argument value. Mariana will default to using the value of --device which
@@ -13379,11 +13637,14 @@ This can be used to translate between any language supported by ``argostranslate
     
         The "max-batch" argument allows you to adjust how many prompts can be processed by the model
         simultaneously, processing too many prompts at once will run your system out of memory (specifically for
-        the mariana translation provider), processing too little prompts at once will be slow. Specifying "None"
+        the mariana translation provider), processing too few prompts at once will be slow. Specifying "None"
         indicates unlimited batch size. This argument has no effect on argostranslate performance.
     
         The "device" argument can be used to set the device the prompt upscaler will run any models on, for
         example: cpu, cuda, cuda:1. this argument will default to the value of the dgenerate argument --device.
+    
+        The "auth-token" argument is a Hugging Face token used when this prompt upscaler downloads a model. It
+        defaults to --auth-token.
     
     =============================================================================================================
 
@@ -13429,7 +13690,7 @@ The following is an example making use of the ``dynamicprompts``, ``magicprompt`
     
     # 2 variants of a combinatorial prompt will be generated using dynamicprompts
     
-    # then each prompt will be upscaled using a ChatGPT-2 finetune
+    # then each prompt will be upscaled using a GPT-2 finetune
     # that is the default for the magicprompt plugin: "Gustavosta/MagicPrompt-Stable-Diffusion",
     # the 2 prompts will be upscaled by the LLM as variations with different text, as
     # the seed argument of magicprompt has not been set
@@ -13455,15 +13716,13 @@ Prompt upscaling with LLMs (transformers)
 
 Any LLM that is supported by ``transformers`` can be used to upscale prompts via the ``magicprompt`` prompt upscaler plugin.
 
-Here is an example using `Phi-3 Mini Abliterated by failspy <https://huggingface.co/failspy/Phi-3-mini-128k-instruct-abliterated-v3>`_
-
 The ``magicprompt`` plugin supports quantization with ``bitsandbytes`` and ``sdnq``.
 It also loads a GGUF: ``model`` may be the file or its URL, or a repository with
 ``weight-name`` set to the ``.gguf``. ``mmproj`` is the vision tower when that
-tower is a separate file, given as that file's path or URL. When the repository
-has no ``config.json``, the class is the text encoder dgenerate would load for
-that file: the architecture and the embedding shape pick it, for every text
-encoder dgenerate can load. The config is one dgenerate ships for that shape.
+tower is a separate file, given as that file's path or URL. The class is the text
+encoder dgenerate would load for that file: the architecture and the embedding
+shape pick it, for every text encoder dgenerate can load. The config is one
+dgenerate ships for that shape. A ``config.json`` in the repository is not read.
 The tokenizer is read from the vocabulary stored in the file when the
 repository does not include one. A tokenizer with a chat template receives
 ``system`` and ``preamble`` through that template, and thinking is left off
@@ -13512,7 +13771,10 @@ a repository that publishes only the GGUF:
     --prompt-upscaler magicprompt;model={{ llm_model }};system={{ llm_system }};preamble={{ llm_preamble }};temperature=0;max-length=256;seed=0
     --prompts "a horse in a field on a cloudy day"
 
-Quantization backend packages will be installed by dgenerate's packaging on platforms where they are supported.
+``sdnq`` is installed with dgenerate. ``bitsandbytes`` is installed by the ``bitsandbytes`` extra,
+for example ``pip install "dgenerate[bitsandbytes]"``.
+
+Here is an example using `Phi-3 Mini Abliterated by failspy <https://huggingface.co/failspy/Phi-3-mini-128k-instruct-abliterated-v3>`_
 
 .. code-block:: jinja
 
@@ -13754,7 +14016,7 @@ Vision models need a larger ``context-tokens`` value than text models, because t
 part of the context. Animated files use the first frame. ``thinking`` defaults to false so the
 reply is the prompt. Set it to true on models that support a thought before the answer.
 
-This example uses `heretic MiniCPM-V 4.6 GGUF <https://huggingface.co/mradermacher/MiniCPM-V-4.6-heretic-GGUF>`_
+This example uses `heretic MiniCPM-V 4.6 GGUF <heretic_MiniCPM-V_4.6_GGUF_>`_
 with the photo in ``examples/media/dog-on-bench.png``:
 
 .. code-block:: jinja
@@ -13794,9 +14056,9 @@ with the photo in ``examples/media/dog-on-bench.png``:
     --prompt-upscaler "llama;model={{ llm_model }};mmproj={{ llm_mmproj }};image={{ image }};system={{ llm_system }};context-tokens=8192;max-length=160;remove-prompt=True"
     --prompts "Describe this image as a detailed photo prompt."
 
-``magicprompt`` loads a vision-language model through ``transformers`` instead of a GGUF projector.
+``magicprompt`` can load a vision-language model through ``transformers``, which does not need a separate projector file.
 With an image, ``max-length`` is the maximum number of new tokens. This example uses
-`heretic MiniCPM-V 4.6 <heretic_MiniCPM-V_4.6_>`_:
+`heretic MiniCPM-V 4.6 <https://huggingface.co/heretic-org/MiniCPM-V-4.6-heretic>`_:
 
 .. code-block:: jinja
 
@@ -13876,7 +14138,7 @@ With an image, ``max-length`` is the maximum number of new tokens. This example 
     --prompts "Describe this painting as a detailed art prompt."
 
 The description can be the positive prompt for a ControlNet Canny generation. This example
-asks `heretic MiniCPM-V 4.6 <heretic_MiniCPM-V_4.6_>`_ to
+asks `heretic MiniCPM-V 4.6 GGUF <heretic_MiniCPM-V_4.6_GGUF_>`_ to
 describe ``examples/media/horse2.jpeg``, keeps the written negative prompt, and uses a Canny
 edge map of that photo as the control image:
 
@@ -13968,9 +14230,9 @@ The options ``ignore_case`` / ``ignorecase``, ``multiline``, and ``dotall``` of 
 
 You may also optionally specify ``count``, which defaults to zero (meaning replace all).
 
-These arguments are passed straight into pythons ``re.sub`` method, for reference.
+These arguments are passed straight into python's ``re.sub`` function, for reference.
 
-The python function in ``cleanup.py``, would be defined as so:
+The python functions in ``cleanup.py`` would be defined like so:
 
 .. code-block:: python
 
@@ -14039,14 +14301,14 @@ Prompt Weighting
 
 By default, the prompt token weighting syntax that you may be familiar with from other software such as
 `ComfyUI <https://github.com/comfyanonymous/ComfyUI>`_, `Stable Diffusion Web UI <Stable_Diffusion_Web_UI_>`_,
-and `CivitAI <CivitAI_>`_ etc. is not enabled, and prompts over ``77`` tokens in length are not supported.
+and `CivitAI <CivitAI_>`_ etc. is not enabled, and CLIP text encoders only read the first ``77`` tokens of a prompt.
 
 However! dgenerate implements prompt weighting and prompt enhancements through internal plugins
 called prompt weighters, which can be selectively enabled to process your prompts. They support
-special token weighting syntaxes, and overcome limitations on prompt length.
+special token weighting syntaxes, and can overcome limitations on prompt length.
 
 The names of all prompt weighter implementations can be seen by using the argument ``--prompt-weighter-help``,
-and specific documentation for a prompt weighter can be printed py passing its name to this argument.
+and specific documentation for a prompt weighter can be printed by passing its name to this argument.
 
 You may also use the config directive ``\prompt_weighter_help`` inside of a config, or
 more likely when you are working inside the `Console UI`_ shell.
@@ -14059,13 +14321,13 @@ anywhere in the prompt.  A prompt weighter specified in the prompt text applies 
 that prompt alone (both negative and positive prompts).
 
 You can specify different prompt weighters for the SDXL Refiner or Stable Cascade
-decoder using ``--second-model-prompt-weighter``, or in the prompt arguments
-``--second-model-prompts`` and ``---second-model-prompts``.
+decoder using ``--second-model-prompt-weighter``.
 
 Specifying ``<weighter: (uri here)>`` in a ``--prompts`` value will default
-the secondary models to the same prompt weighter unless you specify otherwise.
-Either by using ``<weighter: (uri here)>`` in their respective prompt arguments,
-or in the respective global prompt-weighter arguments.
+the secondary models to the same prompt weighter unless you specify otherwise
+with ``--second-model-prompt-weighter``. ``<weighter: (uri here)>`` is only understood
+in ``--prompts``. In ``--second-model-prompts`` and the other secondary prompt
+arguments it is left in the prompt as plain text.
 
 
 The compel prompt weighter
@@ -14073,7 +14335,7 @@ The compel prompt weighter
 
 The ``compel`` prompt weighter uses the `compel <https://github.com/damian0815/compel>`_ library to
 support `InvokeAI <https://github.com/invoke-ai/InvokeAI>`_ style prompt token weighting syntax for
-Stable Diffusion 1/2, and Stable Diffusion XL.
+Stable Diffusion 1/2, Stable Diffusion XL, Stable Cascade, and Flux.
 
 You can read about InvokeAI prompt syntax here: `Invoke AI prompting documentation <https://invoke-ai.github.io/InvokeAI/features/PROMPTS/>`_
 
@@ -14097,8 +14359,8 @@ features not mentioned in this documentation, that are worth reading about in th
         arguments:
             syntax: str = "compel"
     
-        Implements prompt weighting syntax for Stable Diffusion 1/2 and Stable Diffusion XL using compel. The
-        default syntax is "compel" which is analogous to the syntax used by InvokeAI.
+        Implements prompt weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, Stable Cascade, and Flux
+        using compel. The default syntax is "compel" which is analogous to the syntax used by InvokeAI.
     
         Specifying the syntax "sdwui" will translate your prompt from Stable Diffusion Web UI syntax into compel /
         InvokeAI syntax before generating the prompt embeddings.
@@ -14130,8 +14392,8 @@ features not mentioned in this documentation, that are worth reading about in th
         implementation. However, --second-model-second-prompts is not supported and will be ignored with a warning
         message.
     
-        For Flux models, the main prompt is processed by the T5 text encoder, while the secondary prompt (style
-        prompt) is processed by the CLIP text encoder to generate pooled embeddings.
+        For Flux models, ``--prompts`` is processed by the CLIP text encoder and ``--second-prompts`` is processed
+        by the T5 text encoder, matching diffusers and the ``sd-embed`` prompt weighter.
     
     ==============================================================================================================
 
@@ -14214,20 +14476,21 @@ The sd-embed prompt weighter
 
 The ``sd-embed`` prompt weighter uses the `sd_embed <https://github.com/xhinker/sd_embed>`_ library to support
 `Stable Diffusion Web UI <Stable_Diffusion_Web_UI_>`_ style prompt token
-weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, and Stable Diffusion 3.
+weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, Stable Cascade, Stable Diffusion 3, and Flux.
 
 
-The syntax that ``sd-embed`` uses is the more wide spread prompt syntax used by software such as
+The syntax that ``sd-embed`` uses is the more widespread prompt syntax used by software such as
 `Stable Diffusion Web UI <Stable_Diffusion_Web_UI_>`_ and `CivitAI <CivitAI_>`_
 
 
-Quite notably, the ``sd-embed`` prompt weighter supports Stable Diffusion 3 and Flux, where
-as the ``compel`` prompt weighter currently does not.
+Quite notably, the ``sd-embed`` prompt weighter supports Stable Diffusion 3, whereas
+the ``compel`` prompt weighter currently does not.
 
-Flux.2, Flux.2 Klein KV, Z-Image, Z-Image Omni, Qwen-Image, Qwen-Image Edit, and
-Qwen-Image Layered do not support prompt weighters. Those text encoders read a
-chat template, not CLIP or T5 tokens, so ``--prompt-weighter`` is an error for
-those ``--model-type`` values.
+``--prompt-weighter`` is an error for any ``--model-type`` value that is not listed in the
+documentation of the prompt weighter. No prompt weighter supports Kolors, the X2 upscaler,
+DeepFloyd IF, Hunyuan-DiT, the video models, Flux.2, Flux.2 Klein KV, FLUX.3, Z-Image,
+Z-Image Omni, Qwen-Image, Qwen-Image Edit, Qwen-Image Layered, Qwen-Image 2.1, Krea 2,
+Kandinsky 5, HunyuanImage 2.1, or MiniMax-H3-Image.
 
 
 .. code-block:: bash
@@ -14243,8 +14506,8 @@ those ``--model-type`` values.
 
     sd-embed:
     
-        Implements prompt weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, and Stable Diffusion 3,
-        and Flux using sd_embed.
+        Implements prompt weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL, Stable Cascade, Stable
+        Diffusion 3, and Flux using sd_embed.
     
         sd_embed uses a Stable Diffusion Web UI compatible prompt syntax.
     
@@ -14266,6 +14529,7 @@ those ``--model-type`` values.
         --model-type sdxl-pix2pix
         --model-type s-cascade
         --model-type sd3
+        --model-type sd3-pix2pix
         --model-type flux
         --model-type flux-fill
         --model-type flux-kontext
@@ -14349,7 +14613,6 @@ See: `LLM4GEN <https://github.com/YUHANG-Ma/LLM4GEN>`_
     
         --model-type sd
         --model-type pix2pix
-        --model-type upscaler-x4
     
         You may use the --second-prompts argument of dgenerate to pass a prompt explicitly to the T5 rankgen
         encoder, which uses the primary prompt by default otherwise.
@@ -14363,7 +14626,8 @@ See: `LLM4GEN <https://github.com/YUHANG-Ma/LLM4GEN>`_
         * xl-all
         * xl-pg19
     
-        The "projector" argument specifies a Hugging Face repo or file path to the LLM4GEN projector (CAM) model.
+        The "projector" argument specifies a Hugging Face repo or file path to the LLM4GEN projector
+        (Cross-Adapter Module, CAM) model.
     
         The "projector-revision" argument specifies the revision of the Hugging Face projector repository, for
         example "main".
@@ -14404,6 +14668,9 @@ You can embed certain diffusion arguments into your prompt on a per-prompt basis
 
 Meaning those arguments only apply to that prompt.
 
+Embedded arguments are only understood in ``--prompts``. In the secondary prompt arguments, such as
+``--second-prompts`` and ``--second-model-prompts``, they are left in the prompt as plain text.
+
 Notably, the special embedded arguments ``<weighter: ...>`` and ``<upscaler: ...>`` can be used
 to define the ``--prompt-weighter`` and ``--prompt-upscaler`` plugins that act on your prompt.
 
@@ -14417,7 +14684,7 @@ You may not specify prompt related arguments aside from the aforementioned ``wei
 
 You may not specify arguments related to image inputs either.
 
-All other arguments are fair game, for example ``inference_steps``
+Most other arguments are fair game, for example ``inference-steps``. The full list is below.
 
 .. code-block:: jinja
 
@@ -14445,8 +14712,15 @@ these are the arguments that are available for use:
     latents-post-processors: [str, ...]
     img2img-latents-processors: [str, ...]
     decoded-latents-image-processor-uris: [str, ...]
+    vae-slicing: bool
+    vae-tiling: bool
+    inpaint-crop: bool
+    inpaint-crop-padding: Padding: P, WxH, LxTxRxB
+    inpaint-crop-masked: bool
+    inpaint-crop-feather: int
     width: int
     height: int
+    aspect-correct: bool
     batch-size: int
     flux2-caption-upsample-temperature: float
     flux2-text-encoder-out-layers: [int, ...]
@@ -14485,6 +14759,7 @@ these are the arguments that are available for use:
     sdxl-refiner-negative-target-size: Size: WxH
     sdxl-refiner-negative-crops-coords-top-left: Size: WxH
     guidance-scale: float
+    hi-diffusion: bool
     hi-diffusion-no-win-attn: bool
     hi-diffusion-no-raunet: bool
     sada-max-downsample: int
@@ -14496,23 +14771,30 @@ these are the arguments that are available for use:
     sada-lagrange-step: int
     sada-max-fix: int
     sada-max-interval: int
+    sada: bool
+    tea-cache: bool
+    cache-dit: bool
+    dype: bool
     dype-method: str
     dype-base-resolution: int
     dype-mscale: str
     dype-axis-scaling: str
     tea-cache-rel-l1-threshold: float
+    spectrum: bool
     spectrum-weight: float
     spectrum-order: int
     spectrum-lambda: float
     spectrum-warmup-steps: int
     spectrum-window-size: float
     spectrum-flex-window: float
+    regione: bool
     regione-warmup-step: int
     regione-post-step: int
     regione-refresh-step: int
     regione-threshold: float
     regione-cache-threshold: float
     regione-erosion-dilation: bool
+    ras: bool
     ras-index-fusion: bool
     ras-sample-ratio: float
     ras-high-ratio: float
@@ -14579,11 +14861,13 @@ these are the arguments that are available for use:
     adetailer-mask-blur: int
     adetailer-mask-dilation: int
     adetailer-size: int
+    deep-cache: bool
     deep-cache-interval: int
     deep-cache-branch-id: int
     sdxl-refiner-deep-cache: bool
     sdxl-refiner-deep-cache-interval: int
     sdxl-refiner-deep-cache-branch-id: int
+    output-latents: bool
     denoising-start: float
     denoising-end: float
 
@@ -14593,7 +14877,8 @@ Utilizing CivitAI links and Other Hosted Models
 Any model accepted by dgenerate that can be specified as a single file
 inside of a URI (or otherwise) can be specified by a URL to a model file.
 dgenerate will attempt to download the file from the URL directly, store it in
-the web cache, and then use it.
+the web cache, and then use it. Hugging Face ``/blob/`` and ``/resolve/`` links are stored
+in the Hugging Face cache instead.
 
 You may also use the ``\download`` config directive to assist in pre
 downloading other resources from the internet. The directive has the ability
@@ -14603,7 +14888,7 @@ You can also use the ``download()`` template function for similar
 purposes. See: `The download() template function`_
 
 In the case of CivitAI you can use this to bake models into your script
-that will be automatically downloaded for you, you just need a CivitAI
+that will be automatically downloaded for you. You just need a CivitAI
 account and API token to download models.
 
 Your API token can be created on this page: https://civitai.com/user/account
@@ -14614,13 +14899,13 @@ You can use the `civitai-links <Sub Command: civitai-links_>`_ sub-command to fe
 links from a CivitAI model page. You may also use this sub-command in the form of the config
 directive ``\civitai_links`` from a config file or the Console UI.
 
-You can also `(Right Click) -> Copy Link Address` on a CivitAI models download link to get the necessary URL.
+You can also `(Right Click) -> Copy Link Address` on a CivitAI model's download link to get the necessary URL.
 
 Model files downloaded to the web cache are kept by default. Every other cached file
 expires after 12 hours. You can change this in the section `File Cache Control`_
 
 If you set the environmental variable ``CIVIT_AI_TOKEN``, your token will be appended to
-CivitAI API links automatically, this example appends it manually.
+CivitAI API links automatically. This example appends it manually.
 
 .. code-block:: bash
 
@@ -14650,12 +14935,12 @@ as well, whenever single file loads are supported by the argument.
 Specifying Generation Batch Size
 ================================
 
-Multiple image variations from the same seed can be produce on a GPU simultaneously
+Multiple image variations from the same seed can be produced on a GPU simultaneously
 using the ``--batch-size`` option of dgenerate. This can be used in combination with
 ``--batch-grid-size`` to output image grids if desired.
 
 When not writing to image grids the files in the batch will be written to disk
-with the suffix ``_image_N`` where N is index of the image in the batch of images
+with the suffix ``_image_N`` where ``N`` is the index of the image in the batch of images
 that were generated.
 
 When producing an animation, you can either write ``N`` animation output files
@@ -14705,7 +14990,7 @@ Here is an example of ``img2img`` usage:
     --inference-steps 30 \
     --guidance-scales 8 \
     --image-seeds "images: examples/media/earth.jpg, examples/media/mountain.png;1024" \
-    --batch-size 4
+    --batch-size 4 \
     --image-seed-strengths 0.9 \
     --vae-tiling  \
     --vae-slicing \
@@ -14735,7 +15020,7 @@ And an ``inpainting`` example:
     dgenerate sd2-community/stable-diffusion-2-inpainting \
     --inference-steps 30 \
     --guidance-scales 8 \
-    --image-seeds "images: ../../media/dog-on-bench.png, ../../media/beach.jpg;mask=../../media/dog-on-bench-mask.png;resize=1024;aspect=False" \
+    --image-seeds "images: examples/media/dog-on-bench.png, examples/media/beach.jpg;mask=examples/media/dog-on-bench-mask.png;resize=1024;aspect=False" \
     --image-seed-strengths 1 \
     --vae-tiling \
     --vae-slicing \
@@ -14746,8 +15031,10 @@ And an ``inpainting`` example:
 
 In the case of Stable Cascade, this syntax results in multiple images being passed to Stable Cascade
 as an image/style prompt, and does not result in multiple outputs or batching behavior.
-
 This Stable Cascade functionality is demonstrated in the example config: `examples/stablecascade/img2img/multiple-inputs-config.dgen <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/stablecascade/img2img/multiple-inputs-config.dgen>`_
+
+Models that use image seeds as reference images, such as ``--model-type flux2`` and ``qwen-image-edit``,
+also use all of the images for one generation when no inpaint mask is given.
 
 Image Processors
 ================
@@ -14757,7 +15044,7 @@ through the use of the arguments ``--seed-image-processors``, ``--mask-image-pro
 ``--control-image-processors``, ``--last-frame-image-processors``, ``--reference-image-processors``,
 ``--adapter-image-processors``, ``--wan-pose-image-processors``, ``--wan-face-image-processors``,
 ``--wan-driving-image-processors``, and ``--wan-background-image-processors``. In addition, dgenerate's output can be post processed with the
-used of the ``--post-processors`` argument, which is useful for using the ``upscaler`` processor.
+use of the ``--post-processors`` argument, which is useful for using the ``upscaler`` processor.
 An important note about ``--post-processors`` is that post processing occurs before any image grid
 rendering is performed when ``--batch-grid-size`` is specified with a ``--batch-size`` greater than one,
 meaning that the output images are processed with your processor before being put into a grid.
@@ -14830,7 +15117,7 @@ in the `Writing Plugins`_ section.
 Image processor arguments
 -------------------------
 
-All processors posses the arguments: ``output-file`` and  ``output-overwrite``.
+All processors possess the arguments: ``output-file``, ``output-overwrite``, and ``auth-token``.
 
 The ``output-file`` argument can be used to write the processed image to a specific file, if multiple
 processing steps occur such as when rendering an animation or multiple generation steps, a numbered suffix
@@ -14838,8 +15125,11 @@ will be appended to this filename. Note that an output file will only be produce
 processor actually modifies an input image in some way. This can be useful for debugging an image that
 is being fed into diffusion or a ControlNet.
 
-The ``output-overwrite`` is a boolean argument can be used to tell the processor that you do not want numbered
-suffixes to be generated for ``output-file`` and to simply overwrite it.
+The ``output-overwrite`` argument is a boolean argument that can be used to tell the processor that you do not
+want numbered suffixes to be generated for ``output-file`` and to simply overwrite it.
+
+The ``auth-token`` argument is a Hugging Face token used when the processor downloads a model, it defaults
+to the value of ``--auth-token``.
 
 Some processors inherit the arguments: ``device``, and ``model-offload``.
 
@@ -14897,13 +15187,14 @@ Multiple controlnet images, and input image batching
 -----------------------------------------------------
 
 
-Each ``--*-image-processors`` option has a special additional syntax, which is used to
+The ``--*-image-processors`` options have a special additional syntax, which is used to
 describe which processor or processor chain is affecting which input image in an
-``--image-seeds`` specification.
+``--image-seeds`` specification. The exceptions are ``--last-frame-image-processors`` and the
+``--wan-*-image-processors`` options, which only accept one chain.
 
-For instance if you have multiple control guidance images, and multiple controlnets which are going
+For instance, if you have multiple control guidance images, and multiple controlnets which are going
 to use those images, or frames etc. and you want to process each guidance image with a separate
-processor OR processor chain. You can specify how each image is processed by delimiting the
+processor OR processor chain, you can specify how each image is processed by delimiting the
 processor specification groups with + (the plus symbol)
 
 Like this:
@@ -14932,7 +15223,7 @@ In the case that you would only like the second image affected:
 The plus symbol effectively creates a NULL processor as the first entry in the example above.
 
 When multiple guidance images are present, it is a syntax error to specify more processor chains
-than control guidance images.  Specifying less processor chains simply means that the trailing
+than control guidance images.  Specifying fewer processor chains simply means that the trailing
 guidance images will not be processed, you can avoid processing leading guidance images
 with the mechanism described above.
 
@@ -14986,14 +15277,14 @@ syntax described in: `Batching Input Images and Inpaint Masks`_
 Latents Processors
 ==================
 
-Latents processor operate on the latent space representation of images in diffusion models.
+Latents processors operate on the latent space representation of images in diffusion models.
 Unlike image processors which work with pixel data, latents processors manipulate the compressed, abstract representation
 that diffusion models use internally. These processors are particularly useful when working with dgenerate's latents
 interchange functionality.
 
 dgenerate supports three main ways to use latents processors:
 
-The argument ``--latents-processors`` which processes latents when using raw latent input through ``--image-seeds "latents: ..."`` or ``img2img.png;latents ...`` syntax.
+The argument ``--latents-processors`` which processes latents when using raw latent input through ``--image-seeds "latents: ..."`` or ``img2img.png;latents= ...`` syntax.
 
 The argument  ``--img2img-latents-processors`` which processes latents during img2img generation when using latents input as img2img data, e.g. ``--image-seeds latents.pt``
 
@@ -15058,7 +15349,7 @@ decoding as a starting point for inference.
 
     dgenerate sd2-community/stable-diffusion-2 \
     --image-seeds "fully_denoised_img2img.pt;latents=partially_denoised.pt" \
-    --img2img-latents-processors "noise;timestep=50;seed=42"
+    --img2img-latents-processors "noise;timestep=50;seed=42" \
     --latents-processors "scale;factor=1.5" \
     --denoising-start 0.8
 
@@ -15079,7 +15370,7 @@ the + delimiter, just like image processors:
 .. code-block:: bash
 
      dgenerate sd2-community/stable-diffusion-2 \
-    --image-seeds "latents: latents1.pt, latents: latents2.pt" \
+    --image-seeds "latents: latents1.pt, latents2.pt" \
     --latents-processors "scale;factor=1.5" + "noise;timestep=30"
 
 
@@ -15187,6 +15478,9 @@ The ``interposer`` supports several conversions, described in its help output:
         being used, instead of them being moved back to the CPU after each invocation. Enabling this may help save
         VRAM when using a latents processor but will impact rendering speed with multiple inputs / outputs.
     
+        The "auth-token" argument is a Hugging Face token used when this processor downloads a model. It defaults
+        to --auth-token.
+    
     ==============================================================================================================
 
 Sub Commands
@@ -15231,7 +15525,7 @@ The help output of ``image-process`` is as follows:
     
     positional arguments:
       input
-            Input file paths, may be a static images or animated files supported by dgenerate. URLs will be
+            Input file paths, may be static images or animated files supported by dgenerate. URLs will be
             downloaded.
             -----------
     
@@ -15252,11 +15546,12 @@ The help output of ``image-process`` is as follows:
             exist. If you do not specify output files, the output file will be placed next to the input file
             with the added suffix '_processed_N' unless --output-overwrite is specified, in that case it will be
             overwritten. If you specify multiple input files and output files, you must specify an output file
-            for every input file, or a directory (indicated with a trailing directory seperator character, for
-            example "my_dir/" or "my_dir\" if the directory does not exist yet). Failure to specify an output
-            file with a URL as an input is considered an error. Supported file extensions for image output are
-            equal to those listed under --frame-format.
-            -------------------------------------------
+            for every input file, or a directory (indicated with a trailing directory separator character, for
+            example "my_dir/" or "my_dir\" if the directory does not exist yet). If the input is a URL and you
+            do not specify an output file, the output is written to the current directory, always with the
+            '_processed_N' suffix. Supported file extensions for image output are equal to those listed under
+            --frame-format.
+            ---------------
       -ff, --frame-format FRAME_FORMAT
             Image format for animation frames. Must be one of: avif, avifs, blp, bmp, dib, bufr, pcx, dds, ps,
             eps, gif, grib, h5, hdf, png, apng, jp2, j2k, jpc, jpf, jpx, j2c, icns, ico, im, jfif, jpe, jpg,
@@ -15280,8 +15575,8 @@ The help output of ``image-process`` is as follows:
             ----------
       -d, --device DEVICE
             Processing device, for example "cuda", "cuda:1". Or "mps" on MacOS. "xpu" is available for intel
-            devices and also supports device indices. (default: cuda, mps on MacOS)
-            -----------------------------------------------------------------------
+            devices and also supports device indices. (default: the first available of cuda, xpu, mps, cpu)
+            -----------------------------------------------------------------------------------------------
       -fs, --frame-start FRAME_NUMBER
             Starting frame slice point for animated files (zero-indexed), the specified frame will be included.
             (default: 0)
@@ -15311,8 +15606,8 @@ Overview of specifying ``image-process`` inputs and outputs
     # Overview of specifying outputs, image-process can do simple operations
     # like resizing images and forcing image alignment with --align, without the
     # need to specify any other processing operations with --processors. Running
-    # image-process on an image with no other arguments simply aligns it to 8 pixels,
-    # given the defaults for its command line arguments
+    # image-process on an image with no other arguments writes a copy at the same
+    # size, because --align defaults to 1, meaning no alignment
 
     # More file formats than .png are supported for static image output, all
     # extensions mentioned in the image-process --help documentation for --frame-format
@@ -15417,7 +15712,7 @@ Output from the above example:
     Models at: https://civitai.com/models/122822?modelVersionId=133832
     ==================================================================
 
-    CCXL (Model): https://civitai.com/api/download/models/133832?format=SafeTensor&size=full&fp=fp16
+    CCXL (Model): https://civitai.com/api/download/models/133832?fileId=97637&format=SafeTensor&size=full&fp=fp16
 
 
 Sub Command: auto1111-metadata
@@ -15426,7 +15721,7 @@ Sub Command: auto1111-metadata
 The ``auto1111-metadata`` sub-command can be used to add Automatic1111 style metadata to an image
 generated by dgenerate.
 
-This same metadata can be added automatically when generating  images using the dgenerate
+This same metadata can be added automatically when generating images using the dgenerate
 option ``--output-auto1111-metadata``.
 
 You must use the dgenerate options ``--output-configs`` or ``--output-metadata`` for this to work.
@@ -15441,7 +15736,7 @@ This sub-command supports PNG and JPEG files only.
 
 This sub-command also exists as the config directive: ``\auto1111_metadata``.
 
-The help output of ``image-process`` is as follows:
+The help output of ``auto1111-metadata`` is as follows:
 
 .. code-block:: text
 
@@ -15460,9 +15755,9 @@ The help output of ``image-process`` is as follows:
     This tool is most applicable for generations involving single file checkpoints and sub-models, such as VAEs,
     LoRAs, ControlNets, and Textual Inversions.
     
-    If direct links to models are provided in the config (such as CivitAI links), they will searched for in the
-    dgenerate web cache, and if they are not found there they will be downloaded to the web cache so they can be
-    hashed.
+    If direct links to models are provided in the config (such as CivitAI links), they will be searched for in
+    the dgenerate web cache, and if they are not found there they will be downloaded to the web cache so they
+    can be hashed.
     
     positional arguments:
       image
@@ -15511,11 +15806,11 @@ Example of using the ``auto1111-metadata`` sub-command with ``--output-metadata`
 
     # Make a copy of the image, with Automatic1111 metadata added to it
 
-    dgenerate --sub-command auto1111-metadata output\s_0_g_5-0_i_30_cs_0_step_1.png --output image_with_auto1111_metadata.png
+    dgenerate --sub-command auto1111-metadata output/s_0_g_5-0_i_30_cs_0_step_1.png --output image_with_auto1111_metadata.png
 
-    # Overwrite the image, dgenerates original metadata (the config) will be lost
+    # Overwrite the image, dgenerate's original metadata (the config) will be lost
 
-    dgenerate --sub-command auto1111-metadata output\s_0_g_5-0_i_30_cs_0_step_1.png
+    dgenerate --sub-command auto1111-metadata output/s_0_g_5-0_i_30_cs_0_step_1.png
 
 
 You can also use the output from ``--output-configs`` for this task
@@ -15539,11 +15834,11 @@ You can also use the output from ``--output-configs`` for this task
 
     # Make a copy of the image, with Automatic1111 metadata added to it
 
-    dgenerate --sub-command auto1111-metadata output\s_0_g_5-0_i_30_cs_0_step_1.png --config output\s_0_g_5-0_i_30_cs_0_step_1.dgen --output image_with_auto1111_metadata.png
+    dgenerate --sub-command auto1111-metadata output/s_0_g_5-0_i_30_cs_0_step_1.png --config output/s_0_g_5-0_i_30_cs_0_step_1.dgen --output image_with_auto1111_metadata.png
 
-    # Overwrite the image, dgenerates original metadata (the config) will be lost
+    # Overwrite the image, dgenerate's original metadata (the config) will be lost
 
-    dgenerate --sub-command auto1111-metadata output\s_0_g_5-0_i_30_cs_0_step_1.png --config output\s_0_g_5-0_i_30_cs_0_step_1.dgen
+    dgenerate --sub-command auto1111-metadata output/s_0_g_5-0_i_30_cs_0_step_1.png --config output/s_0_g_5-0_i_30_cs_0_step_1.dgen
 
 
 
@@ -15611,13 +15906,15 @@ The help output of ``to-diffusers`` is as follows:
             Model subfolder, if loading from Hugging Face hub.
             --------------------------------------------------
       -t, --dtypes [DTYPES ...]
-            Model dtypes to generate, this generates variants, such as "fp16", you may specify up to 2 values.
-            Accepted values are: float16, and float32. By default only the 32 bit variant is saved if you do not
-            specify this argument, if you want both variants you must specify both dtypes simultaneously.
-            ---------------------------------------------------------------------------------------------
+            Model dtypes to generate, you may specify up to 2 values. Accepted values are: float16, and float32.
+            The float16 weights are saved as the "fp16" variant, load them with --variant fp16. The float32
+            weights have no variant name. If you want both in the output directory you must specify both dtypes
+            simultaneously. If you do not specify this argument, one set of weights with no variant name is
+            saved, in the dtype that dgenerate selects for the model with --dtype auto.
+            ---------------------------------------------------------------------------
       -olc, --original-config ORIGINAL_CONFIG
-            Original LDM config (.yaml) file.
-            ---------------------------------
+            Original LDM config (.yaml) file, for a single file checkpoint.
+            ---------------------------------------------------------------
       -atk, --auth-token AUTH_TOKEN
             Optional Hugging Face authentication token value.
             -------------------------------------------------
@@ -15711,7 +16008,7 @@ INT8. ``gguf`` writes every quantized GGUF type. It leaves out ``F16``,
 leaves out ``float16`` and ``float32``. Ask for the plain formats by name.
 
 Files keep the tensor names of the component they came from, unless ``--comfy``
-is set. ``--comfy`` writes the names ComfyUI and ComfyUI-GGUF load. That covers
+or ``--llama`` is set. ``--comfy`` writes the names ComfyUI and ComfyUI-GGUF load. That covers
 FLUX.1, SD 1.5, SDXL, SD3, Wan, Qwen-Image, MiniMax-H3 video and image, and
 LTX-Video, plus safetensors quants of FLUX.2, FLUX.3, Z-Image, LTX-2, Krea 2,
 Hunyuan-DiT, HunyuanVideo 1.5, HunyuanImage 2.1, Kandinsky 5, and Stable
@@ -15726,7 +16023,7 @@ write one GGUF format per folder when the model has a vision tower. CLIP is
 written as safetensors, which is what Comfy's CLIP loader reads.
 ComfyUI-GGUF has no architecture for FLUX.2, FLUX.3, Z-Image, LTX-2, Krea 2,
 Hunyuan-DiT, HunyuanVideo 1.5, HunyuanImage 2.1, Kandinsky 5, Stable Cascade,
-CLIP, or Gemma 4, so those GGUF files are refused. Those files are named like
+CLIP, or Gemma 4, so those GGUF files are refused. ``--comfy`` files are named like
 ``transformer-Q4_K-comfy.gguf``. A component with no key map is an error, so
 the command does not write a file Comfy cannot load.
 
@@ -15740,10 +16037,11 @@ tower stays a Qwen3-VL mmproj. A Llama whose head counts are not the
 32 and 8 ComfyUI-GGUF hardcodes is included. Files are named like
 ``text_encoder-Q4_K-llama.gguf``. ``--llama`` and ``--comfy`` cannot be used
 together, and ``--llama`` applies to GGUF formats. When ``config.json`` is
-beside the weights, the file stores the llama.cpp hyperparameters. A BPE
-``tokenizer.json`` (or ``vocab.json`` and ``merges.txt``) and
-``chat_template.json`` are stored too, from that folder or from the sibling
-``tokenizer`` folder. A tied embedding is also written as ``output.weight``.
+beside the weights, the file stores the llama.cpp hyperparameters. The
+tokenizer vocabulary and the chat template are stored too, from that folder or
+from the sibling ``tokenizer`` folder (``tokenizer_2`` for ``text_encoder_2``). The vocabulary is read from a
+SentencePiece ``tokenizer.model`` or ``spiece.model``, a BPE or Unigram
+``tokenizer.json``, or ``vocab.json`` and ``merges.txt``. A tied embedding is also written as ``output.weight``.
 dgenerate loads either layout: a Llama or Mistral file written without
 ``--llama`` keeps Hugging Face query and key order, and a ``--llama`` file
 is restored on load.
@@ -15910,23 +16208,25 @@ The help output of ``quantize`` is as follows:
             -------------------------------------------
       --comfy
             Write ComfyUI tensor names, so ComfyUI and ComfyUI-GGUF can load the files. Diffusion models:
-            FLUX.1, SD1, SDXL, SD3, Wan, Qwen-Image, and MiniMax-H3 video and image, and LTX-Video. FLUX.2,
-            FLUX.3, Z-Image, LTX-2, Krea 2, Hunyuan-DiT, HunyuanVideo 1.5, HunyuanImage 2.1, Kandinsky 5, and
-            Stable Cascade are safetensors, because ComfyUI-GGUF has no architecture for them. MiniMax-H3 video
+            FLUX.1, SD1, SDXL, SD3, Wan, Qwen-Image, MiniMax-H3 video and image, and LTX-Video. FLUX.2, FLUX.3,
+            Z-Image, LTX-2, Krea 2, Hunyuan-DiT, HunyuanVideo 1.5, HunyuanImage 2.1, Kandinsky 5, and Stable
+            Cascade are safetensors only, because ComfyUI-GGUF has no architecture for them. MiniMax-H3 video
             uses --subfolders transformer (text and keyframes) or transformer_ref (references). MiniMax-H3-Image
             transformer is already Comfy names; transformer_diffusers is the Diffusers copy. GGUF text encoders:
-            T5, UMT5, Llama 3 / Mistral, Qwen2, Qwen3, and Gemma 3. A Qwen2-VL vision tower is written as mmproj
-            beside the text encoder. CLIP is safetensors. Files are named like transformer-Q4_K-comfy.gguf. A
-            component with no key map is an error.
-            --------------------------------------
+            T5, UMT5, Llama 3 / Mistral, Qwen2, Qwen3, and Gemma 3. T5Gemma2 has no ComfyUI-GGUF architecture. A
+            GGUF of it is written without --comfy and keeps the Hugging Face names, including the vision tower.
+            A Qwen2-VL vision tower is written as mmproj beside the text encoder. CLIP is safetensors. Files are
+            named like transformer-Q4_K-comfy.gguf. A component with no key map is an error.
+            --------------------------------------------------------------------------------
       --llama
             Write llama.cpp tensor names, the layout Unsloth text-encoder GGUFs use and dgenerate loads. T5,
-            UMT5, Llama, Qwen, and Gemma, including Gemma 4. A full Gemma 4 model, such as the LTX-2.5 prompt
-            enhancer, writes its vision and audio towers as a CLIP mmproj (gemma4v and gemma4a) beside the
-            language file. Qwen3.5, including the FLUX.3 prompt upsampler, is written as qwen35. Its vision
-            tower stays a Qwen3-VL mmproj. A Llama whose head counts are not 32 and 8 is included. Files are
-            named like text_encoder-Q4_K-llama.gguf. Cannot be combined with --comfy.
-            -------------------------------------------------------------------------
+            UMT5, Llama, Qwen, and Gemma, including Gemma 4. T5Gemma2 has no llama.cpp tensor map. Write it
+            without --llama. A full Gemma 4 model, such as the LTX-2.5 prompt enhancer, writes its vision and
+            audio towers as a CLIP mmproj (gemma4v and gemma4a) beside the language file. Qwen3.5, including the
+            FLUX.3 prompt upsampler, is written as qwen35. Its vision tower stays a Qwen3-VL mmproj. A Llama
+            whose head counts are not 32 and 8 is included. Files are named like text_encoder-Q4_K-llama.gguf.
+            Cannot be combined with --comfy.
+            --------------------------------
       -o, --output OUTPUT
             Directory to write. Files are named like transformer-Q4_K.gguf, transformer-F16.gguf,
             transformer-F16-comfy.gguf, text_encoder-F16-llama.gguf, text_encoder-float8_e4m3fn.safetensors, or
@@ -15996,7 +16296,7 @@ The help output of ``quantize`` is as follows:
 Sub Command: prompt-upscale
 ---------------------------
 
-The ``prompt-upscale`` sub-command can be use to run on prompt texts without invoking image generation.
+The ``prompt-upscale`` sub-command can be used to run prompt upscalers on prompt text without invoking image generation.
 
 See: `Prompt Upscaling`_ for more information about prompt upscaling plugins.
 
@@ -16010,7 +16310,7 @@ Prompts can be written to a file or printed to stdout, and in the case of the co
 they can also be written to a config template variable as a python list.
 
 A comprehensive example of the ``\prompt_upscale`` config directive which might be helpful for understanding
-this sub-commands functionality is available in the `examples folder <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/config_directives/prompt_upscale/prompt-upscale-directive-config.dgen>`_.
+this sub-command's functionality is available in the `examples folder <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/config_directives/prompt_upscale/prompt-upscale-directive-config.dgen>`_.
 
 .. code-block:: text
 
@@ -16024,7 +16324,7 @@ this sub-commands functionality is available in the `examples folder <https://gi
     --prompts \
     "a cat sitting on a bench in a park" \
     "a dog sitting on a bench in a park" \
-    --upscaler magicprompt;variations=10 -of yaml
+    --upscaler "magicprompt;variations=10" -of yaml
 
 The help output of ``prompt-upscale`` is as follows:
 
@@ -16052,11 +16352,11 @@ The help output of ``prompt-upscale`` is as follows:
             Acceleration device to use for prompt upscalers that support acceleration. Defaults to: cuda
             --------------------------------------------------------------------------------------------
       -of, --output-format OUTPUT_FORMAT
-            Output format. defaults to "text", can be: "text", "json", "toml", "yaml".
+            Output format. Defaults to "text", can be: "text", "json", "toml", "yaml".
             --------------------------------------------------------------------------
       -o, --output OUTPUT
-            Output file path. default to printing to stdout.
-            ------------------------------------------------
+            Output file path. Defaults to printing to stdout.
+            -------------------------------------------------
       -q, --quote QUOTE
             Quoting method when --output-format is "text", defaults to "none". May be one of: none (raw
             strings), shell (shlex.quote), dgenerate (dgenerate config shell syntax). If you are generating
@@ -16099,16 +16399,16 @@ below. A path to some other file is rejected. Each embedding model has an index
 packaged with dgenerate, so an install does not need the examples directory to
 retrieve documentation.
 
-Supported ``--model`` values are every non-BF16 quant of Unsloth's Qwen 3.8 27B
+Supported ``--model`` values are these quants of Unsloth's Qwen 3.8 27B
 chat GGUF, smallest download first. The default is
 ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q2_K_XL.gguf``. GPU labels are a rough
 fit (file size plus room for context).
 
 * ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ1_S.gguf`` (6.2 GB, Qwen 3.8, 8 GB GPUs)
 * ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ1_M.gguf`` (6.7 GB, Qwen 3.8, 8 GB GPUs)
-* ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ2_XXS.gguf`` (7.3 GB, Qwen 3.8, 8 GB GPUs)
+* ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ2_XXS.gguf`` (7.2 GB, Qwen 3.8, 8 GB GPUs)
 * ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ2_S.gguf`` (8.4 GB, Qwen 3.8, 12 GB GPUs)
-* ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q2_K_XL.gguf`` (9.8 GB, Qwen 3.8, 12 GB GPUs, default)
+* ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q2_K_XL.gguf`` (9.9 GB, Qwen 3.8, 12 GB GPUs, default)
 * ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ3_XXS.gguf`` (10.9 GB, Qwen 3.8, 12 GB GPUs)
 * ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ3_S.gguf`` (12.0 GB, Qwen 3.8, 16 GB GPUs)
 * ``unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q3_K_XL.gguf`` (13.1 GB, Qwen 3.8, 16 GB GPUs)
@@ -16244,9 +16544,9 @@ The help output of ``assistant`` is as follows:
             
             unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ1_S.gguf (6.2 GB, Qwen 3.8, 8 GB GPUs)
             unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ1_M.gguf (6.7 GB, Qwen 3.8, 8 GB GPUs)
-            unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ2_XXS.gguf (7.3 GB, Qwen 3.8, 8 GB GPUs)
+            unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ2_XXS.gguf (7.2 GB, Qwen 3.8, 8 GB GPUs)
             unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ2_S.gguf (8.4 GB, Qwen 3.8, 12 GB GPUs)
-            unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q2_K_XL.gguf (9.8 GB, Qwen 3.8, 12 GB GPUs, default)
+            unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q2_K_XL.gguf (9.9 GB, Qwen 3.8, 12 GB GPUs, default)
             unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ3_XXS.gguf (10.9 GB, Qwen 3.8, 12 GB GPUs)
             unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-IQ3_S.gguf (12.0 GB, Qwen 3.8, 16 GB GPUs)
             unsloth/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q3_K_XL.gguf (13.1 GB, Qwen 3.8, 16 GB GPUs)
@@ -16369,8 +16669,8 @@ is nothing to download for those. GGUF linears unpack with Triton on CUDA, ROCm,
 and XPU. Apple Metal downloads the MLX quant kernel. AMD ROCm downloads the
 AITER kernel.
 
-The network installer runs this after a new install. An older dgenerate that
-does not provide the subcommand skips the step.
+The network installer runs this after a new install. It skips the step when the
+installed dgenerate is an older version without this sub-command.
 
 If the Hub cannot be reached, the command prints ``Cannot download platform
 specific quant kernels, you are not online.`` and exits with status 1.
@@ -16411,8 +16711,8 @@ The default script keeps the config interpreter's line numbers and error text.
 is easier to read and edit. ``--format`` wraps long lists and calls and leaves
 a blank line between invocations. Config comments are left out. ``--comments``
 keeps comments on their own line and comments at the end of a line. A syntax
-error in the config stops translation. Both modes run the config. Neither mode
-loads a diffusion model while translating it.
+error in the config stops translation. A script from either mode runs the config.
+Translating the config does not load a diffusion model.
 
 The config is a path to a ``.dgen`` file. ``--stdin`` reads the config from
 stdin instead. The script is printed to stdout. ``-o`` / ``--output`` writes
@@ -16470,11 +16770,11 @@ The help output of ``transpile`` is as follows:
 Upscaling Images
 ================
 
-dgenerate implements four different methods of upscaling images, animated images, or video.
+dgenerate implements three different methods of upscaling images, animated images, or video.
 
 Upscaling with the Stable Diffusion based x2 and x4 upscalers from the `diffusers <https://github.com/huggingface/diffusers>`_ library.
 
-With the ``upscale`` image processor, which is compatible with torch models implemented in the `spandrel <spandrel_>`_ library.
+With the ``upscaler`` image processor, which is compatible with torch models implemented in the `spandrel <spandrel_>`_ library.
 
 And with the ``upscaler-ncnn`` image processor, which implements upscaling with generic NCNN upscaling models using the `ncnn <ncnn_>`_ library.
 
@@ -16532,7 +16832,7 @@ input images via the other options mentioned in `Image Processors`_ such as ``--
 
 The ``upscaler`` image processor can make use of URLs or files on disk.
 
-In this example we reference a link to the SwinIR x4 upscaler from the creators github release.
+In this example we reference a link to the SwinIR x4 upscaler from the creator's GitHub release.
 
 This uses the upscaler to upscale the output image by x4 producing an image that is 4096x4096
 
@@ -16564,7 +16864,7 @@ will work with any named image processor implemented by dgenerate.
 
     # print the help output of the sub command "image-process"
     # the image-process sub-command can process multiple files and do
-    # and several other things, it is worth reading :)
+    # several other things, it is worth reading :)
 
     dgenerate --sub-command image-process --help
 
@@ -16584,9 +16884,8 @@ help documentation from the above command.
 Upscaling with NCNN Upscaler Models
 -----------------------------------
 
-The ``upscaler-ncnn`` image processor will be available if you have manually installed dgenerate
-with the ``[ncnn]`` extra, or if you are using dgenerate from the packaged windows installer or portable
-windows install zip from the releases page.
+The ``upscaler-ncnn`` image processor will be available if you have installed dgenerate
+with the ``[ncnn]`` extra, either manually or by selecting that extra in the network installer.
 
 NCNN can use Vulkan for hardware accelerated inference and is also heavily optimized
 for CPU use if needed.
@@ -16594,13 +16893,13 @@ for CPU use if needed.
 When using the ``upscaler-ncnn`` processor, you must specify both the ``model`` and ``param`` arguments,
 these refer to the ``model.bin`` and ``model.param`` file associated with the model.
 
-These arguments may be a path to a file on disk or a hard link to a downloadable model in raw form.
+These arguments may be a path to a file on disk or a direct link to a downloadable model in raw form.
 
 This upscaler utilizes the same tiling algorithm as the ``upscaler`` image processor
 and features the same ``tile`` and ``overlap`` arguments, albeit with slightly different
 defaults and constraints.  The ``tile`` argument may not exceed 400 pixels and defaults
-to the max value of 400. Tiling can be disabled for input images under 400 pixels by
-passing ``tile=0``.
+to the max value of 400. Tiling can be disabled for input images no larger than
+400 pixels in both dimensions by passing ``tile=0``.
 
 By default the ``upscaler-ncnn`` processor does not run on the GPU, you must
 enable this with the ``use-gpu`` argument.
@@ -16691,8 +16990,9 @@ into the image. It requires the ``facexlib`` package (included in a normal
 dgenerate install).
 
 Restoration weights are Spandrel ``FaceSR`` models. GFPGAN (v1.2 through v1.4),
-CodeFormer (with the ``spandrel_extra_arches`` extra), and RestoreFormer are
-supported. Pass a local path or HTTP/HTTPS URL to the ``model`` argument.
+CodeFormer (through the ``spandrel_extra_arches`` package, also included in a
+normal dgenerate install), and RestoreFormer are supported. Pass a local path or
+HTTP/HTTPS URL to the ``model`` argument.
 
 Use ``face-restore`` in ``--post-processors`` or any ``--*-image-processors``
 option, or run it on files with ``--sub-command image-process`` or the
@@ -16732,14 +17032,16 @@ Use ``--image-processor-help face-restore`` for the full argument list:
         For example:
         "face-restore;model=https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
     
-        Chain after Real-ESRGAN in "--post-processors", for example:
-        "upscaler;model=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth,face-restore;model=https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
+        Chain after Real-ESRGAN by giving "--post-processors" two values, for example:
+        "upscaler;model=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth"
+        "face-restore;model=https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
     
         The "fidelity" argument controls CodeFormer from 0 (quality) to 1 (fidelity to the original face). It is
         ignored for GFPGAN and RestoreFormer.
     
-        Face restoration models often do not support half precision; when "dtype" is "float16" and the
-        architecture rejects it, "float32" is used instead.
+        The "dtype" argument may be "float32" (default), "float16", or "bfloat16". Face restoration models often
+        do not support half precision; when the architecture does not support the requested "dtype", "float32" is
+        used instead.
     
         The "detector-device" argument may run RetinaFace on a different device than the restoration model
         ("device").
@@ -16757,7 +17059,7 @@ Use ``--image-processor-help face-restore`` for the full argument list:
         The "pre-resize" argument controls whether restoration runs before or after dgenerate resizes the image
         (default: after).
     
-        Example: "face-restore;model=GFPGANv1.4.pth;fidelity=0.7;detector=retinaface_resnet50;dtype=float32"
+        Example: "face-restore;model=codeformer.pth;fidelity=0.7;detector=retinaface_resnet50;dtype=float32"
     
         The "device" argument can be used to set the device the processor will run on, for example: cpu, cuda,
         cuda:1. If you are using this image processor as a preprocess or postprocess step for dgenerate, or with
@@ -16876,12 +17178,12 @@ Currently adetailer supports these model types:
     * ``--model-type qwen-image-edit``
 
 
-In effect, adetailer is supported by pipelines that have an inpaint class.
-DeepFloyd, full Flux.2, Flux.2 Klein KV, Z-Image Omni, Qwen-Image Layered,
-and Qwen edit-plus do not. Qwen guidance in the adetailer processor is true
+Full Flux.2, Flux.2 Klein KV, Z-Image Omni, Qwen-Image Layered, and Qwen
+edit-plus are not supported because they have no inpaint pipeline. DeepFloyd
+is not supported either. Qwen guidance in the adetailer processor is true
 CFG, the same value as ``--guidance-scales``. Flux.2 Klein has no negative
-prompt. A detection crop on these flow models is aligned to a multiple of 16
-before the inpaint call.
+prompt. With Flux.2 Klein, Z-Image, and Qwen-Image models, a detection crop is
+aligned to a multiple of 16 before the inpaint call.
 
 dgenerate's adetailer implementation can be used to very selectively detail specific detections, the
 implementation includes features that allow using different prompts and settings on different faces / hands in
@@ -16892,7 +17194,7 @@ Adetailer Image Processor
 -------------------------
 
 The adetailer image processor can only be executed after an image has been generated with a diffusion pipeline,
-as it reuses the last executed pipelines modules to inpaint an image.
+as it reuses the last executed pipeline's modules to inpaint an image.
 
 It does not necessarily have to be used with ``--post-processors`` as long as a diffusion based image operation
 has taken place prior with a supported ``--model-type`` value involved.
@@ -16910,7 +17212,7 @@ for usage information.
 
     # quick example showing the adetailer post processor
     # applying detailing to (hopefully) a single face
-    # in a generate image, using bingsu's original
+    # in a generated image, using bingsu's original
     # adetailer YOLO models
 
     # note that any YOLO model can be used for
@@ -16944,9 +17246,9 @@ for usage information.
 
 
 Processor arguments such as ``index-filter`` can be used to only include certain detections
-on a per-detector basis. The detections have a deterministic order based on position, that
-mimics the order of english words on a page, i.e. from left to right, top to bottom, sorted
-by the top left corner of the detection area.
+on a per-detector basis. The detections have a deterministic order based on the top left
+corner of the detection area, they are sorted first from left to right, then from top to
+bottom, then by confidence (descending).
 
 The processor can be chained together with another adetailer processor definition to
 inpaint multiple types of objects in an image, or different detection indices separately.
@@ -17039,7 +17341,8 @@ adetailer processor help output below.
             output-overwrite: bool = False
             auth-token: str | None = None
     
-        adetailer, diffusion based post processor for SD1.5, SDXL, Kolors, SD3, and Flux
+        adetailer, diffusion based post processor for SD1.5, SD2, SDXL, Kolors, SD3, Flux, Flux.2 Klein, Z-Image,
+        Qwen-Image, and Qwen-Image Edit
     
         adetailer can detect features of your image and automatically generate an inpaint mask for them, such as
         faces, hands etc. and then re-run diffusion over those portions of the image using inpainting to enhance
@@ -17050,9 +17353,9 @@ adetailer processor help output below.
         invocation you must use --post-processors to use this image processor correctly. In dgenerate config
         script, you may use it anywhere, and the last executed diffusion pipeline will be reused for inpainting.
     
-        Inpainting will occur on the device used by the last executed diffusion pipeline unless the "device"
-        argument is specified, the detector model can be run on an alternate GPU if desired using the
-        "detector-device" argument, otherwise the detector will run on "device".
+        Inpainting will occur on the device specified by --device unless the "device" argument is specified. The
+        detector model can be run on an alternate GPU if desired using the "detector-device" argument, otherwise
+        the detector will run on "device".
     
         Example:
     
@@ -17090,9 +17393,6 @@ adetailer processor help output below.
     
         The "token" argument specifies your HuggingFace authentication token explicitly if needed.
     
-        The "local-files-only" argument specifies that dgenerate should not attempt to download any model files,
-        and to only look for them locally in the cache or otherwise.
-    
         The "seed" argument can be used to specify a specific seed for diffusion when performing inpainting on the
         input image.
     
@@ -17111,7 +17411,7 @@ adetailer processor help output below.
         supports PAG with --model-type sd and sdxl.
     
         The "pag-adaptive-scale" argument indicates the perturbed attention guidance adaptive scale, this enables
-        a PAG inpaint pipeline if supported. If the previously usee pipeline was a PAG pipeline, PAG is
+        a PAG inpaint pipeline if supported. If the previously used pipeline was a PAG pipeline, PAG is
         automatically enabled for inpainting if supported and this value defaults to 0.0 if not supplied. The
         adetailer processor supports PAG with --model-type sd and sdxl.
     
@@ -17143,14 +17443,13 @@ adetailer processor help output below.
     
             # List syntax is supported, you must quote
             # class names
-            index-filter=[0, "hand"]
+            class-filter=[0, "hand"]
     
-        The "index-filter" argument is a list values or a single value that indicates what YOLO detection indices
-        to keep, the index values start at zero. Detections are sorted by their top left bounding box coordinate
-        from left to right, top to bottom, by (confidence descending). The order of detections in the image is
-        identical to the reading order of words on a page (english). Inpainting will only be performed on the
-        specified detection indices, if no indices are specified, then inpainting will be performed on all
-        detections.
+        The "index-filter" argument is a list of values or a single value that indicates what YOLO detection
+        indices to keep, the index values start at zero. Detections are sorted by the top left corner of their
+        bounding box, first from left to right, then from top to bottom, then by confidence (descending).
+        Inpainting will only be performed on the specified detection indices, if no indices are specified, then
+        inpainting will be performed on all detections.
     
         Example "index-filter" values:
     
@@ -17181,17 +17480,18 @@ adetailer processor help output below.
         for specifying this value is identical to "detector-padding".
     
         The "mask-shape" argument indicates what mask shape adetailer should attempt to draw around a detected
-        feature, the default value is "rectangle". You may also specify "circle" to generate an ellipsoid shaped
-        mask, which might be helpful for achieving better blending.
+        feature, the default value is "rectangle". You may also specify "circle" to generate a circular mask that
+        fits inside the detection rectangle, which might be helpful for achieving better blending. "r" and "rect"
+        are short for "rectangle", "c" and "ellipse" mean the same as "circle".
     
         The "mask-blur" argument indicates the level of gaussian blur to apply to the generated inpaint mask,
-        which can help with smooth blending in of the inpainted feature
+        which can help with smooth blending in of the inpainted feature.
     
         The "mask-dilation" argument indicates the amount of dilation applied to the inpaint mask, see: cv2.dilate
     
         The "model-masks" argument indicates that masks generated by the model itself should be preferred over
         masks generated from the detection bounding box. If this is True, and the model itself returns mask data,
-        "mask-shape", "mask-padding", and "detector-padding" will all be ignored.
+        "mask-shape" and "detector-padding" will be ignored.
     
         The "confidence" argument can be used to adjust the confidence value for the YOLO detector model. Defaults
         to: 0.3
@@ -17241,7 +17541,7 @@ The secondary usage of adetailer with dgenerate is on arbitrary input images, th
 for editing existing images on disk or even the output of previous dgenerate invocations.
 
 You can also refine images with different models than the
-original generation, or with  different model types all together.
+original generation, or with different model types altogether.
 
 .. code-block:: jinja
 
@@ -17277,7 +17577,7 @@ original generation, or with  different model types all together.
 
     # we can for instance, use the combinatorial arguments of dgenerate
     # to make variations, and also run the SDXL refiner as a final step,
-    # where as with --post-processors, the SDXL refiner always runs before
+    # whereas with --post-processors, the SDXL refiner always runs before
     # adetailer
 
     # we can also choose any model type and model that we want to use with
@@ -17307,8 +17607,9 @@ original generation, or with  different model types all together.
     --prompts "image of emma watson; nsfw, blurry, disfigured"
 
 
-Almost all of the arguments of the ``adetailer`` image processor exist as URI arguments
-when specifying detectors with ``--adetailer-detectors`` including ``class-filter`` and ``index-filter``
+The detection, mask, and prompt arguments of the ``adetailer`` image processor also exist as URI arguments
+when specifying detectors with ``--adetailer-detectors``, including ``class-filter`` and ``index-filter``.
+The ``detector-device`` argument is named ``device`` in a detector URI.
 
 .. code-block:: jinja
 
@@ -17357,7 +17658,7 @@ The detection behavior mimics that of the ``adetailer`` image processor
 and adetailer pipeline mode.
 
 This processor also supports generating black and white masks from
-detections, in an identical way to the ``adetailer`` image processors
+detections, in an identical way to the ``adetailer`` image processor's
 internal inpaint mask generation, minus the gaussian blur and dilation
 steps, which can be applied using separate image processors and image
 processor chaining if desired.
@@ -17413,9 +17714,10 @@ processor chaining if desired.
         Crop Mode (crops=True):
     
         Returns a crop of one detection from the input image. When ``index-filter`` is set, the first matching
-        detection in reading order is used. Otherwise the largest detection by area is used. With
-        ``crop-all=True``, the crop box is expanded to cover every matching detection instead. With no detections,
-        a centered upper square of the image is returned. ``masks`` and ``crops`` cannot be used together.
+        detection is used, see ``index-filter`` for the order. Otherwise the largest detection by area is used.
+        With ``crop-all=True``, the crop box is expanded to cover every matching detection instead. With no
+        detections, a centered upper square of the image is returned. ``masks`` and ``crops`` cannot be used
+        together.
     
         -----
     
@@ -17433,9 +17735,6 @@ processor chaining if desired.
     
         The "token" argument specifies your HuggingFace authentication token explicitly if needed for accessing
         private repositories.
-    
-        The "local-files-only" argument specifies that dgenerate should not attempt to download any model files,
-        and to only look for them locally in the cache or otherwise.
     
         The "font-size" argument determines the size of the label text. If not specified, it will be automatically
         calculated based on the image dimensions.
@@ -17476,12 +17775,11 @@ processor chaining if desired.
             # class names
             class-filter=[0, "hand"]
     
-        The "index-filter" argument is a list values or a single value that indicates what YOLO detection indices
-        to keep, the index values start at zero. Detections are sorted by their top left bounding box coordinate
-        from left to right, top to bottom, by (confidence descending). The order of detections in the image is
-        identical to the reading order of words on a page (english). Processing will only be performed on the
-        specified detection indices, if no indices are specified, then processing will be performed on all
-        detections.
+        The "index-filter" argument is a list of values or a single value that indicates what YOLO detection
+        indices to keep, the index values start at zero. Detections are sorted by the top left corner of their
+        bounding box, first from left to right, then from top to bottom, then by confidence (descending).
+        Processing will only be performed on the specified detection indices, if no indices are specified, then
+        processing will be performed on all detections.
     
         Example "index-filter" values:
     
@@ -17544,7 +17842,9 @@ processor chaining if desired.
             10x20x30x40 (10px Left, 20px Top, 30px Right, 40px Bottom)
     
         The "mask-shape" argument indicates what mask shape should be drawn around a detected feature, the default
-        value is "rectangle". You may also specify "circle" to generate an ellipsoid shaped mask.
+        value is "rectangle". You may also specify "circle" to generate a circular mask that fits inside the
+        detection rectangle. "r" and "rect" are short for "rectangle", "c" and "ellipse" mean the same as
+        "circle".
     
         Note: When "model-masks" is True and the model returns mask data, the "detector-padding" and "mask-shape"
         arguments will be ignored as the model's own masks are used directly.
@@ -17647,9 +17947,6 @@ provided in the image preview pane context menu.
     
         You may exclude the `.pt` suffix if desired.
     
-        The "local-files-only" argument specifies that dgenerate should not attempt to download any model files,
-        and to only look for them locally in the cache or otherwise.
-    
         The "points" argument specifies point prompts as a list of coordinates. Each point can be specified as
         either:
     
@@ -17664,7 +17961,7 @@ provided in the image preview pane context menu.
         Note that for string format, comma is interchangeable and mixable with the character "x", as the quotes
         delimit the bounds of the point or box value.
     
-        lists / tuple literals may not contain space.
+        List and tuple literals may only contain spaces if you quote the entire processor URI.
     
         
         Examples:
@@ -17708,7 +18005,7 @@ provided in the image preview pane context menu.
         modifications to the mask.
     
         Note: You may use python tuple syntax as well as list syntax, additionally something such as:
-        (100,100),(100,100) will be interpreted as a tuple of of tuples, and: [100,100],[100,100] a tuple of
+        (100,100),(100,100) will be interpreted as a tuple of tuples, and: [100,100],[100,100] as a tuple of
         lists.
     
         The "font-size" argument determines the size of the label text. If not specified, it will be automatically
@@ -17754,7 +18051,7 @@ provided in the image preview pane context menu.
     
     ==============================================================================================================
 
-You can combine this processor with the ``crop`` and ``paste`` processor to perform
+You can combine this processor with the ``crop`` and ``paste`` processors to perform
 manual / interactive adetailer like editing.
 
 .. code-block:: jinja
@@ -17932,12 +18229,11 @@ The ``yolo-sam`` processor is especially valuable for:
             # class names
             class-filter=[0, "hand"]
     
-        The "index-filter" argument is a list values or a single value that indicates what YOLO detection indices
-        to keep, the index values start at zero. Detections are sorted by their top left bounding box coordinate
-        from left to right, top to bottom, by (confidence descending). The order of detections in the image is
-        identical to the reading order of words on a page (english). Processing will only be performed on the
-        specified detection indices, if no indices are specified, then processing will be performed on all
-        detections.
+        The "index-filter" argument is a list of values or a single value that indicates what YOLO detection
+        indices to keep, the index values start at zero. Detections are sorted by the top left corner of their
+        bounding box, first from left to right, then from top to bottom, then by confidence (descending).
+        Processing will only be performed on the specified detection indices, if no indices are specified, then
+        processing will be performed on all detections.
     
         Example "index-filter" values:
     
@@ -18013,7 +18309,7 @@ diffusion submodels, for instance, the unet/transformer, all text encoders,
 and controlnet models.
 
 It is also supported for certain plugins which utilize LLMs, such as the
-``magicprompt`` upscaler, and ``llm4gen`` prompt weighter.
+``magicprompt`` prompt upscaler, and ``llm4gen`` prompt weighter.
 
 Quantization in dgenerate is implemented through layer substitution, and
 can run as a pre-process on models as they are loaded into memory with
@@ -18046,15 +18342,16 @@ the quantization backend and settings, and applies the quantization
 pre-process to the unet/transformer, and all text encoders of the
 diffusion pipeline as it loads.
 
-When ``--loras`` and ``--quantizer`` are used together, affected static-pipeline
-components are fused without quantization and cached on disk before quantization.
-LTX and Wan cache only the LoRA-loadable components after fusing them without
-quantization. The first run loads the unquantized pipeline once; later runs reuse
-the cached components and quantize them as they load. ``--control-loras`` on Flux
-fuses into the transformer the same way. On SD and SDXL it fuses into a ControlNet
-cloned from the UNet; ``--quantizer`` still quantizes the UNet and the text
-encoders, and the clone stays full precision unless ``controlnet`` is listed in
-``--quantizer-map``.
+When ``--loras`` and ``--quantizer`` are used together, the LoRAs stay active on
+the quantized weights, and no fused copy is cached. Add ``--lora-disk-fuse`` to fuse
+them first: affected static-pipeline components are then fused without quantization
+and cached on disk before quantization. Video pipelines cache only the LoRA-loadable
+components after fusing them without quantization. The first run loads the unquantized
+pipeline once; later runs reuse the cached components and quantize them as they load.
+``--control-loras`` on Flux follows the same rule for the transformer. On SD and SDXL
+it fuses into a ControlNet cloned from the UNet, with or without ``--lora-disk-fuse``;
+``--quantizer`` still quantizes the UNet and the text encoders, and the clone stays
+full precision unless ``controlnet`` is listed in ``--quantizer-map``.
 
 You can control which sub modules of the diffusion pipeline get quantized
 by using the ``--quantizer-map`` argument, which accepts a list
@@ -18086,7 +18383,7 @@ This allows you to set specific quantization settings for sub-models individuall
 
 When specifying from the command line, this may require some sub-quoting depending
 on the shell, ``;`` is generally a special shell character, it is also used by
-dgenerate as a URI argument seperator.
+dgenerate as a URI argument separator.
 
 .. code-block:: bash
 
@@ -18148,6 +18445,7 @@ Leaving ``controlnet`` out of ``--quantizer-map`` keeps that clone in full preci
     --quantizer "bnb;bits=8" \
     --quantizer-map unet text_encoder text_encoder_2 controlnet \
     --control-nets "diffusers/controlnet-canny-sdxl-1.0" \
+    --image-seeds "control.png" \
     --inference-steps 30 \
     --guidance-scales 5 \
     --prompts "a cute cat"
@@ -18163,6 +18461,7 @@ Leaving ``controlnet`` out of ``--quantizer-map`` keeps that clone in full preci
     --dtype float16 \
     --variant fp16 \
     --control-nets 'diffusers/controlnet-canny-sdxl-1.0;quantizer="bnb;bits=4"' \
+    --image-seeds "control.png" \
     --inference-steps 30 \
     --guidance-scales 5 \
     --prompts "a cute cat"
@@ -18179,6 +18478,7 @@ Leaving ``controlnet`` out of ``--quantizer-map`` keeps that clone in full preci
     --variant fp16 \
     --quantizer "bnb;bits=8" \
     --control-nets "diffusers/controlnet-canny-sdxl-1.0" \
+    --image-seeds "control.png" \
     --inference-steps 30 \
     --guidance-scales 5 \
     --prompts "a cute cat"
@@ -18189,7 +18489,7 @@ and local directory paths. Single file ControlNet loads do not support quantizat
 Quantizer usage documentation can be obtained with ``--quantizer-help`` or the
 equivalent ``\quantizer_help`` config directive, you can use this argument or
 directive to list quantization backend names, when you supply backend names as
-arguments to this option, documentation will he listed for that backend. This
+arguments to this option, documentation will be listed for that backend. This
 covers the URI arguments and how they affect the quantization pre-process.
 
 The ``bitsandbytes`` backend documentation is as follows:
@@ -18212,7 +18512,7 @@ The ``bitsandbytes`` backend documentation is as follows:
     
         Example: bnb;bits=4;bits4-quant-type=nf4
     
-        The argument "bits" is Quantization bit width. Must be 4 or 8.
+        The argument "bits" is the quantization bit width. Must be 4 or 8 (default).
     
           - bits=8: Uses LLM.int8() quantization method
           - bits=4: Uses QLoRA 4-bit quantization method
@@ -18226,7 +18526,7 @@ The ``bitsandbytes`` backend documentation is as follows:
           - "fp4": 4-bit floating point (default)
           - "nf4": Normal Float 4 data type, adapted for weights from normal distribution.
     
-        The argument "bits4-use-double-quant" Enables nested quantization for 4-bit mode. Only applies when
+        The argument "bits4-use-double-quant" enables nested quantization for 4-bit mode. Only applies when
         bits=4. When True, performs a second quantization of already quantized weights to save an additional 0.4
         bits/parameter with no performance cost.
     
@@ -18259,7 +18559,7 @@ And for ``sdnq``:
         The argument "type" is the target data type for weights after quantization.
     
         Integer types:
-          - int8 (default),
+          - int8 (default)
           - int7
           - int6
           - int5
@@ -18285,18 +18585,18 @@ And for ``sdnq``:
           - float8_e5m2fnuz
     
         The argument "group-size" is used to decide how many elements of a tensor will share the same quantization
-        group. Must be >= 0. When 0 (default), uses per-tensor quantization. When > 0, groups tensor elements for
-        more granular quantization scaling.
+        group. Must be >= 0. When 0 (default), a group size is selected automatically from the weight data type.
+        When > 0, that group size is used.
     
-        The argument "quant-conv" is enables quantization of convolutional layers in UNet models. When True,
-        quantizes Conv2d layers in addition to Linear layers. Only affects UNet architectures.
+        The argument "quant-conv" enables quantization of convolutional layers, such as those in UNet models. When
+        True, quantizes convolutional layers in addition to Linear layers.
     
-        The argument "quantized-matmul" is enables use of quantized INT8 or FP8 matrix multiplication instead of
-        BF16/FP16. When True, uses optimized quantized matmul operations for improved performance and reduced
-        memory usage.
+        The argument "quantized-matmul" enables use of quantized INT8, FP8, or FP16 matrix multiplication instead
+        of BF16/FP16.
     
-        The argument "quantized-matmul-conv" is enables quantized matrix multiplication for convolutional layers.
-        Same as quantized-matmul but specifically for convolutional layers in UNets like SDXL.
+        The argument "quantized-matmul-conv" enables quantized matrix multiplication for convolutional layers.
+        Same as quantized-matmul but specifically for convolutional layers in UNets like SDXL. Has no effect
+        unless quant-conv is also enabled.
     
         The argument "use-svd" enables SVDQuant on top of SDNQ quantization. When True, a low-rank residual is
         kept so the quantized weights stay closer to the original values. Rank and iteration count use the SDNQ
@@ -18346,7 +18646,7 @@ and offload support.
 
 ``--cache-dit`` enables Cache-DiT with its defaults. Use ``--cache-dit-config``
 to supply Cache-DiT's YAML configuration; that option also enables Cache-DiT.
-Cache-DiT cannot be combined with TeaCache, Spectrum, SADA, RAS, or DyPE.
+Cache-DiT cannot be combined with TeaCache, Spectrum, SADA, RAS, RegionE, or DyPE.
 The native ``cache_config``, ``calibrator_config``, ``parallelism_config``,
 ``quantize_config``, and ``attention_backend`` sections pass through Cache-DiT's
 config loader. Advanced per-block cache overrides can be supplied through the
@@ -18372,15 +18672,6 @@ example:
     cache_config:
       max_warmup_steps: 8
       residual_diff_threshold: 0.08
-    parallelism_config:
-      ulysses_size: 2
-      use_ray: true
-      attention_backend: native
-      ulysses_float8: true
-    quantize_config:
-      quant_type: float8_per_row
-      exclude_layers:
-        - embedder
     layerwise_offload:
       transformer:
         async_transfer: true
@@ -18390,6 +18681,24 @@ example:
         prefetch_limit: true
         max_copy_streams: 2
         max_inflight_prefetch_bytes: 4294967296
+
+Layerwise offload cannot be combined with Ray parallelism. A Ray configuration
+leaves ``layerwise_offload`` out:
+
+.. code-block:: yaml
+
+    cache_config:
+      max_warmup_steps: 8
+      residual_diff_threshold: 0.08
+    parallelism_config:
+      ulysses_size: 2
+      use_ray: true
+      attention_backend: native
+      ulysses_float8: true
+    quantize_config:
+      quant_type: float8_per_row
+      exclude_layers:
+        - embedder
 
 Callable extension points can use ``python:module:attribute`` references. For
 example, set ``parallelism_config.ray_transfer_fn`` or a component's
@@ -18461,8 +18770,8 @@ A few loads are left out of the component caches and stay with the pipeline:
 ``\save_modules`` and ``\use_modules`` can hand one of those modules to the next
 invocation when it was left out of its component cache.
 
-A number of things effect cache hit or miss upon a dgenerate invocation, extensive information
-regarding runtime caching behavior of a pipelines and other models can be observed using ``-v/--verbose``
+A number of things affect cache hit or miss upon a dgenerate invocation, extensive information
+regarding the runtime caching behavior of pipelines and other models can be observed using ``-v/--verbose``
 
 When loading multiple different models be aware that they will all be retained in CPU side memory for
 the duration of program execution, unless all models are flushed using the ``\clear_object_cache``
@@ -18665,13 +18974,14 @@ the ``\setp`` directive, some of these include:
 There are template variables for prompts, containing the previous prompt values:
 
 * ``{{ last_prompts }}`` (List of prompt objects with the un-quoted attributes 'positive' and 'negative')
-* ``{{ last_sdxl_second_prompts }}``
+* ``{{ last_second_prompts }}``
+* ``{{ last_third_prompts }}``
 * ``{{ last_second_model_prompts }}``
 * ``{{ last_second_model_second_prompts }}``
 
-To receive information about Jinja2 template variables that are set after a dgenerate invocation.
-You can use the ``\templates_help`` directive which is similar to the ``--templates-help`` option
-except it will print out all the template variables assigned values instead of just their
+To receive information about Jinja2 template variables that are set after a dgenerate invocation,
+you can use the ``\templates_help`` directive which is similar to the ``--templates-help`` option
+except it will also print the value assigned to each template variable instead of just the
 names and types. This is useful for figuring out the values of template variables set after
 a dgenerate invocation in a config file for debugging purposes. You can specify one or
 more template variable names as arguments to ``\templates_help`` to receive help for only
@@ -18970,7 +19280,7 @@ The ``\templates_help`` output from the above example is:
             Type: collections.abc.Sequence[collections.abc.Sequence[float] | str] | None
             Value: []
         Name: "last_ltx_stg_blocks"
-            Type: collections.abc.Sequence[int] | None
+            Type: collections.abc.Sequence[collections.abc.Sequence[int]] | None
             Value: []
         Name: "last_ltx_stg_scales"
             Type: collections.abc.Sequence[float] | None
@@ -19092,6 +19402,9 @@ The ``\templates_help`` output from the above example is:
         Name: "last_post_processors"
             Type: collections.abc.Sequence[str] | None
             Value: []
+        Name: "last_preview"
+            Type: int | None
+            Value: None
         Name: "last_prompt_upsampler"
             Type: str | None
             Value: None
@@ -19382,7 +19695,7 @@ The ``\templates_help`` output from the above example is:
             Value: []
         Name: "last_seeds"
             Type: collections.abc.Sequence[int]
-            Value: [60242522570852]
+            Value: [21738973394934]
         Name: "last_seeds_to_images"
             Type: <class 'bool'>
             Value: False
@@ -19573,7 +19886,7 @@ The dgenerate specific jinja2 functions/filters are:
     
         The "double" argument allows you to change the outer quote character to double quotes.
     
-        The "quotes" argument determines whether to ddd quotes. If False, only add the proper escape sequences and
+        The "quotes" argument determines whether to add quotes. If False, only add the proper escape sequences and
         no surrounding quotes. This can be useful for templating extra string content into an existing string.
     
     ==============================================================================================================
@@ -19687,18 +20000,23 @@ The dgenerate specific jinja2 functions/filters are:
     
         "scale" may be:
     
-        * a single number applied to both width and height * a (scale_width, scale_height) sequence for
-        independent axes * a "WxH" string of scale factors such as "2x1.5"
+        * a single number applied to both width and height
+        * a (scale_width, scale_height) sequence for independent axes
+        * a "WxH" string of scale factors such as "2x1.5"
     
         Results are rounded to the nearest integer and clamped to a minimum of 1.
     
         Returns a WIDTHxHEIGHT string unless "format_size" is False, in which case a tuple of integers is
         returned.
     
-        Examples: scale_size("512x512", 2) -> "1024x1024", scale_size((512, 768), 1.5) -> "768x1152",
-        scale_size("512x768", (2, 1)) -> "1024x768", scale_size("512x768", "2x1.5") -> "1024x1152",
-        scale_size("photo.png", 2) -> scaled dimensions of photo.png, \setp out_size scale_size("input.png", (2,
-        1))
+        Examples:
+    
+        scale_size("512x512", 2) -> "1024x1024"
+        scale_size((512, 768), 1.5) -> "768x1152"
+        scale_size("512x768", (2, 1)) -> "1024x768"
+        scale_size("512x768", "2x1.5") -> "1024x1152"
+        scale_size("photo.png", 2) -> scaled dimensions of photo.png
+        \setp out_size scale_size("input.png", (2, 1))
     
     ============================================================================================================
     size_is_aligned(size: str | tuple, align: int) -> bool:
@@ -19754,11 +20072,11 @@ The dgenerate specific jinja2 functions/filters are:
         Download a file from a URL to the web cache or a specified path, and return the file path to the
         downloaded file.
     
-        \set my_variable {{ download('https://modelhost.com/model.safetensors' }}
+        \set my_variable {{ download('https://modelhost.com/model.safetensors') }}
     
         \set my_variable {{ download('https://modelhost.com/model.safetensors', output='model.safetensors') }}
     
-        \set my_variable {{ download('https://modelhost.com/model.safetensors', output='directory/' }}
+        \set my_variable {{ download('https://modelhost.com/model.safetensors', output='directory/') }}
     
         \setp my_variable download('https://modelhost.com/model.safetensors')
     
@@ -19777,8 +20095,8 @@ The dgenerate specific jinja2 functions/filters are:
         An error will be raised by default if a text mimetype is encountered, this can be overridden with
         "text=True"
     
-        Be weary that if you have a long-running loop in your config using a top level jinja template, which
-        refers to your template variable, cache expiry may invalidate the file stored in your variable.
+        Be wary that if you have a long-running loop in your config using a top level jinja template, which refers
+        to your template variable, cache expiry may invalidate the file stored in your variable.
     
         You can rectify this by using the template function inside your loop.
     
@@ -20406,7 +20724,7 @@ such as VAEs etc. outside of relying on the caching system.
     
     
     # Access to the last prompt is available in a parsed representation
-    # via "last_prompt", which can be formatted properly for reuse
+    # via "last_prompts", which can be formatted properly for reuse
     # by using the function "format_prompt"
     
     sd2-community/stable-diffusion-2-1 --prompts {{ format_prompt(last(last_prompts)) }}
@@ -20532,9 +20850,9 @@ used to undefine template variables.
 All three of the assignment directives have unique behavior.
 
 The ``\set`` directive sets a value with templating and environmental variable expansion applied to it,
-and nothing else aside from the value being striped of leading and trailing whitespace. The value that is
-set to the template variables is essentially the text that you supply as the value, as is. Or the text that
-the templates or environment variables in the value expand to, unmodified or parsed in any way.
+and nothing else aside from the value being stripped of leading and trailing whitespace. The value that is
+set to the template variable is essentially the text that you supply as the value, as is. Or the text that
+the templates or environment variables in the value expand to, without being modified or parsed in any way.
 
 This is for assigning literal text values to a template variable.
 
@@ -20577,7 +20895,7 @@ This is for assigning literal text values to a template variable.
 
 The ``\sete`` directive can be used to assign the result of shell parsing and expansion to a
 template variable, the value provided will be shell parsed into tokens as if it were a line of
-dgenerate config. This is useful because you can use the config languages built in shell globbing
+dgenerate config. This is useful because you can use the config language's built in shell globbing
 feature to assign template variables.
 
 .. code-block:: jinja
@@ -20760,11 +21078,11 @@ Indirect expansion is allowed just like with ``\set``, ``\sete``, and ``\setp``.
 Globbing and path manipulation
 ------------------------------
 
-The entirety of pythons builtin ``glob`` and ``os.path`` module are also accessible during templating, you
-can glob directories using functions from the glob module, you can also glob directory's using shell
+The entirety of Python's builtin ``glob`` and ``os.path`` modules are also accessible during templating, you
+can glob directories using functions from the glob module, you can also glob directories using shell
 globbing.
 
-The glob modules is set to the ``glob`` template variable, and the ``os`` module is set to the
+The glob module is set to the ``glob`` template variable, and the ``os`` module is set to the
 ``os`` template variable, giving you access to ``os.path`` among other things.
 
 .. code-block:: jinja
@@ -20849,10 +21167,10 @@ The glob modules is set to the ``glob`` template variable, and the ``os`` module
 Importing arbitrary python modules
 ----------------------------------
 
-You can use the ``\import`` function to import arbitrary python modules, this supports
+You can use the ``\import`` directive to import arbitrary python modules, this supports
 the ``as`` syntax as well.
 
-In addition ``import_module`` function can be used with ``\setp`` to import the module
+In addition the ``import_module`` function can be used with ``\setp`` to import the module
 as well, and can also be directly used inside a template.
 
 .. code-block:: jinja
@@ -20919,7 +21237,7 @@ You can use this to calculate and scale linear Flux sigmas for instance.
     \set sigmas {{ csv(np.linspace(1.0, 1 / inference_steps, inference_steps) * sigma_scale) }}
     
     black-forest-labs/FLUX.1-dev
-    --model-type flux {{ auth_token }} {{ optimization }}
+    --model-type flux {{ optimization }}
     --dtype bfloat16
     --inference-steps {{ inference_steps }}
     --guidance-scales 3.5
@@ -20999,6 +21317,10 @@ Most if not all behaviors are covered in the example below.
     # parsing is that, templates are expanded and then environmental
     # variable expansion occurs in all cases, they behave more like
     # a macro and are designed for defining values in raw form
+    
+    # \env allows quotes around a value that contains spaces, for
+    # example: \env VARIABLE="hello world", backslashes are always
+    # literal there, and single quotes prevent variable expansion
     
     # during shell parsing, string characters can be escaped
     # in text tokens as well as special characters for
@@ -21109,7 +21431,7 @@ Most if not all behaviors are covered in the example below.
     
     # prints: devscripts.test dgenerate.test docker.test docs.test
     
-    \echo d*'.$VARIABLE'
+    \echo d*".$VARIABLE"
     
     # You can append special characters using escaping
     
@@ -21159,7 +21481,7 @@ similar to the behavior of ``\set``
     \print {{ header }} ${PATH}
     \print {{ header }} %PATH%
 
-The ``\echo`` directive performs shell expansion into tokens before printing, like ``\sete``,
+The ``\echo`` directive performs shell expansion into tokens before printing, like ``\sete``.
 This can be useful for debugging / displaying the results of a shell expansion.
 
 .. code-block:: jinja
@@ -21218,8 +21540,9 @@ The \\exec directive
 --------------------
 
 The ``\exec`` directive can be used to run native system commands and supports bash
-pipe and file redirection syntax in a platform independent manner. All file
-redirection operators supported by bash are supported. This can be useful
+pipe and file redirection syntax in a platform independent manner. The supported
+redirection operators are ``<``, ``>``, ``1>``, ``2>``, ``&>``, ``>>``, ``1>>``,
+``2>>``, ``&>>``, ``2>&1``, and ``1>&2``. This can be useful
 for running other image processing utilities as subprocesses from within a
 config script.
 
@@ -21269,7 +21592,9 @@ This directive can be used to download a file and assign its
 downloaded path to a template variable.
 
 Files can either be inserted into dgenerate's web cache or
-downloaded to a specific directory or absolute path.
+downloaded to a specific directory or path. A Hugging Face
+model ``/blob/`` or ``/resolve/`` link with no output path is
+stored in the Hugging Face cache instead of the web cache.
 
 This directive is designed with using cached files in mind,
 so it will reuse existing files by default when downloading
@@ -21282,9 +21607,9 @@ expires after 12 hours. You can change this in the section `File Cache Control`_
 
 This directive is primarily intended to download models and or other
 binary file formats such as images and will raise an error if it encounters
-a text mimetype. This  behavior can be overridden with the ``-t/--text`` argument.
+a text mimetype. This behavior can be overridden with the ``-t/--text`` argument.
 
-Be weary that if you have a long-running loop in your config using
+Be wary that if you have a long-running loop in your config using
 a top level jinja template, which refers to your template variable,
 cache expiry may invalidate the file stored in your variable.
 
@@ -21324,7 +21649,7 @@ as a template function. See: `The download() template function`_
     \download path https://modelhost.com/somemodel.safetensors -o models/
 
 
-    # download a model into the web cache an overwrite any cached model using -x
+    # download a model into the web cache and overwrite any cached model using -x
 
     \download path https://modelhost.com/somemodel.safetensors -x
 
@@ -21432,7 +21757,7 @@ Redirection in Windows CMD:
     dgenerate < my-config.dgen
 
 
-Piping Windows Powershell:
+Piping in Windows Powershell:
 
 .. code-block:: powershell
 
@@ -21443,7 +21768,7 @@ Config argument injection
 -------------------------
 
 You can inject arguments into every dgenerate invocation of a batch processing
-configuration by simply specifying them. The arguments will added to the end
+configuration by simply specifying them. The arguments will be added to the end
 of the argument specification of every dgenerate invocation.
 
 .. code-block:: bash
@@ -21473,8 +21798,8 @@ On Windows Powershell:
 
 If you need arguments injected from the command line within the config for
 some other purpose such as for using with the ``\image_process`` directive
-which does not automatically recieve injected arguments, use the
-``injected_args``  and related ``injected_*`` template variables.
+which does not automatically receive injected arguments, use the
+``injected_args`` and related ``injected_*`` template variables.
 
 .. code-block:: jinja
 
@@ -21598,7 +21923,7 @@ Example configuration file using CLI-set variables:
     {% endif %}
 
     {% if prompt is not defined %}
-        \set prompt "a beautiful landscape"
+        \set prompt a beautiful landscape
     {% endif %}
 
     {% if steps is not defined %}
@@ -21669,7 +21994,7 @@ Also supported is the ability to view the latest image as it is produced by ``dg
 
 The image viewer features bounding box and coordinate selection which can be helpful for
 interactive use, as well as loading arbitrary images, and a few other helpful things such as the
-ability to show the current image file in the systems file explorer,
+ability to show the current image file in the system's file explorer,
 all via the right click context menu.
 
 Vulkan is the default preview on Windows and Linux when the
@@ -21688,33 +22013,35 @@ XWayland. macOS Vulkan, when selected, presents through MoltenVK.
 The Metal, Vulkan, and OpenGL previews play finished animations (GIF, WebP, APNG, and
 MP4, including audio). Move the pointer over the picture to show the timeline
 under it. The picture stays above that bar. The bar has a play button, a scrub
-track, elapsed time, duration, a speaker button, and a volume slider. The
+track, elapsed time, duration, a loop button, a speaker button, and a volume slider. The
 speaker draws sound waves while audio is on, and a red X while muted. Click it
 to mute or unmute. Drag the slider to set the loudness; raising it above zero
 turns mute off. Space pauses and resumes.
 
 Zoom and pan in those previews are hardware accelerated. (Mouse Wheel or
-Ctrl+/Ctrl-), (Alt+LeftClick or Middle Click), respectively.
+Ctrl+/Ctrl-), (Ctrl+LeftClick or Middle Click), respectively. The Metal
+preview pans with Cmd+LeftClick instead of Ctrl+LeftClick.
 
 The console UI always starts in single line entry mode (terminal mode), multiline input mode
-is activated via the insert key and indicated by the presence of line numbers, you must deactivate this mode
-to submit commands via the enter key, however you can use the run button from the run menu (or ``Ctrl+Space``)
-to run code in this mode. You cannot page through command history in this mode, and code will remain in the
+is activated via the insert key (``Command+i`` on macOS) and indicated by the presence of line numbers, you must
+deactivate this mode to submit commands via the enter key, however you can use the run button from the run menu
+(or ``Ctrl+Space``, ``Command+r`` on macOS) to run code in this mode. You cannot page through command history in this mode, and code will remain in the
 console input pane upon running it making the UI function more like a code editor than a terminal.
 
 The console can be opened with a file loaded in multiline input mode
 by using the command: ``dgenerate --console filename.dgen``
 
-``Ctrl+Q`` can be used in input pane for killing and then restarting the background interpreter process.
+``Ctrl+Q`` can be used in the input pane for killing and then restarting the background interpreter process.
 
-``Ctrl+F`` (find) and ``Ctrl+R`` (find/replace) is supported for both the input and output panes.
+``Ctrl+F`` (find) is supported for both the input and output panes, ``Ctrl+R`` (find/replace) is supported
+for the input pane.
 
 All common text editing features that you would expect to find in a basic text editor are present,
 as well as python regex support for find / replace, with group substitution supporting the syntax
 ``\n`` or ``\{n}`` where ``n`` is the match group number.
 
 Scroll back history in the output window is currently limited to 10000 lines however the console
-app itself echos all ``stdout`` and ``stderr`` of the interpreter, so you can save all output to a log
+app itself echoes all ``stdout`` and ``stderr`` of the interpreter, so you can save all output to a log
 file via file redirection if desired when launching the console from the terminal.
 
 This can be configured by setting the environmental variable ``DGENERATE_CONSOLE_MAX_SCROLLBACK=10000``
@@ -21777,6 +22104,7 @@ An example skeleton for a latents processor plugin can be found in
 `writing_plugins/latents_processor <https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/writing_plugins/latents_processor>`_.
 
 ~~~~
+
 Config directive and template function plugins
 ----------------------------------------------
 
@@ -21784,13 +22112,13 @@ An example for writing config directives can be found in the `writing_plugins/co
 
 Config template functions can also be implemented by plugins, see: `writing_plugins/template_function <https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/writing_plugins/template_function>`_
 
-Currently the only internal directive that is implemented as a plugin is the ``\image_process`` directive, who's source file
+The internal directives that correspond to a sub-command are implemented as plugins, for example the ``\image_process`` directive, whose source file
 `can be located here <https://github.com/Teriks/dgenerate/blob/version_6.0.0/dgenerate/batchprocess/image_process_directive.py>`_.
 
 The source file for the ``\image_process`` directive is terse as most of it is implemented as reusable code.
 
-The behavior of ``\image_process`` which is also used for ``--sub-command image-process`` is
-`is implemented here <https://github.com/Teriks/dgenerate/blob/version_6.0.0/dgenerate/image_process>`_.
+The behavior of ``\image_process`` which is also used for ``--sub-command image-process``
+`is implemented here <https://github.com/Teriks/dgenerate/tree/version_6.0.0/dgenerate/image_process>`_.
 
 ~~~~
 
@@ -21830,7 +22158,7 @@ Reference implementations can be found in the internal prompt upscalers:
 An example skeleton for writing a prompt upscaler plugin can be found in
 `writing_plugins/prompt_upscaler <https://github.com/Teriks/dgenerate/tree/version_6.0.0/examples/writing_plugins/prompt_upscaler>`_.
 
-For usage details, see the "Prompt upscaling" section of the user manual.
+For usage details, see the "Prompt Upscaling" section of the user manual.
 
 Utilizing the Python Environment for Training
 =============================================
@@ -21838,18 +22166,18 @@ Utilizing the Python Environment for Training
 The environment that dgenerate ships with is suitable for training and fine-tuning models
 using the dreambooth LoRA training example scripts from the diffusers repository.
 
-The ``\\exec`` directive can be used to invoke python from dgenerate's environment to run
+The ``\exec`` directive can be used to invoke python from dgenerate's environment to run
 these scripts if you desire.
 
 You may also use tools like ``accelerate`` from the dgenerate environment.
 
-This allows you to preform LoRA training and other training tasks without needing to
+This allows you to perform LoRA training and other training tasks without needing to
 spend time making sure your python environment is correct for it.
 
 This works even when you install dgenerate using a network install wizard into an
 isolated python environment.
 
-For example, you can setup a training configuration entirely inside of a dgenerate script like so:
+For example, you can set up a training configuration entirely inside of a dgenerate script like so:
 
 
 .. code-block:: jinja
@@ -21858,12 +22186,12 @@ For example, you can setup a training configuration entirely inside of a dgenera
     #! dgenerate 6.0.0
 
     # you can download the dreambooth LoRA training script from
-    # https://github.com/huggingface/diffusers/blob/v0.35.1/examples/dreambooth/train_dreambooth_lora_sdxl.py
+    # https://github.com/huggingface/diffusers/blob/v0.43.0/examples/dreambooth/train_dreambooth_lora_sdxl.py
 
     # This would be appropriate for a single character fine-tuning task with about 30 curated images
 
     \exec python train_dreambooth_lora_sdxl.py
-    --pretrained_model_name_or_path "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0"
+    --pretrained_model_name_or_path "stabilityai/stable-diffusion-xl-base-1.0"
     --dataset_name "dataset/instance_images"
     --instance_prompt "My fancy character"
     --caption_column "text"
@@ -21886,8 +22214,8 @@ For example, you can setup a training configuration entirely inside of a dgenera
 datasets or folders in Hugging Face dataset format with advanced captioning. Attention uses
 PyTorch scaled-dot-product attention.
 
-The nice thing about this is that you can use dgenerates scripting features to automate training variations,
-for instance different learning rates, etc. if you just want to run a series of training jobs with different parameters.
+The nice thing about this is that you can use dgenerate's scripting features to automate training variations,
+for instance different learning rates, etc., if you just want to run a series of training jobs with different parameters.
 
 
 .. code-block:: jinja
@@ -21897,13 +22225,13 @@ for instance different learning rates, etc. if you just want to run a series of 
 
     # UNet and Text Encoder learning rates to try
 
-    \setp learn_rates {"mild": ("5e-5", "2.5e-5"), "moderate": ("1.5e-4", "7.5e-5"), "aggressive": ("1e-4", "5e-5")}
+    \setp learn_rates {"mild": ("5e-5", "2.5e-5"), "moderate": ("1e-4", "5e-5"), "aggressive": ("1.5e-4", "7.5e-5")}
     \setp ranks [8, 16, 32]
 
     {% for rank in ranks %}
         {% for rate in learn_rates.items() %}
             \exec python train_dreambooth_lora_sdxl.py
-            --pretrained_model_name_or_path "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0"
+            --pretrained_model_name_or_path "stabilityai/stable-diffusion-xl-base-1.0"
             --dataset_name "dataset/instance_images"
             --instance_prompt "My fancy character"
             --caption_column "text"
@@ -21911,8 +22239,8 @@ for instance different learning rates, etc. if you just want to run a series of 
             --resolution 1024
             --train_batch_size 1
             --gradient_accumulation_steps 4
-            --learning_rate rate[1][0]
-            --text_encoder_lr rate[1][1]
+            --learning_rate {{ rate[1][0] }}
+            --text_encoder_lr {{ rate[1][1] }}
             --max_train_steps 1000
             --rank {{ rank }}
             --lora_dropout 0.1
@@ -21946,7 +22274,9 @@ Web Cache
 
 dgenerate will cache downloaded non hugging face models, downloaded ``--image-seeds`` files,
 files downloaded by the ``\download`` directive, ``download`` template function, and downloaded
-files used by image processors in the directory ``$DGENERATE_CACHE/web``
+files used by image processors in the directory ``$DGENERATE_CACHE/web``. A model
+argument or a ``\download`` URL that is a Hugging Face ``/blob/`` or ``/resolve/`` link is stored in
+the Hugging Face cache instead, and a download given an output path is written to that path.
 
 Files are cleared from the web cache automatically after an expiry time upon running dgenerate or
 when downloading additional files. The default is ``models;forever,other;hours=12``: model files
@@ -21982,21 +22312,21 @@ A file that matches no rule is left in the cache. ``other`` is how those files r
 When a file matches more than one of ``models``, ``images``, and ``videos``, the earliest of
 those rules is used.
 
-An interrupted download whose finished file would be kept forever is removed after
-``DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA``. The default is ``hours=12``. The value is one
-interval, such as ``days=2`` or ``days=1;hours=6``, and a rule list is not accepted.
+When ``DGENERATE_WEB_CACHE_EXPIRY_DELTA`` is a rule list, an interrupted download whose finished
+file would be kept forever by a rule is removed after ``DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA``.
+The default is ``hours=12``. The value is one interval, such as ``days=2`` or ``days=1;hours=6``, and a rule list is not accepted.
 ``forever`` or an empty string keeps that partial. Other interrupted downloads follow the
-rule for their finished file.
+rule for their finished file. When one interval is set for every file, interrupted downloads
+use that interval, and ``forever`` keeps them.
 
 spaCy Model Cache
 -----------------
 
 spaCy models that need to be downloaded by dgenerate for NLP tasks are stored under ``$DGENERATE_CACHE/spacy``.
 
-These models cannot be stored in the python environments ``site-packages`` as is normal for spaCy.
+These models are not stored in the python environment's ``site-packages`` as is normal for spaCy.
 
-spaCy relies on ``pip`` to install these models which are packaged as wheel files, and they cannot be installed
-in degenerate's frozen Windows installer environment created by ``pyinstaller``.
+spaCy relies on ``pip`` to install these models, which are packaged as wheel files.
 
 Instead of being installed by ``pip``, the models are extracted into this directory by dgenerate and loaded
 directly.
@@ -22021,7 +22351,7 @@ Checkpoint Conversion Cache
 ---------------------------
 
 In order to support quantization on single-file checkpoints from sources such as CivitAI, or
-in the case of quantization with LoRAs involved, dgenerate will load and then save the checkpoint
+in the case of quantization with LoRAs and ``--lora-disk-fuse``, dgenerate will load and then save the checkpoint
 sub-modules into diffusers format to an on disk cache before reloading them with
 quantization pre-processing applied.
 
@@ -22070,17 +22400,18 @@ named modules omit it. A compiled prompt upsampler is still layer-split for
 the rewrite, so the first ``generate()`` can build the graph again.
 
 CUDA and XPU need Triton. On macOS, PyTorch 2.13 and newer compile these
-blocks to a Metal kernel. CPU stays eager. BitsAndBytes, SDNQ, GGUF, and
-other quantized weights stay eager. Stable Diffusion 3 compiles its joint
+blocks to a Metal kernel. CPU needs a C++ compiler, which is MSVC ``cl`` on
+Windows. Without one, CPU stays eager and dgenerate warns. BitsAndBytes, SDNQ,
+GGUF, and other quantized weights stay eager. Stable Diffusion 3 compiles its joint
 transformer blocks. Stable Cascade compiles its res, timestep, and attention
 blocks. The LTX diffusion decoder stays eager. Console recipes for the models
 that can compile include one Torch Compile control, left off. Its component
 field is available while the checkbox is on. Leave that field empty to keep
 the default set.
 
-Weights streamed from disk skip ``--torch-compile``, including a URI
-``compile=true``. A ``compile=true`` URI without ``--torch-compile`` is still
-compiled when the weights are streamed from disk.
+When a pipeline's weights are streamed from disk, ``--torch-compile`` compiles
+nothing in that pipeline, and a URI ``compile=true`` is skipped with it. Without
+``--torch-compile``, a URI ``compile=true`` still compiles its module.
 
 Wan-Animate-2 compiles its transformer blocks and VAE blocks on every load,
 with or without ``--torch-compile``. The transformer compile keeps flex attention
@@ -22089,15 +22420,15 @@ either way. It ignores module names on ``--torch-compile`` and a URI
 ``compile=true``.
 
 ``DGENERATE_TORCH_COMPILE`` defaults to ``1``. ``\env DGENERATE_TORCH_COMPILE=0``
-leaves every model eager, including Wan-Animate-2. dgenerate warns when a
-compile was skipped. Wan-Animate-2 then builds the full attention score
+leaves every model eager, including Wan-Animate-2, and dgenerate warns when
+that skips a compile. Wan-Animate-2 then builds the full attention score
 matrix, which can run out of memory at video resolution. Set it in the
 environment or in ``init.dgen``.
 
 Progress Bars
 =============
 
-Download, hash, upscale, and generation progress bars are drawn when stderr
+Download, hash, upscale, and generation progress bars are drawn even when stderr
 is not a terminal. That includes the Console UI and output redirected to a
 log. The Console UI output pane handles carriage return and cursor-movement
 sequences, so the bars redraw in place.
@@ -22137,18 +22468,32 @@ Example ``~/.dgenerate/init.dgen`` for setting environment variables:
     
     # Performance and behavior
     \env DGENERATE_TORCH_COMPILE=1
-    \env DGENERATE_OFFLINE_MODE=1
     \env DGENERATE_FORCE_TQDM=1
-    
-    # Cache expiry. The default keeps model files and expires every other file after 12 hours.
+
+    # Never download anything, the same as passing --offline-mode every time.
+    # \env DGENERATE_OFFLINE_MODE=1
+
+    # Web cache expiry. The default keeps model files and expires every other file after 12 hours.
     # "models;forever,images;days=1,videos;days=2,.png;hours=1,other;hours=12"
     \env DGENERATE_WEB_CACHE_EXPIRY_DELTA=models;forever,other;hours=12
 
     # Interrupted downloads of files kept forever. One interval, not a rule list.
     \env DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA=hours=12
 
+Quote a value that contains spaces, for example ``\env DGENERATE_CACHE="D:\My Cache\dgenerate"``.
+Backslashes are always literal, and single quotes prevent environmental variable expansion.
+
+The web cache is set up after ``init.dgen`` has been executed, so its settings apply before any
+expired file is removed. If ``init.dgen`` itself downloads files, for example with ``\download``,
+set these variables above that line. An expiry value that cannot be parsed stops dgenerate with an error.
+See `File Cache Control`_.
+
+``DGENERATE_OFFLINE_MODE`` set to ``1``, ``true``, ``yes``, or ``on`` is the same as passing ``--offline-mode`` to
+every ``dgenerate`` command. It is read when dgenerate starts, from ``init.dgen`` or from your system or shell
+environment, and changing it with ``\env`` in any other config has no effect on the running process.
+
 The ``~/.dgenerate/`` directory and a default ``init.dgen`` file are created automatically when 
 dgenerate runs for the first time. The default file contains helpful comments and examples.
 
-If there are any errors executing the ``init.dgen`` file, warnings will be logged but dgenerate
+If there are any other errors executing the ``init.dgen`` file, warnings will be logged but dgenerate
 will continue to start normally.

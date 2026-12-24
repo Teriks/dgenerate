@@ -76,7 +76,7 @@ dgenerate.files module
    :special-members: __call__, __init__
 
 dgenerate.globalconfig module
-----------------------
+-----------------------------
 
 .. automodule:: dgenerate.globalconfig
    :members:

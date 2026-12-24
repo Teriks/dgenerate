@@ -160,7 +160,7 @@ class HFBlobLink:
 
 def is_single_file_model_load(path):
     """
-    Should we use :py:meth:`from_single_file` on this path?
+    Should we use ``from_single_file`` on this path?
 
     :param path: The path
     :return: ``True`` or ``False``
@@ -219,18 +219,20 @@ def webcache_or_hf_blob_download(url: str,
         When omitted, :py:func:`resolve_auth_token` supplies ``--auth-token``, ``HF_TOKEN``,
         or a saved login.
 
-    :raise NonHFDownloadError: If the download mimetype unsupported.
+    :raise NonHFDownloadError: If the download mimetype is unsupported.
 
     :raise dgenerate.webcache.WebFileCacheOfflineModeException: If ``local_files_only`` is ``True`` and a
         download is required for a non Hugging Face blob link. This will occur if the file in question
-        is not found in the dgenerate web cache. This can also occur if the :py:mod:`dgenerate.webcache``
+        is not found in the dgenerate web cache. This can also occur if the :py:mod:`dgenerate.webcache`
         module is in global offline mode.
 
     :raise huggingface_hub.errors.HFValidationError: If the Hugging Face blob link is invalid.
 
     :raise huggingface_hub.errors.HfHubHTTPError: If the Hugging Face blob link is valid
-        but the file could not be downloaded. This can also occur if ``local_files_only`` is ``True``
-        and the file is not found in the cache.
+        but the file could not be downloaded.
+
+    :raise huggingface_hub.errors.LocalEntryNotFoundError: If the Hugging Face blob link is valid,
+        ``local_files_only`` is ``True``, and the file is not found in the cache.
 
     :raise huggingface_hub.errors.OfflineModeIsEnabled: If global offline mode is enabled
         for ``huggingface_hub`` and the file is not found in the cache.
@@ -280,12 +282,14 @@ def download_non_hf_slug_model(model_path: str,
 
     :raise dgenerate.webcache.WebFileCacheOfflineModeException: If ``local_files_only`` is ``True`` and a
         download is required for a non Hugging Face blob link. This will occur if the file in question
-        is not found in the dgenerate web cache. This can also occur if the :py:mod:`dgenerate.webcache``
+        is not found in the dgenerate web cache. This can also occur if the :py:mod:`dgenerate.webcache`
         module is in global offline mode.
 
     :raise huggingface_hub.errors.HfHubHTTPError: If the Hugging Face blob link is valid
-        but the file could not be downloaded. This can also occur if ``local_files_only`` is ``True``
-        and the file is not found in the cache.
+        but the file could not be downloaded.
+
+    :raise huggingface_hub.errors.LocalEntryNotFoundError: If the Hugging Face blob link is valid,
+        ``local_files_only`` is ``True``, and the file is not found in the cache.
 
     :raise huggingface_hub.errors.OfflineModeIsEnabled: If global offline mode is enabled
         for ``huggingface_hub`` and the file is not found in the cache.
@@ -380,14 +384,16 @@ def download_non_hf_slug_config(path: str,
 
     :raise dgenerate.webcache.WebFileCacheOfflineModeException: If ``local_files_only`` is ``True`` and a
         download is required for a non Hugging Face blob link. This will occur if the file in question
-        is not found in the dgenerate web cache. This can also occur if the :py:mod:`dgenerate.webcache``
+        is not found in the dgenerate web cache. This can also occur if the :py:mod:`dgenerate.webcache`
         module is in global offline mode.
 
     :raise huggingface_hub.errors.HFValidationError: If the Hugging Face blob link is invalid.
 
     :raise huggingface_hub.errors.HfHubHTTPError: If the Hugging Face blob link is valid
-        but the file could not be downloaded. This can also occur if ``local_files_only`` is ``True``
-        and the file is not found in the cache.
+        but the file could not be downloaded.
+
+    :raise huggingface_hub.errors.LocalEntryNotFoundError: If the Hugging Face blob link is valid,
+        ``local_files_only`` is ``True``, and the file is not found in the cache.
 
     :raise huggingface_hub.errors.OfflineModeIsEnabled: If global offline mode is enabled
         for ``huggingface_hub`` and the file is not found in the cache.
@@ -428,6 +434,7 @@ def with_hf_errors_as_model_not_found(catch_all: typing.Callable[[Exception], No
             yield
         except (huggingface_hub.errors.HFValidationError,
                 huggingface_hub.errors.HfHubHTTPError,
+                huggingface_hub.errors.LocalEntryNotFoundError,
                 huggingface_hub.errors.OfflineModeIsEnabled) as e:
             raise dgenerate.exceptions.ModelNotFoundError(e) from e
     else:
@@ -435,6 +442,7 @@ def with_hf_errors_as_model_not_found(catch_all: typing.Callable[[Exception], No
             yield
         except (huggingface_hub.errors.HFValidationError,
                 huggingface_hub.errors.HfHubHTTPError,
+                huggingface_hub.errors.LocalEntryNotFoundError,
                 huggingface_hub.errors.OfflineModeIsEnabled) as e:
             raise dgenerate.exceptions.ModelNotFoundError(e) from e
         except Exception as e:
@@ -458,6 +466,7 @@ def with_hf_errors_as_config_not_found(catch_all: typing.Callable[[Exception], N
             yield
         except (huggingface_hub.errors.HFValidationError,
                 huggingface_hub.errors.HfHubHTTPError,
+                huggingface_hub.errors.LocalEntryNotFoundError,
                 huggingface_hub.errors.OfflineModeIsEnabled) as e:
             raise dgenerate.exceptions.ConfigNotFoundError(e) from e
     else:
@@ -465,6 +474,7 @@ def with_hf_errors_as_config_not_found(catch_all: typing.Callable[[Exception], N
             yield
         except (huggingface_hub.errors.HFValidationError,
                 huggingface_hub.errors.HfHubHTTPError,
+                huggingface_hub.errors.LocalEntryNotFoundError,
                 huggingface_hub.errors.OfflineModeIsEnabled) as e:
             raise dgenerate.exceptions.ConfigNotFoundError(e) from e
         except Exception as e:
@@ -475,7 +485,7 @@ def is_offline_mode() -> bool:
     """
     Check if the global offline mode for ``huggingface_hub`` is enabled.
 
-    :return: `True` if offline mode is enabled, `False` otherwise.
+    :return: ``True`` if offline mode is enabled, ``False`` otherwise.
     """
     return huggingface_hub.constants.HF_HUB_OFFLINE
 
@@ -504,7 +514,7 @@ def offline_mode_context(enabled=True):
     """
     Context manager to temporarily enable or disable global offline mode for ``huggingface_hub``.
 
-    :param enabled: If `True`, enables offline mode. If `False`, disables it.
+    :param enabled: If ``True``, enables offline mode. If ``False``, disables it.
     """
     original_mode = huggingface_hub.constants.HF_HUB_OFFLINE
     huggingface_hub.constants.HF_HUB_OFFLINE = enabled

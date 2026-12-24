@@ -92,7 +92,7 @@ class ObjectCache:
         """
         Register a callback for when the cache is cleared.
 
-        :param action: callback action, accepts :py:class:`ObjectClass` as the only parameter
+        :param action: callback action, accepts :py:class:`ObjectCache` as the only parameter
         """
         self.__on_clear.append(action)
 
@@ -100,7 +100,7 @@ class ObjectCache:
         """
         Register a callback for when an object enters the cache.
 
-        :param action: callback action, accepts :py:class:`ObjectClass`, and the object entering cache.
+        :param action: callback action, accepts :py:class:`ObjectCache`, and the object entering cache.
         """
         self.__on_cache.append(action)
 
@@ -108,7 +108,7 @@ class ObjectCache:
         """
         Register a callback for when an object exits the cache.
 
-        :param action: callback action, accepts :py:class:`ObjectClass`, and the object exiting cache.
+        :param action: callback action, accepts :py:class:`ObjectCache`, and the object exiting cache.
         """
         self.__on_un_cache.append(action)
 
@@ -147,7 +147,7 @@ class ObjectCache:
         Get an object by its cache key.
 
         :param key: the key
-        :param default: default value if non-existant
+        :param default: default value if non-existent
         :return: the object, or default
         """
         return self.__cache.get(key, default)
@@ -238,7 +238,7 @@ class ObjectCache:
             if identity in self.__id_to_extra_ids:
                 for extra_id in self.__id_to_extra_ids[identity]:
                     del self.__id_to_key[extra_id]
-                    del self.__id_to_metadata[extra_id]
+                    self.__id_to_metadata.pop(extra_id, None)
                 del self.__id_to_extra_ids[identity]
 
             if identity in self.__id_to_metadata:
@@ -349,7 +349,7 @@ def _assert_memory_id(obj, func):
 def args_cache_key(args_dict: dict[str, typing.Any],
                    custom_hashes: dict[str, typing.Callable[[typing.Any], str]] = None):
     """
-    Generate a cache key for a functions arguments to use for memoization.
+    Generate a cache key for a function's arguments to use for memoization.
 
     :param args_dict: The args dictionary of the function
     :param custom_hashes: Custom hash functions for specific argument names if needed
@@ -386,8 +386,8 @@ def disable_memoization_context(disabled=True):
     The default action is to disable memoization.
 
     :param disabled: You can use this parameter to allow user configuration of
-    the memoization state without writing separate code outside of this context
-    block for that. Setting `disable=False` leaves memoization enabled in the context.
+        the memoization state without writing separate code outside of this context
+        block for that. Setting ``disabled=False`` leaves memoization enabled in the context.
     """
     global _MEMOIZE_DISABLED
 
@@ -514,12 +514,12 @@ def memoize(cache: dict[str, typing.Any] | ObjectCache,
                         _assert_memory_id(val, func)
                         if _skip_check(val):
                             return val
-                        cache.cache(cache_key, val, extra_identities)
+                        cache.cache(cache_key, val, extra_identities=extra_identities)
                 else:
                     _assert_memory_id(val, func)
                     if _skip_check(val):
                         return val
-                    cache.cache(cache_key, val, extra_identities)
+                    cache.cache(cache_key, val, extra_identities=extra_identities)
             else:
                 if _skip_check(val):
                     return val
@@ -557,12 +557,12 @@ def simple_cache_hit_debug(title: str, cache_key: str, cache_hit: typing.Any):
 
 def simple_cache_miss_debug(title: str, cache_key: str, new: typing.Any):
     """
-    Basic cache hit debug message for :py:func:`.memoize` decorator **on_create** parameter.
+    Basic cache miss debug message for :py:func:`.memoize` decorator **on_create** parameter.
 
     Messages are printed using :py:func:`dgenerate.messages.debug_log`
 
     Example:
-        ``on_create=lambda key, hit: simple_cache_miss_debug("My Object", key, hit)``
+        ``on_create=lambda key, new: simple_cache_miss_debug("My Object", key, new)``
 
 
     Debug Prints:
@@ -582,7 +582,7 @@ def struct_hasher(obj: typing.Any,
                   exclude: set[str] | None = None,
                   properties_only: bool = False) -> str:
     """
-    Create a hash string from a simple objects public attributes.
+    Create a hash string from a simple object's public attributes.
 
     :param obj: the object
     :param custom_hashes: Custom hash functions for specific attribute names if needed
@@ -608,7 +608,7 @@ def property_hasher(obj: typing.Any,
                     custom_hashes: dict[str, typing.Callable[[typing.Any], str]] = None,
                     exclude: set[str] | None = None):
     """
-    Create a hash string from an objects public decorated properties.
+    Create a hash string from an object's public decorated properties.
 
     :param obj: the object
     :param custom_hashes: Custom hash functions for specific property names if needed

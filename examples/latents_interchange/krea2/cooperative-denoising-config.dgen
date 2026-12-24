@@ -4,6 +4,13 @@
 # Split Krea 2 Raw denoising between two calls. Turbo is distilled and is not
 # intended for cooperative denoising; this uses the full Raw checkpoint.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 \set split 0.8
 
 krea/Krea-2-Raw

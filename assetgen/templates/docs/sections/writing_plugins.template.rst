@@ -42,6 +42,7 @@ An example skeleton for a latents processor plugin can be found in
 `writing_plugins/latents_processor <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/writing_plugins/latents_processor>`_.
 
 ~~~~
+
 Config directive and template function plugins
 ----------------------------------------------
 
@@ -49,13 +50,13 @@ An example for writing config directives can be found in the `writing_plugins/co
 
 Config template functions can also be implemented by plugins, see: `writing_plugins/template_function <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/writing_plugins/template_function>`_
 
-Currently the only internal directive that is implemented as a plugin is the ``\image_process`` directive, who's source file
+The internal directives that correspond to a sub-command are implemented as plugins, for example the ``\image_process`` directive, whose source file
 `can be located here <https://github.com/Teriks/dgenerate/blob/@REVISION/dgenerate/batchprocess/image_process_directive.py>`_.
 
 The source file for the ``\image_process`` directive is terse as most of it is implemented as reusable code.
 
-The behavior of ``\image_process`` which is also used for ``--sub-command image-process`` is
-`is implemented here <https://github.com/Teriks/dgenerate/blob/@REVISION/dgenerate/image_process>`_.
+The behavior of ``\image_process`` which is also used for ``--sub-command image-process``
+`is implemented here <https://github.com/Teriks/dgenerate/tree/@REVISION/dgenerate/image_process>`_.
 
 ~~~~
 
@@ -95,4 +96,4 @@ Reference implementations can be found in the internal prompt upscalers:
 An example skeleton for writing a prompt upscaler plugin can be found in
 `writing_plugins/prompt_upscaler <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/writing_plugins/prompt_upscaler>`_.
 
-For usage details, see the "Prompt upscaling" section of the user manual.
+For usage details, see the "Prompt Upscaling" section of the user manual.

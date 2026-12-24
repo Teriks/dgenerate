@@ -439,7 +439,7 @@ def create_animation_writer(animation_format: str,
 
     :raise UnknownAnimationFormatError: if the provided ``animation_format`` is unknown.
 
-    :param animation_format: The animation format, see :py:func:`.supported_animation_writer_formats`
+    :param animation_format: The animation format, see :py:func:`.get_supported_animation_writer_formats`
     :param out_filename: the output file name
     :param fps: FPS
     :param audio: Optional soundtrack for an mp4. Other formats cannot carry one.
@@ -554,7 +554,7 @@ class MultiAnimationWriter(AnimationWriter):
                  allow_overwrites=False,
                  files=None):
         """
-        :param animation_format: One of :py:func:`.supported_animation_writer_formats`
+        :param animation_format: One of :py:func:`.get_supported_animation_writer_formats`
         :param filename: The desired filename, if multiple images are written a 
             suffix ``_animation_N`` will be appended for each file
         :param fps: Frames per second

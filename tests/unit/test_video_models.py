@@ -2606,16 +2606,14 @@ class TestVideoModels(unittest.TestCase):
                 self.num_inference_steps = 1
 
             def set_timesteps(self, steps):
-                self.sigmas = [float(steps), 0.0]
-                self.timesteps = list(range(steps))
-                self.num_inference_steps = steps
+                raise AssertionError('dynamic-shifting LTX-2 base sigmas do not call set_timesteps')
 
         class Pipe:
             scheduler = Scheduler()
 
         pipe = Pipe()
         values = _video_ltx._ltx_base_sigmas(pipe, False, 4)
-        self.assertEqual(values, [4.0, 0.0])
+        self.assertEqual(values, [1.0, 0.75, 0.5, 0.25])
         self.assertEqual(pipe.scheduler.sigmas, [1.0, 0.0])
         self.assertEqual(pipe.scheduler.timesteps, [10])
         self.assertEqual(pipe.scheduler.num_inference_steps, 1)

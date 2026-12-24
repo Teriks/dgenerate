@@ -5,13 +5,6 @@
 # GGUF Flux and SD3 use. The T5 file is already quantized. Do not set quantizer.
 # Its feed-forward output projection is loaded dense, because T5 runs it in float32.
 
-\set token %HF_TOKEN%
-
-{% if not token.strip() and not '--auth-token' in injected_args %}
-    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
-    \exit
-{% endif %}
-
 Lightricks/LTX-Video
 --model-type ltx-video
 --dtype bfloat16

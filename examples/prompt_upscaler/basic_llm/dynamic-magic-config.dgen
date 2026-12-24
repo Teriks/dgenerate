@@ -32,7 +32,7 @@
 
 # 2 variants of a combinatorial prompt will be generated using dynamicprompts
 
-# then each prompt will be upscaled using a ChatGPT-2 finetune
+# then each prompt will be upscaled using a GPT-2 finetune
 # that is the default for the magicprompt plugin: "Gustavosta/MagicPrompt-Stable-Diffusion",
 # the 2 prompts will be upscaled by the LLM as variations with different text, as
 # the seed argument of magicprompt has not been set

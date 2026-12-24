@@ -242,6 +242,7 @@ class ArgosTranslator:
     def translate(self, texts: str | list[str]) -> list[str]:
         """
         Translate a list of texts.
+
         :param texts: Texts to translate.
         :return: Translated texts.
         """

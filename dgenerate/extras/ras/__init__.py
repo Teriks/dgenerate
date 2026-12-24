@@ -1,5 +1,7 @@
 import importlib.util
 from contextlib import contextmanager
+
+import torch
 from diffusers import StableDiffusion3Pipeline
 
 __version__ = "0.1"
@@ -41,10 +43,30 @@ class RASArgs:
         self.starvation_scale = starvation_scale
 
 
+def flash_attn_usable() -> bool:
+    """
+    Can FlashAttention-2 (the ``flash-attn`` package) be used in this environment?
+
+    The package can be installed and still fail to import, for instance when it was built
+    against another torch version. Its kernels need an Ampere or newer CUDA GPU.
+
+    :return: ``True`` or ``False``
+    """
+    if importlib.util.find_spec('flash_attn') is None:
+        return False
+    if not torch.cuda.is_available() or torch.cuda.get_device_capability()[0] < 8:
+        return False
+    try:
+        from flash_attn import flash_attn_func  # noqa: F401
+    except Exception:
+        return False
+    return True
+
+
 @contextmanager
 def sd3_ras_context(pipeline: StableDiffusion3Pipeline, args: RASArgs, enabled: bool = True):
     """
-    Context manager to enable/disable RAS (Reinforcement Attention System) on a Stable Diffusion 3 pipeline.
+    Context manager to enable/disable RAS (Region-Adaptive Sampling) on a Stable Diffusion 3 pipeline.
 
     This context manager temporarily modifies the SD3 pipeline to use RAS components
     and ensures proper cleanup of the pipeline state when exiting the context.
@@ -92,4 +114,4 @@ def sd3_ras_context(pipeline: StableDiffusion3Pipeline, args: RASArgs, enabled: 
         MANAGER.reset_cache()
 
 
-__all__ = ['sd3_ras_context', 'RASArgs']
+__all__ = ['sd3_ras_context', 'flash_attn_usable', 'RASArgs']

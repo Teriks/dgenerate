@@ -37,9 +37,9 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
 
     Examples:
 
-    dgenerate --sub-command auto1111-metadata --image generated_image.png
+    dgenerate --sub-command auto1111-metadata generated_image.png
 
-    dgenerate --sub-command auto1111-metadata --image generated_image.png --config generated_image.dgen
+    dgenerate --sub-command auto1111-metadata generated_image.png --config generated_image.dgen
 
     See: dgenerate --sub-command auto1111-metadata --help
     """
@@ -67,7 +67,7 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
             and sub-models, such as VAEs, LoRAs, ControlNets, and Textual Inversions.
             
             If direct links to models are provided in the config (such as CivitAI links), 
-            they will searched for in the dgenerate web cache, and if they are not found 
+            they will be searched for in the dgenerate web cache, and if they are not found 
             there they will be downloaded to the web cache so they can be hashed.
             """
         )
@@ -103,8 +103,8 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
 
     def __call__(self) -> int:
         """
-        Main entry point for the subcommand. Parses arguments, fetches model data,
-        extracts links, and logs the results.
+        Main entry point for the subcommand. Parses arguments, converts the dgenerate
+        config or image metadata, and writes the Automatic1111 metadata to the image.
 
         :return: Exit code.
         """

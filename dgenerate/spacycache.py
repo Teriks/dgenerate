@@ -42,7 +42,7 @@ import dgenerate.filelock as _filelock
 import dgenerate.types as _types
 
 __doc__ = """
-Tools for downloading spaCy models to arbitrary locations, compatible with dgenerate's frozen environment.
+Tools for downloading spaCy models to arbitrary locations without pip.
 """
 
 
@@ -198,7 +198,7 @@ def is_offline_mode() -> bool:
     """
     Check if the global offline mode for the spacy cache is enabled.
 
-    :return: `True` if offline mode is enabled, `False` otherwise.
+    :return: ``True`` if offline mode is enabled, ``False`` otherwise.
     """
     global _offline_mode
     return _offline_mode
@@ -230,7 +230,7 @@ def offline_mode_context(enabled=True):
     """
     Context manager to temporarily enable or disable global offline mode for the spacy cache.
 
-    :param enabled: If `True`, enables offline mode. If `False`, disables it.
+    :param enabled: If ``True``, enables offline mode. If ``False``, disables it.
     """
     global _offline_mode
     original_mode = _offline_mode
@@ -301,7 +301,7 @@ def load_spacy_model(
                 _download_whl_file(name, download_url, whl_download_to)
             except requests.RequestException as e:
                 raise SpacyModelNotFoundError(
-                    f'Unable to downloaded spaCy model "{name}", reason: {e}')
+                    f'Unable to download spaCy model "{name}", reason: {e}')
 
             try:
                 _install_whl(name, whl_download_to, spacy_cache_dir)

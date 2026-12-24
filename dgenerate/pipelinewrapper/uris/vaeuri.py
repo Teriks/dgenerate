@@ -85,7 +85,7 @@ class VAEUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -155,13 +155,15 @@ class VAEUri:
 
         return _a.get_raw_help_text('--vae')
 
+    HIDE_ARGS = ['extract']
+
     OPTION_ARGS = {
         'encoder': list(_encoders.keys()),
         'dtype': ['float16', 'bfloat16', 'float32']
     }
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -182,13 +184,17 @@ class VAEUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
         :param extract: Extract the VAE from a single file checkpoint
             that contains other models, such as a UNet or Text Encoders.
         :param dtype: model data type (precision)
+        :param compile: compile this VAE's repeated blocks
 
-        :raises InvalidVaeUriError: If ``dtype`` is passed an invalid data type string, or if
-            ``model`` points to a single file and the specified ``encoder`` class name does not
-            support loading from a single file.
+        :raises InvalidVaeUriError: If ``encoder`` is unknown, if ``dtype`` is passed an invalid
+            data type string, or if ``model`` points to a single file and the specified ``encoder``
+            class name does not support loading from a single file. Also if ``extract`` is ``True``
+            and ``model`` is not a single file, or if ``subfolder`` is given for a single file
+            ``model`` and ``extract`` is ``False``.
         """
 
         if encoder not in self._encoders:
@@ -243,8 +249,8 @@ class VAEUri:
                 diffusers.AutoencoderTiny,
                 diffusers.ConsistencyDecoderVAE, None]:
         """
-        Load a VAE of type :py:class:`diffusers.AutoencoderKL`, :py:class:`diffusers.AsymmetricAutoencoderKL`,
-        :py:class:`diffusers.AutoencoderKLTemporalDecoder`, or :py:class:`diffusers.AutoencoderTiny` from this URI
+        Load a VAE of the class named by :py:attr:`VAEUri.encoder` from this URI,
+        such as :py:class:`diffusers.AutoencoderKL`
 
         :param dtype_fallback: If the URI does not specify a dtype, use this dtype.
         :param original_config: Path to original model configuration for single file checkpoints, URL or `.yaml` file on disk.
@@ -258,8 +264,8 @@ class VAEUri:
 
         :raises ModelNotFoundError: If the model could not be found.
 
-        :return: :py:class:`diffusers.AutoencoderKL`, :py:class:`diffusers.AsymmetricAutoencoderKL`,
-            :py:class:`diffusers.AutoencoderKLTemporalDecoder`, or :py:class:`diffusers.AutoencoderTiny`
+        :return: an instance of the class named by :py:attr:`VAEUri.encoder`,
+            or ``None`` if ``missing_ok`` is ``True`` and the file has no VAE
         """
         def cache_all(e):
             if isinstance(e, _d_exceptions.ModelNotFoundError):
@@ -438,7 +444,7 @@ class VAEUri:
 
         :raise InvalidVaeUriError:
 
-        :return: :py:class:`.TorchVAEPath`
+        :return: :py:class:`.VAEUri`
         """
         try:
             r = _vae_uri_parser.parse(uri)

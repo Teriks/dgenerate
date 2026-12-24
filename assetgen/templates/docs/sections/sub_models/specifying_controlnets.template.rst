@@ -15,6 +15,7 @@ ControlNet models are supported for these model types:
     * ``--model-type hydit`` (text-to-image)
     * ``--model-type z-image`` (one ControlNet union; text-to-image and inpaint)
     * ``--model-type qwen-image`` (text-to-image and inpaint; more than one ControlNet is allowed)
+    * ``--model-type minimax-h3-video`` (one MiniMax-H3 Fun control branch, see :ref:`video-generation`)
 
 You can provide a huggingface repository slug / blob link, .pt, .pth, .bin, .ckpt, or .safetensors files.
 
@@ -36,6 +37,8 @@ Multiple control image sources can be specified in these ways when using multipl
 
 It is considered a syntax error if you specify a non-equal amount of control guidance
 images and ``--control-nets`` URIs and you will receive an error message if you do so.
+The exception is inpainting with one ControlNet on ``qwen-image`` or ``minimax-h3-video``,
+where ``control`` may be omitted.
 
 ``resize=WIDTHxHEIGHT`` can be used to select a per ``--image-seeds`` resize dimension for all image
 sources involved in that particular specification, as well as ``align``, ``aspect=true/false``, and
@@ -50,23 +53,27 @@ in an image seed specification always determines the output FPS of the animation
 Arguments pertaining to the loading of each ControlNet model specified with ``--control-nets`` may be
 declared in the same way as when using ``--vae`` with the addition of a ``scale`` argument.
 
-Available arguments are: ``scale``, ``start``, ``end``, ``mode``, ``revision``, ``variant``, ``subfolder``, and ``dtype``
+Available arguments are: ``scale``, ``start``, ``end``, ``mode``, ``revision``, ``variant``, ``subfolder``,
+``weight-name``, ``dtype``, ``quantizer``, and ``compile``
 
 Most named arguments apply to loading from a huggingface repository or folder
-that may or may not be a local git repository on disk, when loading directly from a .safetensors file
-or other file from a path on disk the available arguments are ``scale``, ``start``, and ``end``.
+that may or may not be a local git repository on disk. When loading directly from a .safetensors file
+or other file from a path on disk the available arguments are ``scale``, ``start``, ``end``, ``mode``,
+``dtype``, and ``compile``.
 
-The ``scale`` argument indicates the affect scale of the controlnet model.
+The ``scale`` argument indicates the effect scale of the controlnet model.
 
-For torch, the ``start`` argument indicates at what fraction of the total inference steps
+The ``start`` argument indicates the fraction of the total inference steps
 at which the controlnet model starts to apply guidance. If you have multiple
 controlnet models specified, they can apply guidance over different segments
 of the inference steps using this option, it defaults to 0.0, meaning start at the
 first inference step.
 
-for torch, the ``end`` argument indicates at what fraction of the total inference steps
+The ``end`` argument indicates the fraction of the total inference steps
 at which the controlnet model stops applying guidance. It defaults to 1.0, meaning
 stop at the last inference step.
+
+``z-image`` and ``minimax-h3-video`` do not accept ``start`` and ``end``.
 
 
 These examples use: `vermeer_canny_edged.png <https://raw.githubusercontent.com/Teriks/dgenerate/@REVISION/examples/media/vermeer_canny_edged.png>`_
@@ -129,7 +136,8 @@ If you want to select the repository revision, such as ``main`` etc, use the nam
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --control-nets "huggingface/cn_repo;revision=main"
+    --control-nets "huggingface/cn_repo;revision=main" \
+    --image-seeds "control-image.png"
 
 
 If your weights file exists in a subfolder of the repository, use the named argument ``subfolder``
@@ -142,7 +150,8 @@ If your weights file exists in a subfolder of the repository, use the named argu
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --control-nets "huggingface/cn_repo;subfolder=repo_subfolder"
+    --control-nets "huggingface/cn_repo;subfolder=repo_subfolder" \
+    --image-seeds "control-image.png"
 
 
 If you are loading a .safetensors or other file from a path on disk, simply do:
@@ -155,4 +164,5 @@ If you are loading a .safetensors or other file from a path on disk, simply do:
 
     dgenerate Lykon/dreamshaper-8 \
     --prompts "Syntax example" \
-    --control-nets "my_cn_model.safetensors"
+    --control-nets "my_cn_model.safetensors" \
+    --image-seeds "control-image.png"

@@ -70,7 +70,7 @@ class ImageEncoderUri:
     @property
     def model(self) -> str:
         """
-        Model path, huggingface slug, file path, or blob link
+        Model path, huggingface slug
         """
         return self._model
 
@@ -84,7 +84,7 @@ class ImageEncoderUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -144,14 +144,14 @@ class ImageEncoderUri:
              image_encoder_class:
              type[transformers.CLIPVisionModelWithProjection] |
              type[_models.SiglipImageEncoder] = transformers.CLIPVisionModelWithProjection) \
-            -> type[transformers.CLIPVisionModelWithProjection] | type[_models.SiglipImageEncoder]:
+            -> transformers.CLIPVisionModelWithProjection | _models.SiglipImageEncoder:
         """
-        Load an Image Encoder Model of type :py:class:`transformers.CLIPVisionModelWithProjection`
+        Load an Image Encoder Model of type ``image_encoder_class``
 
         :param dtype_fallback: If the URI does not specify a dtype, use this dtype.
         :param auth_token: optional huggingface auth token.
         :param local_files_only: avoid downloading files and only look for cached files
-            when the model path is a huggingface slug or blob link
+            when the model path is a huggingface slug
 
         :param no_cache: If True, force the returned object not to be cached by the memoize decorator.
         
@@ -159,7 +159,7 @@ class ImageEncoderUri:
 
         :raises ModelNotFoundError: If the model could not be found.
 
-        :return: :py:class:`transformers.CLIPVisionModelWithProjection`
+        :return: an instance of ``image_encoder_class``
         """
         def cache_all(e):
             raise _exceptions.ImageEncoderUriLoadError(
@@ -188,10 +188,10 @@ class ImageEncoderUri:
               auth_token: _types.OptionalString = None,
               local_files_only: bool = False,
               no_cache: bool = False,
-              image_encoder_class:
-              type[transformers.CLIPVisionModelWithProjection] |
-              type[_models.SiglipImageEncoder] = transformers.CLIPVisionModelWithProjection) \
-            -> type[transformers.CLIPVisionModelWithProjection] | type[_models.SiglipImageEncoder]:
+             image_encoder_class:
+             type[transformers.CLIPVisionModelWithProjection] |
+             type[_models.SiglipImageEncoder] = transformers.CLIPVisionModelWithProjection) \
+            -> transformers.CLIPVisionModelWithProjection | _models.SiglipImageEncoder:
 
         if self.dtype is None:
             torch_dtype = _enums.get_torch_dtype(dtype_fallback)

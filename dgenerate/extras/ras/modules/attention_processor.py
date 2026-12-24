@@ -21,6 +21,35 @@ from diffusers.models.attention_processor import Attention
 from ..utils import ras_manager
 
 
+def _attention(query: torch.Tensor, key: torch.Tensor, value: torch.Tensor) -> torch.Tensor:
+    """
+    Joint attention over [batch, heads, seq, dim] tensors, returns [batch, seq, heads * dim].
+
+    Flash attention is only used for tensors its kernels accept, which are CUDA
+    tensors that are all float16 or all bfloat16.
+    """
+    batch_size, heads, _, head_dim = query.shape
+
+    if (ras_manager.MANAGER.replace_with_flash_attn
+            and query.dtype in (torch.float16, torch.bfloat16)
+            and all(t.is_cuda and t.dtype == query.dtype for t in (query, key, value))):
+        from flash_attn import flash_attn_func
+
+        # Flash attention wants [batch, seq, heads, dim].
+        hidden_states = flash_attn_func(
+            query.transpose(1, 2),
+            key.transpose(1, 2),
+            value.transpose(1, 2),
+            dropout_p=0.0,
+            causal=False,
+        )
+    else:
+        hidden_states = F.scaled_dot_product_attention(query, key, value, dropout_p=0.0, is_causal=False)
+        hidden_states = hidden_states.transpose(1, 2)
+
+    return hidden_states.reshape(batch_size, -1, heads * head_dim).to(query.dtype)
+
+
 class RASJointAttnProcessor2_0:
     """Attention processor used typically in processing the SD3-like self-attention projections."""
 
@@ -129,33 +158,11 @@ class RASJointAttnProcessor2_0:
             key = torch.cat([key, encoder_hidden_states_key_proj], dim=1)
             value = torch.cat([value, encoder_hidden_states_value_proj], dim=1)
 
-        if not ras_manager.MANAGER.replace_with_flash_attn:
-            query = query.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
-            key = key.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
-            value = value.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
-            hidden_states = F.scaled_dot_product_attention(query, key, value, dropout_p=0.0, is_causal=False)
-            hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
-            hidden_states = hidden_states.to(query.dtype)
-        else:
-            try:
-                from flash_attn import flash_attn_func
-
-                # Reshape for flash attention: [batch_size, seq_len, heads, head_dim]
-                query = query.view(batch_size, -1, attn.heads, head_dim)
-                key = key.view(batch_size, -1, attn.heads, head_dim)
-                value = value.view(batch_size, -1, attn.heads, head_dim)
-                
-                hidden_states = flash_attn_func(query, key, value, dropout_p=0.0, causal=False)
-                hidden_states = hidden_states.reshape(batch_size, -1, attn.heads * head_dim)
-                hidden_states = hidden_states.to(query.dtype)
-            except (ImportError, ModuleNotFoundError):
-                # Fallback to PyTorch's scaled_dot_product_attention
-                query = query.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
-                key = key.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
-                value = value.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
-                hidden_states = F.scaled_dot_product_attention(query, key, value, dropout_p=0.0, is_causal=False)
-                hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
-                hidden_states = hidden_states.to(query.dtype)
+        hidden_states = _attention(
+            query.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2),
+            key.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2),
+            value.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
+        )
 
         if encoder_hidden_states is not None:
             # Split the attention outputs.
@@ -261,29 +268,7 @@ class RAS35JointAttnProcessor2_0:
             key = torch.cat([key, encoder_hidden_states_key_proj], dim=2)
             value = torch.cat([value, encoder_hidden_states_value_proj], dim=2)
 
-        if ras_manager.MANAGER.replace_with_flash_attn:
-            try:
-                from flash_attn import flash_attn_func
-
-                # Query, key, and value are [batch, heads, seq, dim]. Flash attention
-                # wants [batch, seq, heads, dim].
-                hidden_states = flash_attn_func(
-                    query.transpose(1, 2),
-                    key.transpose(1, 2),
-                    value.transpose(1, 2),
-                    dropout_p=0.0,
-                    causal=False,
-                )
-                hidden_states = hidden_states.reshape(batch_size, -1, attn.heads * head_dim)
-            except (ImportError, ModuleNotFoundError):
-                # Fallback to PyTorch's scaled_dot_product_attention
-                hidden_states = F.scaled_dot_product_attention(query, key, value, dropout_p=0.0, is_causal=False)
-                hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
-        else:
-            hidden_states = F.scaled_dot_product_attention(query, key, value, dropout_p=0.0, is_causal=False)
-            hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.heads * head_dim)
-        
-        hidden_states = hidden_states.to(query.dtype)
+        hidden_states = _attention(query, key, value)
 
         if encoder_hidden_states is not None:
             # Split the attention outputs.

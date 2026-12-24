@@ -58,7 +58,7 @@ Examples:
                         help='Git branch to install. With -s this installs silently; '
                              'without -s the GUI opens with Development Branch selected')
     parser.add_argument('-e', '--extras', type=str, nargs='+',
-                        help='Specify extras to install (e.g. --extras bitsandbytes xllamacpp')
+                        help='Specify extras to install (e.g. --extras bitsandbytes xllamacpp)')
     parser.add_argument('--msvc', action='store_true',
                         help='Install Visual Studio Build Tools for torch.compile (Windows, dgenerate >= 6.0.0). '
                              'With -s this runs Microsoft\'s installer; without -s the GUI '
@@ -265,8 +265,33 @@ def run_silent_uninstall():
         return False
 
 
+def _attach_parent_console():
+    """
+    Reattach to the parent console when running as a Windows GUI executable
+    (``console=False`` in PyInstaller) in CLI modes such as ``--silent``,
+    ``--uninstall``, or ``--help``.
+    """
+    if os.name != 'nt' or not getattr(sys, 'frozen', False):
+        return
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    try:
+        import ctypes
+        ATTACH_PARENT_PROCESS = -1
+        if ctypes.windll.kernel32.AttachConsole(ATTACH_PARENT_PROCESS):
+            if sys.stdout is None:
+                sys.stdout = open('CONOUT$', 'w', encoding='utf-8', errors='replace', buffering=1)
+            if sys.stderr is None:
+                sys.stderr = open('CONOUT$', 'w', encoding='utf-8', errors='replace', buffering=1)
+    except Exception:
+        pass
+
+
 def main():
     """Main entry point."""
+    if any(arg in {'-h', '--help', '-s', '--silent', '-u', '--uninstall'} for arg in sys.argv[1:]):
+        _attach_parent_console()
+
     args = parse_arguments()
 
     # Force setup.py to use lockfile requires for exact dependency versions

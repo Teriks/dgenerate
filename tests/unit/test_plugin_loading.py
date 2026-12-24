@@ -4,6 +4,10 @@ import unittest
 
 import dgenerate.plugin as _plugin
 
+# A plugin without NAMES loads by its fully qualified class name, which
+# depends on how the test module was imported.
+_UNNAMED = f'{__name__}.PluginUnNamed'
+
 
 class PluginUnNamed(_plugin.Plugin):
 
@@ -40,10 +44,9 @@ class TestPluginLoading(unittest.TestCase):
 
         loader.add_class(PluginUnNamed)
 
-        instance = loader.load('unit.test_plugin_loading.PluginUnNamed')
+        instance = loader.load(_UNNAMED)
 
-        self.assertEqual(instance.loaded_by_name,
-                         'unit.test_plugin_loading.PluginUnNamed')
+        self.assertEqual(instance.loaded_by_name, _UNNAMED)
 
         with self.assertRaises(_plugin.PluginNotFoundError):
             loader.load('Exception')
@@ -54,10 +57,9 @@ class TestPluginLoading(unittest.TestCase):
 
         loader.add_search_module(sys.modules[__name__])
 
-        instance = loader.load('unit.test_plugin_loading.PluginUnNamed')
+        instance = loader.load(_UNNAMED)
 
-        self.assertEqual(instance.loaded_by_name,
-                         'unit.test_plugin_loading.PluginUnNamed')
+        self.assertEqual(instance.loaded_by_name, _UNNAMED)
 
         with self.assertRaises(_plugin.PluginNotFoundError):
             loader.load('Exception')
@@ -68,10 +70,9 @@ class TestPluginLoading(unittest.TestCase):
 
         loader.add_search_module_string(__name__)
 
-        instance = loader.load('unit.test_plugin_loading.PluginUnNamed')
+        instance = loader.load(_UNNAMED)
 
-        self.assertEqual(instance.loaded_by_name,
-                         'unit.test_plugin_loading.PluginUnNamed')
+        self.assertEqual(instance.loaded_by_name, _UNNAMED)
 
         with self.assertRaises(_plugin.PluginNotFoundError):
             loader.load('Exception')

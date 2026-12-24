@@ -2,7 +2,8 @@ Specifying an SDXL Refiner
 ==========================
 
 When the main model is an SDXL model and ``--model-type sdxl`` is specified,
-you may specify a refiner model with ``--sdxl-refiner``.
+you may specify a refiner model with ``--sdxl-refiner``. ``--model-type sdxl-pix2pix``
+and ``--model-type kolors`` also accept a refiner.
 
 You can provide a path to a huggingface repo/blob link, folder on disk, or a model file
 on disk such as a .pt, .pth, .bin, .ckpt, or .safetensors file.
@@ -10,7 +11,9 @@ on disk such as a .pt, .pth, .bin, .ckpt, or .safetensors file.
 This argument is parsed in much the same way as the argument ``--vae``, except the
 model is the first value specified.
 
-Loading arguments available when specifying a refiner are: ``revision``, ``variant``, ``subfolder``, and ``dtype``
+Loading arguments available when specifying a refiner are: ``revision``, ``variant``, ``subfolder``, ``weight-name``, and ``dtype``
+
+``weight-name`` is the name of a weights file inside the repository or folder.
 
 The only named argument compatible with loading a .safetensors or other file directly off disk is ``dtype``
 
@@ -111,7 +114,7 @@ If you are loading a .safetensors or other file from a path on disk, simply do:
     --sdxl-refiner my_refinermodel.safetensors
 
 
-When performing inpainting or when using `ControlNets <#specifying-control-nets>`_, the
+When performing inpainting, or when using `ControlNets <#specifying-controlnets>`_, T2I adapters, or adetailer, the
 refiner will automatically operate in edit mode instead of cooperative denoising mode.
 Edit mode can be forced in other situations with the option ``--sdxl-refiner-edit``.
 

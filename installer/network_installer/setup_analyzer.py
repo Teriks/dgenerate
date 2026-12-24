@@ -496,7 +496,7 @@ class SetupAnalyzer:
         return {
             'bitsandbytes': 'Quantization library for faster inference with reduced memory usage',
             'xformers': 'Memory-efficient attention for NVIDIA CUDA GPUs (Linux/Windows)',
-            'ncnn': 'High-performance neural network inference framework (Used for ncnn-upscaler image processor)',
+            'ncnn': 'High-performance neural network inference framework (Used for upscaler-ncnn image processor)',
             'xllamacpp': 'Local GGUF models. The installer replaces the PyPI wheel with CUDA, ROCm, or Vulkan when this machine can use one',
             'gpt4all': 'Local large language model support (CPU-only)',
             'gpt4all_cuda': 'CUDA-accelerated GPT4All for NVIDIA GPUs (Linux/Windows)',

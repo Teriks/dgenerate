@@ -57,7 +57,7 @@ stabilityai/stable-diffusion-xl-base-1.0
 # the initial mask is used again to calculate the bounding box where the generated
 # image will be pasted, reverse=True means we are taking the image that is
 # being processed and pasting it onto "image", we add identical padding to the
-# bounding box (50) where it will be pasted
+# bounding box (32) where it will be pasted
 
 # The generated image will be scaled into this box, to fit where it needs to
 # go to replace the original content

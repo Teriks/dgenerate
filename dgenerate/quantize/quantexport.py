@@ -24,7 +24,8 @@ Write GGUF and ComfyUI safetensors quants from a diffusers component state dict.
 
 GGUF types are the ones :py:mod:`dgenerate.pipelinewrapper.ggufcompat` can load.
 Comfy formats are the ones :py:mod:`dgenerate.pipelinewrapper.safetensorscompat`
-can load. Tensor names are left as the component stored them.
+can load. Tensor names are left as the component stored them, unless ComfyUI or
+llama.cpp names are requested.
 """
 
 import functools
@@ -98,7 +99,7 @@ def gguf_format_names() -> tuple[str, ...]:
     """
     GGUF types dgenerate can load and this exporter can write.
 
-    That is the Diffusers GGUF set, plus F16 and F32, limited to types the
+    That is the Diffusers GGUF set, plus F16, F32, and BF16, limited to types the
     installed ``gguf`` package knows how to quantize.
     """
     import gguf
@@ -950,9 +951,9 @@ def export_component(state: dict[str, torch.Tensor],
 
     A Comfy format that cannot quantize any linear in ``state`` is skipped.
     ``float16`` and ``float32`` store every tensor in that dtype, with no quant.
-    GGUF ``F16`` and ``F32`` do the same inside a GGUF. Matrices whose width is
-    not a multiple of the quant block are stored as BF16. 1D tensors are stored
-    as F32. A tensor with more than four dimensions, and Comfy's high-precision
+    GGUF ``F16``, ``F32``, and ``BF16`` do the same inside a GGUF. In a quantized
+    GGUF, matrices whose width is not a multiple of the quant block are stored as
+    BF16. 1D tensors are stored as F32. A tensor with more than four dimensions, and Comfy's high-precision
     keys such as ``.modulation``, are stored as F32. ComfyUI-GGUF does not
     quantize a 5D Wan patch conv, and it cannot load ``.modulation`` from BF16.
 

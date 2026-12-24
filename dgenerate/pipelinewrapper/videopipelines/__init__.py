@@ -69,6 +69,7 @@ def classify_video_seed(model_type: _enums.ModelType | str,
     :param model_type: video ``--model-type``
     :param parsed: parsed ``--image-seeds`` value, or ``None`` when there is no image seed
     :param ic_lora: ``--ltx-ic-lora`` was given, which makes a plain seed path the control clip
+    :param controlnet: MiniMax-H3 ``--control-nets`` was given
     :raise UnsupportedPipelineConfigError: if the seed does not fit the model
     :return: a mode name used by the loader
     """

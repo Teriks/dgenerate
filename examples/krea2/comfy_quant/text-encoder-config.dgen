@@ -7,6 +7,13 @@
 # no quantizer: the linears stay packed. ComfyUI does not publish a 4-bit
 # Qwen3-VL 4B file. The Q4 encoder is examples/krea2/gguf/text-encoder-config.dgen.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 krea/Krea-2-Turbo
 --model-type krea2
 --transformer https://huggingface.co/Comfy-Org/Krea-2/blob/main/diffusion_models/krea2_turbo_fp8_scaled.safetensors

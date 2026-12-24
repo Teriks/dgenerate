@@ -1,14 +1,14 @@
 Latents Processors
 ==================
 
-Latents processor operate on the latent space representation of images in diffusion models.
+Latents processors operate on the latent space representation of images in diffusion models.
 Unlike image processors which work with pixel data, latents processors manipulate the compressed, abstract representation
 that diffusion models use internally. These processors are particularly useful when working with dgenerate's latents
 interchange functionality.
 
 dgenerate supports three main ways to use latents processors:
 
-The argument ``--latents-processors`` which processes latents when using raw latent input through ``--image-seeds "latents: ..."`` or ``img2img.png;latents ...`` syntax.
+The argument ``--latents-processors`` which processes latents when using raw latent input through ``--image-seeds "latents: ..."`` or ``img2img.png;latents= ...`` syntax.
 
 The argument  ``--img2img-latents-processors`` which processes latents during img2img generation when using latents input as img2img data, e.g. ``--image-seeds latents.pt``
 
@@ -67,7 +67,7 @@ decoding as a starting point for inference.
 
     dgenerate sd2-community/stable-diffusion-2 \
     --image-seeds "fully_denoised_img2img.pt;latents=partially_denoised.pt" \
-    --img2img-latents-processors "noise;timestep=50;seed=42"
+    --img2img-latents-processors "noise;timestep=50;seed=42" \
     --latents-processors "scale;factor=1.5" \
     --denoising-start 0.8
 
@@ -88,7 +88,7 @@ the + delimiter, just like image processors:
 .. code-block:: bash
 
      dgenerate sd2-community/stable-diffusion-2 \
-    --image-seeds "latents: latents1.pt, latents: latents2.pt" \
+    --image-seeds "latents: latents1.pt, latents2.pt" \
     --latents-processors "scale;factor=1.5" + "noise;timestep=30"
 
 

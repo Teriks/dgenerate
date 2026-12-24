@@ -10,19 +10,26 @@ allowing for creative combinations and enhanced control over the generation proc
 
 In addition to this, latents can also be passed into the ``--image-seeds`` arguments ``img2img``
 position, and they will be decoded by the receiving VAE (converted back into an image) prior
-to use.
+to use. This works for every model type listed below except Qwen-Image Layered, and for
+MiniMax-H3-Image. For models that take
+the image as a condition, such as Qwen-Image 2.1 and the HunyuanImage 2.1 refiner, the decoded
+image is the condition image.
 
 Supported Model Types:
 
-- Stable Diffusion 1.5/2.x models (use ``latents: ...`` or ``latents= ...`` syntax)
+- Stable Diffusion 1.5/2.x models (use ``latents: ...`` syntax, or ``latents= ...`` with an inpaint mask)
 - Stable Diffusion 3 models (use ``latents: ...`` or ``latents= ...`` syntax)
 - Flux.1 models (use ``latents: ...`` or ``latents= ...`` syntax)
 - Flux.2 models (use ``latents: ...`` or ``latents= ...`` syntax)
+- Flux.3 (use ``latents: ...`` or ``latents= ...`` syntax)
 - Qwen-Image models (use ``latents: ...`` or ``latents= ...`` syntax; not Layered)
-- Qwen-Image 2.1 (use ``latents: ...`` syntax)
+- Qwen-Image 2.1 (use ``latents: ...`` or ``latents= ...`` syntax)
 - Krea 2 (use ``latents: ...`` syntax)
-- Kandinsky 5 Image (use ``latents: ...`` syntax)
+- Kandinsky 5 Image (use ``latents: ...`` or ``latents= ...`` syntax)
 - Z-Image models (use ``latents: ...`` or ``latents= ...`` syntax)
+- Hunyuan-DiT (use ``latents: ...`` syntax)
+- HunyuanImage 2.1 (use ``latents: ...`` syntax)
+- HunyuanImage 2.1 refiner (use ``latents= ...`` syntax, with its condition image)
 - SDXL / Kolors models (use direct img2img latents input, no special syntax)
 
 Latents Input Syntax
@@ -44,8 +51,8 @@ Note for SDXL: SDXL models do not use the ``latents: ...`` syntax (or ``latents=
 cooperative denoising. Instead, SDXL takes latent tensors directly through the standard img2img slot
 without special syntax.
 
-SD3, Flux.1, Flux.2, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image,
-and Z-Image use the ``latents:`` syntax similar to SD 1.5/2.x models.
+SD3, Flux.1, Flux.2, Flux.3, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image,
+Z-Image, Hunyuan-DiT, and HunyuanImage 2.1 use the ``latents:`` syntax similar to SD 1.5/2.x models.
 
 Combined Image and Latents Input:
 
@@ -99,12 +106,12 @@ with each model handling a specific portion of the denoising steps. This is acco
 the ``--denoising-start`` and ``--denoising-end`` arguments in combination with latents interchange.
 
 This is supported for SD1.5/2.x (with certain schedulers), SDXL, Kolors, SD3,
-Flux.1, Flux.2, Qwen-Image (not Layered), Qwen-Image 2.1, Krea 2 Raw,
-Kandinsky 5 Image, and Z-Image models. Flow-matching image models require
+Flux.1, Flux.2, Flux.3, Qwen-Image (not Layered), Qwen-Image 2.1, Krea 2 Raw,
+Kandinsky 5 Image, Z-Image, Hunyuan-DiT, and HunyuanImage 2.1 (base and refiner) models. Flow-matching image models require
 ``FlowMatchEulerDiscreteScheduler`` for denoising splits.
 MiniMax-H3-Image is not included: it always runs the same six steps, and each
-step has its own output head, so omit ``--output-latents``, ``latents:``,
-``--denoising-start``, and ``--denoising-end``.
+step has its own output head, so omit ``latents:``, ``--denoising-start``,
+``--denoising-end``, and the tensor values of ``--image-format``.
 
 The process works as follows:
 
@@ -184,24 +191,29 @@ HunyuanImage 2.1 Refiner Cooperative Denoising:
 
 SDXL and Kolors models handle latents interchange differently than other model families.
 For SDXL or Kolors cooperative denoising, latents are passed directly as img2img input without
-the special ``latents:`` syntax, these latents will not be decoded by the receiving VAE
+the special ``latents:`` syntax. These latents will not be decoded by the receiving VAE
 when ``--denoising-start`` has been specified with an SDXL or Kolors model:
 
 @EXAMPLE[@PROJECT_DIR/examples/latents_interchange/sdxl/two-stage-refining-config.dgen]
 
 Advanced Usage with Image Input:
 
-You can also combine cooperative denoising with img2img input by using the combined syntax,
-this works for SD1.5/2.x, SD3, Flux.1, Flux.2, Flux.3, Qwen-Image, Qwen-Image 2.1,
+You can also combine cooperative denoising with img2img input by using the combined syntax.
+This works for SD3, Flux.1, Flux.2, Flux.3, Qwen-Image, Qwen-Image 2.1,
 Kandinsky 5 Image, and Z-Image
-models using the ``latents= ...`` syntax:
+models using the ``latents= ...`` syntax. SD1.5/2.x models only use ``latents= ...``
+when an inpaint mask is also given.
+
+In the second stage, use ``--image-seed-strengths 1`` with models that have an image seed
+strength. A lower value skips steps after ``--denoising-start``.
 
 .. code-block:: bash
 
     #!/usr/bin/env bash
     
     # First stage: Process an input image with partial denoising
-    dgenerate sd2-community/stable-diffusion-2-1 \
+    dgenerate stabilityai/stable-diffusion-3-medium-diffusers \
+    --model-type sd3 \
     --image-seeds "input.png" \
     --prompts "enhanced version of the input" \
     --image-seed-strengths 0.7 \
@@ -209,10 +221,12 @@ models using the ``latents= ...`` syntax:
     --image-format pt \
     --output-path cooperative
     
-    # Second stage: Continue with a different model using the latents
-    dgenerate Lykon/DreamShaper \
-    --image-seeds "input.png;latents=cooperative/*.pt" \
+    # Second stage: Continue with a different prompt using the latents
+    dgenerate stabilityai/stable-diffusion-3-medium-diffusers \
+    --model-type sd3 \
+    --image-seeds "input.png;latents=$(ls cooperative/*.pt)" \
     --prompts "artistic interpretation with enhanced details" \
+    --image-seed-strengths 1 \
     --denoising-start 0.6 \
     --output-path cooperative
 

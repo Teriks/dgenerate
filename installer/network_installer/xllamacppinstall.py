@@ -77,13 +77,12 @@ def xllamacpp_index_url(
     if has_nvidia and system in {'Linux', 'Windows'}:
         # Maxwell, Pascal, Volta, and pre-12.8 drivers use Vulkan.
         # A detected NVIDIA GPU with no parsed driver version gets cu128,
-        # which still runs on current CUDA 12 and 13 drivers.
+        # which still runs on current CUDA 12 and 13 drivers. CUDA 13.0 and
+        # 13.1 also use it, because xllamacpp has no cu130 index.
         if nvidia_legacy or (cuda is not None and cuda < (12, 8)):
             return f'{_INDEX_ROOT}/vulkan'
         if cuda is not None and cuda >= (13, 2):
             return f'{_INDEX_ROOT}/cu132'
-        if cuda is not None and cuda >= (13, 0):
-            return f'{_INDEX_ROOT}/cu130'
         return f'{_INDEX_ROOT}/cu128'
 
     if system == 'Linux' and rocm is not None:

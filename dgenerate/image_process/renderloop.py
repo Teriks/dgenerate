@@ -191,8 +191,8 @@ class ImageProcessRenderLoop:
     Disable or enable all writes to disk, if you intend to only ever use the event
     stream of the render loop when using dgenerate as a library, this is a useful option.
     
-    :py:attr:`RenderLoop.last_images` and :py:attr:`last_animations` will not be available
-    if writes to disk are disabled.
+    :py:attr:`.ImageProcessRenderLoop.written_images` and :py:attr:`.ImageProcessRenderLoop.written_animations`
+    will not be available if writes to disk are disabled.
     """
 
     config: _renderloopconfig.ImageProcessRenderLoopConfig = None
@@ -360,7 +360,8 @@ class ImageProcessRenderLoop:
         else:
             out_filename_base, ext = os.path.splitext(out_filename)
 
-            if not self._c_config.output_overwrite and not self.disable_writes:
+            if not self._c_config.output_overwrite and not self._c_config.no_animation_file \
+                    and not self.disable_writes:
                 out_anim_name = _filelock.touch_avoid_duplicate(
                     out_directory if out_directory else '.',
                     path_maker=_filelock.suffix_path_maker(out_filename, duplicate_output_suffix))
@@ -497,11 +498,11 @@ class ImageProcessRenderLoop:
                 starting_event=starting_animation_event)
 
             if not self._c_config.no_animation_file and not self.disable_writes:
-                self._record_save_animation(out_filename)
+                self._record_save_animation(out_anim_name)
 
                 yield AnimationFileFinishedEvent(
                     origin=self,
-                    path=out_filename,
+                    path=out_anim_name,
                     starting_event=starting_animation_file_event)
 
                 _messages.log(fr'{self.message_header}: Wrote File "{out_anim_name}"',
@@ -562,16 +563,18 @@ class ImageProcessRenderLoop:
             else:
                 for idx, file in enumerate(self._c_config.input):
                     file = _mediainput.url_aware_normpath(file)
-                    output_file = _mediainput.url_aware_normpath(
-                        self._c_config.output[idx] if self._c_config.output else file)
+                    raw_output = self._c_config.output[idx] if self._c_config.output else file
+                    output_is_dir = _is_dir_spec(raw_output)
+                    output_file = _mediainput.url_aware_normpath(raw_output)
 
-                    if file == output_file and not self._c_config.output_overwrite:
+                    if file == output_file and (
+                            not self._c_config.output_overwrite or _mediainput.is_downloadable_url(file)):
                         if not _mediainput.is_downloadable_url(file):
                             base, ext = os.path.splitext(output_file)
                         else:
                             base, ext = os.path.splitext(_mediainput.url_aware_basename(output_file))
                         output_file = base + f'_processed_{idx + 1}{ext}'
-                    elif _is_dir_spec(output_file):
+                    elif output_is_dir:
                         base, ext = os.path.splitext(_mediainput.url_aware_basename(file))
                         output_file = os.path.join(output_file, base + f'_processed_{idx + 1}{ext}')
 

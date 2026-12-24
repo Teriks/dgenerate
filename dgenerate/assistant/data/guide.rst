@@ -59,13 +59,14 @@ Gated Hugging Face checkpoints
 ``HF_TOKEN`` is only for a gated checkpoint. A public repo gets no token
 block. Do not copy a token block from an example of a different repo.
 
-Public: SD 1.5, SD 2.1, SDXL (base, refiner, inpainting),
-``black-forest-labs/FLUX.1-schnell``, Kolors, Stable Cascade, the diffusion
-upscalers, pix2pix.
+Public: SD 1.5, SD 2.1 (``sd2-community/stable-diffusion-2-1``), SDXL (base,
+refiner, inpainting), ``Lightricks/LTX-Video``, Kolors, Stable Cascade, the
+diffusion upscalers, pix2pix.
 
-Gated: ``black-forest-labs/FLUX.1-dev``, ``FLUX.1-Fill-dev``,
-``FLUX.1-Kontext-dev``, SD3, SD3.5, ``Lightricks/LTX-2.5-Diffusers``,
-``Lightricks/LTX-Video``, ``DeepFloyd/IF-I-M-v1.0``.
+Gated: ``black-forest-labs/FLUX.1-schnell``, ``FLUX.1-dev``,
+``FLUX.1-Fill-dev``, ``FLUX.1-Kontext-dev``, ``krea/Krea-2-Raw``,
+``krea/Krea-2-Turbo``, SD3, SD3.5, ``Lightricks/LTX-2.5-Diffusers``,
+``DeepFloyd/IF-I-M-v1.0``.
 
 For a gated repo, once at the top::
 
@@ -89,7 +90,7 @@ the config::
 
     \print Set CIVIT_AI_TOKEN environmental variable.
 
-SD 1.5, SDXL, FLUX.1-schnell, Kolors, and Cascade get no ``HF_TOKEN`` block.
+SD 1.5, SDXL, LTX-Video, Kolors, and Cascade get no ``HF_TOKEN`` block.
 A Hugging Face repo gets no ``CIVIT_AI_TOKEN`` block.
 
 Prompt weighting uses ``--prompt-weighter sd-embed`` and marks on the
@@ -540,6 +541,8 @@ line stays the Hugging Face repo that supplies the VAE and text encoders.
 when the tensors select the repo, as with an LTX-2 or LTX-2.5 file.
 Do not set ``quantizer=`` and do not use ``--quantizer gguf``. Quantize a
 text encoder with ``bnb`` or ``sdnq`` and ``--quantizer-map text_encoder``.
+The large encoder is ``text_encoder_2`` on Flux.1 (``flux``, ``flux-fill``,
+``flux-kontext``) and ``text_encoder_3`` on SD3.
 ``--model-sequential-offload`` works with these files. Copy the parent from
 the models table. Do not move a file onto a sibling repo. Wan 2.2 low noise
 uses ``--wan-second-transformer``. High noise uses ``--transformer``.

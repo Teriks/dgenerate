@@ -771,8 +771,9 @@ def model_type_image_is_condition(model_type: ModelType | str) -> bool:
     """
     An ``--image-seeds`` value with no mask is a condition image, not img2img.
 
-    There is no strength. Flux.2 references, Klein KV, Z-Image Omni, Qwen edit,
-    Qwen layered, Qwen-Image 2.1, and Kandinsky 5 image editing work this way.
+    There is no strength. Flux.2 references, Klein KV, FLUX.3, Z-Image Omni,
+    Qwen edit, Qwen layered, Qwen-Image 2.1, Kandinsky 5 image editing, and
+    MiniMax-H3-Image work this way.
     The HunyuanImage refiner is included so its required seed has no strength
     either. The pipeline call receives that seed as ``image``.
     ``--adetailer-detectors`` is the exception: that seed is the image being
@@ -826,8 +827,8 @@ def model_type_is_flow_image_family(model_type: ModelType | str) -> bool:
     Flow-matching image transformers: Flux.2, FLUX.3, Z-Image, Qwen-Image,
     Qwen-Image 2.1, Krea 2, Kandinsky 5, HunyuanImage 2.1, and MiniMax-H3-Image.
 
-    Pixel size snaps to twice the VAE scale: 16 for an 8x VAE, and 32 for
-    Qwen-Image 2.1, HunyuanImage 2.1, and MiniMax-H3-Image.
+    Pixel size snaps to 32 for Qwen-Image 2.1, HunyuanImage 2.1, and
+    MiniMax-H3-Image, and to 16 for the others.
 
     :param model_type: ``--model-type`` string or :py:class:`.ModelType` enum value
     :return: bool
@@ -1212,8 +1213,8 @@ def model_type_supports_spectrum(model_type: ModelType | str) -> bool:
     Kolors UNet's up-block output.
 
     MiniMax-H3 forecasts the packed sequence after the last block. The output
-    heads still run on that step. Stable Diffusion stays on DeepCache. LTX is
-    not covered.
+    heads still run on that step. Stable Diffusion 1 and 2 stay on DeepCache.
+    LTX is not covered.
 
     :param model_type: ``--model-type`` string or :py:class:`.ModelType` enum value
     :return: bool
@@ -1276,7 +1277,7 @@ def model_type_is_s_cascade_decoder(model_type: ModelType | str) -> bool:
 
 def model_type_is_pix2pix_family(model_type: ModelType | str) -> bool:
     """
-    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent an pix2pix type model?
+    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent a pix2pix type model?
 
     :param model_type: ``--model-type`` string or :py:class:`.ModelType` enum value
     :return: bool
@@ -1288,7 +1289,7 @@ def model_type_is_pix2pix_family(model_type: ModelType | str) -> bool:
 
 def model_type_is_floyd_if(model_type: ModelType | str) -> bool:
     """
-    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent an floyd "if" type model?
+    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent a floyd "if" type model?
 
     :param model_type: ``--model-type`` string or :py:class:`.ModelType` enum value
     :return: bool
@@ -1308,7 +1309,7 @@ def model_type_is_ifs_img2img(model_type: ModelType | str) -> bool:
 
 def model_type_is_floyd_family(model_type: ModelType | str) -> bool:
     """
-    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent an floyd "if" of "ifs" type model?
+    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent a floyd "if" or "ifs" type model?
 
     :param model_type: ``--model-type`` string or :py:class:`.ModelType` enum value
     :return: bool
@@ -1320,7 +1321,7 @@ def model_type_is_floyd_family(model_type: ModelType | str) -> bool:
 
 def model_type_is_floyd_ifs_family(model_type: ModelType | str) -> bool:
     """
-    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent an floyd "ifs" type model?
+    Does a ``--model-type`` string or :py:class:`.ModelType` enum value represent a floyd "ifs" type model?
 
     :param model_type: ``--model-type`` string or :py:class:`.ModelType` enum value
     :return: bool

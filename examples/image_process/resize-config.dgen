@@ -5,8 +5,8 @@
 
 
 # image process can be used without any processor URIs to perform
-# simple resizing and pixel alignment on an image, --align is 8 by default
-# for 8 pixel alignment
+# simple resizing and pixel alignment on an image, --align is 1 by default,
+# which means no alignment, 8 aligns to 8 pixels
 
 # The subject image in this example is 1279x719
 

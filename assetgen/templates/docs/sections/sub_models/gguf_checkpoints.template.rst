@@ -68,6 +68,10 @@ selects task and resolution.
   Klein 4B is width 3072. Klein 9B is width 4096,
   ``black-forest-labs/FLUX.2-klein-base-9B``. ``--model-type flux2-klein-kv``
   selects Klein KV from that same width.
+* FLUX.3 is recognized from its per-mode image embedder and image blocks. A
+  file with the target timestep embedder uses
+  ``black-forest-labs/flux-3-image-klein``. Otherwise the config is
+  ``black-forest-labs/flux-3-image-klein-base``.
 * Z-Image is recognized from ``cap_embedder`` and ``adaLN``. Base and Turbo
   share one shape, so the module config is Turbo. A file name that says
   Z-Image and does not say turbo uses ``Tongyi-MAI/Z-Image``.
@@ -82,6 +86,12 @@ selects task and resolution.
   ``krea/Krea-2-Raw``, or Turbo when the file name says turbo.
 * Kandinsky 5 video is recognized from ``visual_transformer_blocks``. Hidden
   width 1792 is Lite and 4096 is Pro.
+* Kandinsky 6 is recognized from its audio embedder. The same two widths select
+  ``kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers`` and
+  ``kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers``.
+* MiniMax-H3 is recognized from its audio projections, and uses
+  ``MiniMaxAI/MiniMax-H3``. The image transformer has none, and uses
+  ``MiniMaxAI/MiniMax-H3-Image``.
 * LTX-2 and LTX-2.5 both have ``audio_patchify_proj``.
   ``keyframes_abs_pos_embedding`` or ``prompt_adaln_single`` selects
   ``Lightricks/LTX-2.5-Diffusers``. Without those tensors the file is the
@@ -105,21 +115,22 @@ Text Encoders
 -------------
 
 Point ``--text-encoders`` at a ``.gguf`` file and name the encoder class.
-There is no ``mode`` and no ``subfolder``. The configuration is matched from
-the file's vocabulary, hidden size, and layer count. If none matches, the
+There is no ``mode``. ``subfolder`` is only used with ``weight-name``, as the
+directory of that file. The configuration is matched from the file's
+vocabulary, hidden size, and layer count. If none matches, the
 pipeline repository's text encoder config is used. A quant does not ship
 ``config.json``, and a ``config.json`` next to the file is not read. Do not
 set ``quantizer``.
 
-llama.cpp architectures ``t5``, ``t5encoder``, ``llama``, ``qwen2vl``,
-``qwen3``, ``qwen3vl``, ``qwen35``, ``gemma3``, and ``gemma4`` are accepted. llama.cpp
-tensor names are renamed to Hugging Face names, and the quantized linears
-stay packed. A file that already stores Hugging Face or ComfyUI names,
+GGUF architectures ``t5``, ``t5encoder``, ``llama``, ``qwen2``, ``qwen2vl``,
+``qwen3``, ``qwen3vl``, ``qwen35``, ``qwen35moe``, ``gemma3``, ``gemma4``,
+``t5gemma2``, ``clip``, ``clip_l``, and ``clip_g`` are accepted. A ``t5gemma2``
+file has to store Hugging Face names. llama.cpp tensor names are renamed to
+Hugging Face names, and the quantized linears stay packed. A file that already stores Hugging Face or ComfyUI names,
 including the LTX-2.5 Gemma 4 GGUF, is loaded as stored. Llama and Mistral
 query and key rows are restored only when the file used llama.cpp names.
-T5 keeps its
-feed-forward output projection dense, because T5 runs that projection in
-float32. Gemma norms written by llama.cpp are converted back to the
+T5 keeps its feed-forward output projection dense, because T5 runs that
+projection in float32. Gemma norms written by llama.cpp are converted back to the
 Hugging Face values.
 
 The class is the one the pipeline expects: ``T5EncoderModel`` and

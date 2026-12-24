@@ -153,6 +153,7 @@ class MarianaTranslator:
     def to(self, device: str | torch.device):
         """
         Move the model(s) to a specific device.
+
         :param device: The device
         :return: self
         """
@@ -164,6 +165,7 @@ class MarianaTranslator:
     def translate(self, texts: str | list[str]) -> list[str]:
         """
         Translate a list of texts.
+
         :param texts: Texts to translate.
         :return: Translated texts.
         """

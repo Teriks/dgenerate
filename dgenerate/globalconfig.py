@@ -190,7 +190,7 @@ def restore_config_context():
 
 def load_config(content_or_stream, mode: str = 'json'):
     """
-    Load global config from a string.
+    Load global config from a string or file like object.
 
     :param content_or_stream: string content or file like object.
     :param mode: ``json``, ``yaml``, or ``toml``

@@ -48,10 +48,11 @@ class LLMPromptUpscalerMixin(abc.ABC):
                  **kwargs):
         """
         :param part: Prompt part to be processed, "both", "positive", "negative"
-        :param block_regex: Regenerated prompts that match this regex.
+        :param block_regex: Regenerate prompts that match this regex.
         :param max_attempts: Max regeneration attempts.
         :param cleanup_mode: "magic", or anything else currently.
         :param cleanup_config: Path to .json, .toml, or .yaml cleanup config.
+        :param smart_truncate: Remove an incomplete sentence from the end of the generated prompt?
         :param kwargs: Mixin args.
         """
 
@@ -64,8 +65,6 @@ class LLMPromptUpscalerMixin(abc.ABC):
                 self._blocklist_regex = re.compile(block_regex, re.IGNORECASE)
             except Exception as e:
                 raise self.argument_error(f'Could not compile "block-regex": {e}') from e
-            else:
-                self._blocklist_regex = None
 
         if part not in {'both', 'positive', 'negative'}:
             raise self.argument_error(
@@ -84,10 +83,10 @@ class LLMPromptUpscalerMixin(abc.ABC):
         self._custom_cleanup_operations = None
 
         if cleanup_config:
+            self._cleanup_config_path = cleanup_config
             cleanup_config_operations = self._load_custom_cleanup_operations(cleanup_config)
             self._validate_custom_cleanup_operations(cleanup_config_operations)
             self._custom_cleanup_operations = cleanup_config_operations
-            self._cleanup_config_path = cleanup_config
 
     def _resolve_file_argument(self, value, name: str):
         """Return ``value``, or the UTF-8 text of a ``file:path`` value.
@@ -115,6 +114,12 @@ class LLMPromptUpscalerMixin(abc.ABC):
                 f'Argument "{name}" file "{path}" is empty.')
         return loaded
 
+    def _resolve_cleanup_module_path(self, module_path: str) -> str:
+        if not os.path.isabs(module_path):
+            base_dir = os.path.dirname(os.path.abspath(self._cleanup_config_path))
+            return os.path.abspath(os.path.join(base_dir, module_path))
+        return module_path
+
     def _validate_custom_cleanup_operations(self, operations: list[dict[str, typing.Any]]) -> bool:
         for operation in operations:
             if 'function' in operation:
@@ -122,11 +127,12 @@ class LLMPromptUpscalerMixin(abc.ABC):
                     raise self.argument_error(
                         f'Argument "cleanup-config", config contains invalid function format: {operation["function"]}')
 
-                module_path, function_name = operation['function'].split(':')
+                module_path, function_name = operation['function'].rsplit(':', 1)
+                resolved_path = self._resolve_cleanup_module_path(module_path)
 
-                if not os.path.isfile(module_path):
+                if not os.path.isfile(resolved_path):
                     raise self.argument_error(
-                        f'Argument "cleanup-config", config module file not found: {module_path}')
+                        f'Argument "cleanup-config", config module file not found: {resolved_path}')
             elif 'pattern' in operation and 'substitution' in operation:
                 if not isinstance(operation['pattern'], str) or not isinstance(operation['substitution'], str):
                     raise self.argument_error(
@@ -138,12 +144,9 @@ class LLMPromptUpscalerMixin(abc.ABC):
         return True
 
     def _load_custom_cleanup_module(self, module_path: str, cache: dict[str, typing.Any]):
+        module_path = self._resolve_cleanup_module_path(module_path)
         if module_path in cache:
             return cache[module_path]
-
-        if not os.path.isabs(module_path):
-            base_dir = os.path.dirname(os.path.abspath(self._cleanup_config_path))
-            module_path = os.path.abspath(os.path.join(base_dir, module_path))
 
         module_name = os.path.splitext(os.path.basename(module_path))[0]
         spec = importlib.util.spec_from_file_location(module_name, module_path)
@@ -164,7 +167,7 @@ class LLMPromptUpscalerMixin(abc.ABC):
 
         for operation in self._custom_cleanup_operations:
             if 'function' in operation:
-                module_path, function_name = operation['function'].split(':')
+                module_path, function_name = operation['function'].rsplit(':', 1)
                 module = self._load_custom_cleanup_module(module_path, module_cache)
                 if not hasattr(module, function_name):
                     raise self.argument_error(
@@ -254,10 +257,11 @@ class LLMPromptUpscalerMixin(abc.ABC):
                 for i, prompt in zip(indexes, regenerated_prompts):
                     generated_prompts[i] = prompt
 
-            if len(indexed_prompts_to_regenerate) > 0:
+            remaining = sum(1 for prompt in generated_prompts if self._blocklist_regex.search(prompt))
+            if remaining > 0:
                 _messages.warning(
                     f"Could not generate prompts for "
-                    f"{len(indexed_prompts_to_regenerate)} prompts after {max_attempts} attempts."
+                    f"{remaining} prompts after {max_attempts} attempts."
                 )
         return generated_prompts
 

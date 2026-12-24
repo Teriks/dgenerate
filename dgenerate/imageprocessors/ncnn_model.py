@@ -173,7 +173,7 @@ class NCNNUpscaleModel:
             if gpu_count == 0:
                 raise NCNNNoGPUError(
                     'NCNN could not find any GPUs.')
-            if self.gpu_index > gpu_count:
+            if self.gpu_index >= gpu_count:
                 raise NCNNGPUIndexError(
                     f'GPU index {self.gpu_index} does not exist.')
 

@@ -11,8 +11,6 @@
 # from left to right, top to bottom, by confidence.
 # (confidence is descending order)
 
-# this is the same ordering as words on a page when reading english
-
 # you can then use the post processor multiple times to affect
 # different detection areas in the image
 

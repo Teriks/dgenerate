@@ -40,7 +40,7 @@ class ScaleProcessor(_latentsprocessor.LatentsProcessor):
     The "factor" argument multiplies all tensor values by the specified factor.
     Values greater than 1.0 increase the magnitude while values less than 1.0
     decrease it. If "normalize" is enabled, the tensor will be normalized to
-    have unit variance after scaling. The "clamp_min" and "clamp_max" arguments
+    have unit variance after scaling. The "clamp-min" and "clamp-max" arguments
     can be used to constrain the final values to a specific range.
 
     This processor is useful for adjusting the dynamic range of latents before

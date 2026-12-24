@@ -346,6 +346,12 @@ def offline_mode_context(enabled=True):
         else:
             disable_offline_mode()
 
+
+def _offline_mode_variable() -> bool:
+    """Is offline mode requested by the environmental variable ``DGENERATE_OFFLINE_MODE``?"""
+    return os.environ.get('DGENERATE_OFFLINE_MODE', '').strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
 def _parse_set_args(set_args):
     """Parse --set or --setp meta arguments into (variable, value) pairs."""
     if not set_args:
@@ -402,7 +408,8 @@ _DEFAULT_INIT_DGEN_CONTENT = inspect.cleandoc("""
     # \\env CIVIT_AI_TOKEN=your_civitai_token_here
 
     # Performance and behavior
-    # \\env DGENERATE_TORCH_COMPILE=1
+    # \\env DGENERATE_TORCH_COMPILE=0
+    # Never download anything, the same as --offline-mode.
     # \\env DGENERATE_OFFLINE_MODE=1
 
     # Progress bars stay on when stderr is not a terminal.
@@ -549,6 +556,8 @@ def _run_init_dgen(runner):
     Execute init.dgen config file from ~/.dgenerate/ if it exists.
     Creates a default init.dgen file if it doesn't exist.
 
+    Afterwards, offline mode and the web cache are set up from the resulting environment.
+
     :param runner: ConfigRunner instance to execute the init config with
     """
     try:
@@ -586,6 +595,20 @@ def _run_init_dgen(runner):
         # Don't fail startup if init.dgen processing fails
         dgenerate.messages.log(f'Error processing init config: {str(e).strip()}',
                              level=dgenerate.messages.DEBUG)
+
+    # is_offline_mode() covers a variable set before startup, which was applied by main()
+    if _offline_mode_variable() or is_offline_mode():
+        enable_offline_mode()
+        runner.enable_offline_mode()
+
+    # The web cache deletes expired files when it is created, so it is
+    # created here, after init.dgen has had a chance to configure it.
+    try:
+        dgenerate.webcache.reload_settings()
+    except (dgenerate.textprocessing.TimeDeltaParseError, OSError) as e:
+        dgenerate.messages.log(f'dgenerate: error: could not set up the web cache: {str(e).strip()}',
+                               level=dgenerate.messages.ERROR)
+        sys.exit(1)
 
 
 _STDIN_CONFIG_SKIP_FLAGS = frozenset({
@@ -674,7 +697,7 @@ def main(args: collections.abc.Sequence[str] | None = None):
                                level=dgenerate.messages.ERROR)
         sys.exit(1)
 
-    if '-ofm' in args or '--offline-mode' in args:
+    if '-ofm' in args or '--offline-mode' in args or _offline_mode_variable():
         enable_offline_mode()
 
     try:
@@ -772,7 +795,8 @@ def main(args: collections.abc.Sequence[str] | None = None):
             # Execute init.dgen if it exists
             _run_init_dgen(init_runner)
             
-            sys.exit(invoke_dgenerate(args, render_loop=render_loop))
+            # The runner's arguments include --offline-mode when init.dgen enabled it.
+            sys.exit(invoke_dgenerate(init_runner.injected_args, render_loop=render_loop))
     except KeyboardInterrupt:
         print('Exiting dgenerate due to keyboard interrupt!', file=sys.stderr)
         sys.exit(1)

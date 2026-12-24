@@ -841,7 +841,7 @@ def _quant_section(formats, quantizers, comfy, llama, formats_requested,
             lines.append('')
     if any(spec.backend == 'sdnq' for spec in quantizers):
         lines.append(
-            'SDNQ `type` is the weight dtype. `group-size` 0 uses one scale per tensor. '
+            'SDNQ `type` is the weight dtype. `group-size` 0 selects a group size from the weight dtype. '
             'A group size above 0 shares one scale across that many elements. '
             '`use-svd` keeps an SVDQuant low-rank residual. '
             '`quant-conv` quantizes convolutional layers. '

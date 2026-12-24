@@ -170,14 +170,15 @@ class FaceRestoreProcessor(_imageprocessor.ImageProcessor):
 
     For example: "face-restore;model=https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
 
-    Chain after Real-ESRGAN in "--post-processors", for example:
-    "upscaler;model=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth,face-restore;model=https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
+    Chain after Real-ESRGAN by giving "--post-processors" two values, for example:
+    "upscaler;model=https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth" "face-restore;model=https://github.com/TencentARC/GFPGAN/releases/download/v1.3.0/GFPGANv1.4.pth"
 
     The "fidelity" argument controls CodeFormer from 0 (quality) to 1 (fidelity to
     the original face). It is ignored for GFPGAN and RestoreFormer.
 
-    Face restoration models often do not support half precision; when "dtype" is
-    "float16" and the architecture rejects it, "float32" is used instead.
+    The "dtype" argument may be "float32" (default), "float16", or "bfloat16". Face
+    restoration models often do not support half precision; when the architecture does
+    not support the requested "dtype", "float32" is used instead.
 
     The "detector-device" argument may run RetinaFace on a different device than
     the restoration model ("device").
@@ -197,7 +198,7 @@ class FaceRestoreProcessor(_imageprocessor.ImageProcessor):
     The "pre-resize" argument controls whether restoration runs before or after
     dgenerate resizes the image (default: after).
 
-    Example: "face-restore;model=GFPGANv1.4.pth;fidelity=0.7;detector=retinaface_resnet50;dtype=float32"
+    Example: "face-restore;model=codeformer.pth;fidelity=0.7;detector=retinaface_resnet50;dtype=float32"
     """
 
     NAMES = ['face-restore']

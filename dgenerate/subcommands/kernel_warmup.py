@@ -38,8 +38,8 @@ class KernelWarmupSubCommand(_subcommand.SubCommand):
     CUDA, ROCm, and XPU. Apple Metal downloads the MLX quant kernel. AMD ROCm
     downloads the AITER kernel.
 
-    The network installer runs this after a new install. An older dgenerate
-    that does not provide the subcommand is left unchanged.
+    The network installer runs this after a new install. It skips the step when
+    the installed dgenerate is an older version without this sub-command.
 
     If the Hub cannot be reached:
 

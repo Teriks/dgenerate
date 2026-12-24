@@ -35,19 +35,19 @@ from dgenerate.imageprocessors import imageprocessor as _imageprocessor
 
 class TEEDProcessor(_imageprocessor.ImageProcessor):
     """
-    teed, a (tiny efficient edge detector).
+    teed, a tiny efficient edge detector.
 
     The "safe" argument enables or disables numerically safe / more precise stepping.
 
     The "detect-resolution" argument is the resolution the image is resized to internal to the processor before
     detection is run on it. It should be a single dimension for example: "detect-resolution=512" or the X/Y dimensions
-    seperated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
+    separated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
     the detector runs on the input image at its full resolution. After processing the image will be resized to
     whatever you have requested dgenerate resize it to via --output-size or --resize/--align in the case of the
     image-process sub-command, if you have not requested any resizing the output will be resized back to the original
     size of the input image.
 
-    The "detect-aspect" argument determines if the image resize requested by "detect_resolution" before
+    The "detect-aspect" argument determines if the image resize requested by "detect-resolution" before
     detection runs is aspect correct, this defaults to true.
 
     The "pre-resize" argument determines if the processing occurs before or after dgenerate resizes the image.
@@ -67,7 +67,7 @@ class TEEDProcessor(_imageprocessor.ImageProcessor):
         :param detect_resolution: the input image is resized to this dimension before being processed,
             providing ``None`` indicates it is not to be resized. If there is no resize requested during
             the processing action via ``resize_resolution`` it will be resized back to its original size.
-        :param detect_aspect: if the input image is resized by ``detect_resolution`` or ``detect_align``
+        :param detect_aspect: if the input image is resized by ``detect_resolution``
             before processing, will it be an aspect correct resize?
         :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class

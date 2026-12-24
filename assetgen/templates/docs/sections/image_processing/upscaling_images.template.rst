@@ -1,11 +1,11 @@
 Upscaling Images
 ================
 
-dgenerate implements four different methods of upscaling images, animated images, or video.
+dgenerate implements three different methods of upscaling images, animated images, or video.
 
 Upscaling with the Stable Diffusion based x2 and x4 upscalers from the `diffusers <https://github.com/huggingface/diffusers>`_ library.
 
-With the ``upscale`` image processor, which is compatible with torch models implemented in the `spandrel <https://github.com/chaiNNer-org/spandrel>`_ library.
+With the ``upscaler`` image processor, which is compatible with torch models implemented in the `spandrel <https://github.com/chaiNNer-org/spandrel>`_ library.
 
 And with the ``upscaler-ncnn`` image processor, which implements upscaling with generic NCNN upscaling models using the `ncnn <https://github.com/Tencent/ncnn>`_ library.
 
@@ -63,7 +63,7 @@ input images via the other options mentioned in `Image Processors`_ such as ``--
 
 The ``upscaler`` image processor can make use of URLs or files on disk.
 
-In this example we reference a link to the SwinIR x4 upscaler from the creators github release.
+In this example we reference a link to the SwinIR x4 upscaler from the creator's GitHub release.
 
 This uses the upscaler to upscale the output image by x4 producing an image that is 4096x4096
 
@@ -95,7 +95,7 @@ will work with any named image processor implemented by dgenerate.
 
     # print the help output of the sub command "image-process"
     # the image-process sub-command can process multiple files and do
-    # and several other things, it is worth reading :)
+    # several other things, it is worth reading :)
 
     dgenerate --sub-command image-process --help
 
@@ -115,9 +115,8 @@ help documentation from the above command.
 Upscaling with NCNN Upscaler Models
 -----------------------------------
 
-The ``upscaler-ncnn`` image processor will be available if you have manually installed dgenerate
-with the ``[ncnn]`` extra, or if you are using dgenerate from the packaged windows installer or portable
-windows install zip from the releases page.
+The ``upscaler-ncnn`` image processor will be available if you have installed dgenerate
+with the ``[ncnn]`` extra, either manually or by selecting that extra in the network installer.
 
 NCNN can use Vulkan for hardware accelerated inference and is also heavily optimized
 for CPU use if needed.
@@ -125,13 +124,13 @@ for CPU use if needed.
 When using the ``upscaler-ncnn`` processor, you must specify both the ``model`` and ``param`` arguments,
 these refer to the ``model.bin`` and ``model.param`` file associated with the model.
 
-These arguments may be a path to a file on disk or a hard link to a downloadable model in raw form.
+These arguments may be a path to a file on disk or a direct link to a downloadable model in raw form.
 
 This upscaler utilizes the same tiling algorithm as the ``upscaler`` image processor
 and features the same ``tile`` and ``overlap`` arguments, albeit with slightly different
 defaults and constraints.  The ``tile`` argument may not exceed 400 pixels and defaults
-to the max value of 400. Tiling can be disabled for input images under 400 pixels by
-passing ``tile=0``.
+to the max value of 400. Tiling can be disabled for input images no larger than
+400 pixels in both dimensions by passing ``tile=0``.
 
 By default the ``upscaler-ncnn`` processor does not run on the GPU, you must
 enable this with the ``use-gpu`` argument.

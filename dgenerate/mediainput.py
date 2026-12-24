@@ -226,7 +226,7 @@ class AnimationReader:
 
 class VideoReader(_imageprocessors.ImageProcessorMixin, AnimationReader):
     """
-    Implementation :py:class:`.AnimationReader` that reads Video files with PyAV.
+    Implementation of :py:class:`.AnimationReader` that reads Video files with PyAV.
     """
 
     def __init__(self,
@@ -258,7 +258,7 @@ class VideoReader(_imageprocessors.ImageProcessorMixin, AnimationReader):
 
         :param image_processor: optionally process every frame with this image processor
             
-        :raises MediaIdentificationError: If the video data is an unknown format or corrupt. or if
+        :raises MediaIdentificationError: If the video data is an unknown format or corrupt, or if
             file_source lacks a file extension, it is needed to determine the video file format.
         """
         self._filename = file
@@ -429,10 +429,10 @@ class MockImageAnimationReader(_imageprocessors.ImageProcessorMixin, AnimationRe
             once upon construction of the mock reader, and then once per frame thereafter.
             Your copy of the image can be disposed of after the construction of this object.
 
-        :param resize_resolution: the source image will be resized to this dimension with
-            a maintained aspect ratio. This occurs once upon construction, a copy is then yielded
-            for each frame that is read. The provided resolution will be aligned by ``align`` if
-            it is not ``None``.
+        :param resize_resolution: the source image will be resized to this dimension, the aspect
+            ratio is maintained if ``aspect_correct`` is ``True``. This occurs once when the first
+            frame is read, a copy is then yielded for each frame that is read. The provided
+            resolution will be aligned by ``align`` if it is not ``None``.
 
         :param aspect_correct: Should resize operations be aspect correct?
 
@@ -930,14 +930,10 @@ class IPAdapterImageUri:
     File path or URL to an image.
     """
 
-    scale: float
+    resize: _types.OptionalSize
     """
-    IP Adapter image scale value.
-    """
-
-    resize: str | None
-    """
-    Image resize dimension in the form ``WIDTHxHEIGHT`` or ``WIDTH``
+    Image resize dimension as a ``(width, height)`` tuple, or ``None``.
+    The URI form is ``WIDTHxHEIGHT`` or ``WIDTH``.
     """
 
     aspect: bool
@@ -1004,7 +1000,8 @@ class ImageSeedParseResult:
     This may be multiple masks when there are multiple img2img image paths,
     for example: ``--image-seeds "images: image1.png, image2.png; mask1.png, mask2.png"``
     
-    There will always be an equal number of images and mask images.
+    There will always be an equal number of images and mask images when
+    :py:attr:`.ImageSeedParseResult.images` is set.
     
     If a single mask is supplied for multiple images, the mask path is duplicated to match
     the amount of images.
@@ -1086,7 +1083,7 @@ class ImageSeedParseResult:
     Optional path to a result from a Deep Floyd IF stage, used only for img2img and inpainting mode
     with Deep Floyd. This is the only way to specify the image that was output by a stage in that case.
     
-    the arguments floyd and control are mutually exclusive.
+    The arguments floyd and control are mutually exclusive.
     
     In parses such as:
     
@@ -1099,9 +1096,9 @@ class ImageSeedParseResult:
     resize_resolution: _types.OptionalSize = None
     """
     Per image user specified resize resolution for image, mask, and control image 
-    components of the ``--image-seed`` specification.
+    components of the ``--image-seeds`` specification.
     
-    This field available in parses such as:
+    This field is available in parses such as:
     
         * ``--image-seeds "img2img.png;512x512"``
         * ``--image-seeds "img2img.png;mask.png;512x512"``
@@ -1116,9 +1113,9 @@ class ImageSeedParseResult:
     resize_align: _types.OptionalInteger = None
     """
     Per image user specified resize alignment for image, mask, and control image 
-    components of the ``--image-seed`` specification.
+    components of the ``--image-seeds`` specification.
     
-    This field available in parses such as:
+    This field is available in parses such as:
     
         * ``--image-seeds "img2img.png;control=control.png;align=64"``
         * ``--image-seeds "img2img.png;control=control1.png, control2.png;align=64"``
@@ -1156,7 +1153,7 @@ class ImageSeedParseResult:
     frame covers. A video starts at that latent frame.
 
     ``None`` means the keyword was omitted. The primary path then starts at
-    latent frame 0. An extra condition after `` ++ `` must set this.
+    latent frame 0. An extra condition after ``++`` must set this.
 
     Only ``--model-type ltx2`` and ``ltx-video`` accept the keyword.
     """
@@ -1205,7 +1202,7 @@ class ImageSeedParseResult:
 
     ltx_extra_conditions: list | None = None
     """
-    Further LTX conditions from a `` ++ `` split of one ``--image-seeds`` value.
+    Further LTX conditions from a ``++`` split of one ``--image-seeds`` value.
 
     The separator is a space, two plus signs, and a space. Quote a path that
     contains that text. Each entry is an
@@ -1219,12 +1216,10 @@ class ImageSeedParseResult:
 
     def get_control_image_paths(self) -> _types.Paths | None:
         """
-        Return :py:attr:`.ImageSeedParseResult.seed_path` if :py:attr:`.ImageSeedParseResult.is_single_spec` is ``True``.
+        Return :py:attr:`.ImageSeedParseResult.images` if :py:attr:`.ImageSeedParseResult.is_single_spec` is ``True``
+        and :py:attr:`.ImageSeedParseResult.multi_image_mode` is ``False``.
 
-        If the image seed is not a single specification, return :py:attr:`.ImageSeedParseResult.control_path`.
-
-        If :py:attr:`.ImageSeedParseResult.control_path` is not set and the image seed is not a single
-        specification, return ``None``.
+        Otherwise, return :py:attr:`.ImageSeedParseResult.control_images`, or ``None`` if it is not set.
 
         :return: list of resource paths, or None
         """
@@ -1243,12 +1238,12 @@ class ImageSeedParseResult:
     def is_single_spec(self) -> bool:
         """
         Is this ``--image-seeds`` uri a single resource or resource group specification existing
-        within the **seed_path** attribute of this object?
+        within the **images** attribute of this object?
 
         For instance could it be a img2img definition / sequence of img2img images using
         the ``images: ...`` syntax, or a sequence of controlnet guidance images?
 
-        This requires that ``mask_images``, ``control_images``, ``floyd_image``, ``end_image``, ``adapter_images``, ``latents``, and the Wan-Animate clips are all undefined.
+        This requires that ``mask_images``, ``control_images``, ``floyd_image``, ``end_image``, ``reference_images``, ``adapter_images``, ``latents``, ``audio_latents``, the Wan-Animate clips, and the LTX conditions are all undefined.
 
         Possible parses which trigger this condition are:
 
@@ -1288,8 +1283,13 @@ _ip_adapter_image_parser = _textprocessing.ConceptUriParser(
 
 
 def _parse_ip_adapter_uri(uri: str) -> IPAdapterImageUri:
-    i_strip = uri.strip()
-    adapter_parts = i_strip.split('|')
+    uri = uri.strip()
+    adapter_parts = _textprocessing.tokenized_split(uri, '|')
+
+    if len(adapter_parts) == 1 and _textprocessing.is_quoted(uri):
+        # the quotes may surround the path, or the path and its arguments
+        uri = _textprocessing.unquote(uri, escapes_in_quoted=True)
+        adapter_parts = uri.split('|')
 
     resize = None
     aspect = True
@@ -1333,6 +1333,27 @@ def _parse_ip_adapter_uri(uri: str) -> IPAdapterImageUri:
     return IPAdapterImageUri(path, resize, aspect, align)
 
 
+def _parse_ip_adapter_groups(text: str) -> list[list[IPAdapterImageUri]]:
+    """
+    Parse adapter images, ``,`` separates IP Adapter models and ``+`` separates the images of one model.
+
+    Quotes are kept until each image is parsed, so that a quoted path can contain either separator.
+    """
+    groups = []
+    try:
+        for group in _textprocessing.tokenized_split(text, ','):
+            if not group.strip():
+                raise ImageSeedParseError('Missing adapter image definition, stray comma?')
+            groups.append([_parse_ip_adapter_uri(image)
+                           for image in _textprocessing.tokenized_split(group, '+')])
+    except (_textprocessing.TokenizedSplitSyntaxError,
+            _textprocessing.UnquoteSyntaxError,
+            _textprocessing.ConceptUriParseError) as e:
+        raise ImageSeedParseError(
+            f'Parsing error in adapter image URI "{text}": {str(e).strip()}') from e
+    return groups
+
+
 # noinspection HttpUrlsUsage
 def _parse_image_seed_uri_legacy(uri: str, align: int = 8) -> ImageSeedParseResult:
     try:
@@ -1358,8 +1379,9 @@ def _parse_image_seed_uri_legacy(uri: str, align: int = 8) -> ImageSeedParseResu
 
     ip_adapter_mode = first.startswith('adapter:')
     if ip_adapter_mode:
-        result.adapter_images = []
-        first = first.removeprefix('adapter:').strip()
+        result.adapter_images = _parse_ip_adapter_groups(
+            first.removeprefix('adapter:').strip())
+        first = ''
 
     latents_mode = first.startswith('latents:')
     if latents_mode:
@@ -1378,13 +1400,7 @@ def _parse_image_seed_uri_legacy(uri: str, align: int = 8) -> ImageSeedParseResu
             f'Parsing error in image seed URI "{uri}": {str(e).strip()}')
 
     for part in first_parts:
-        if ip_adapter_mode:
-            result.adapter_images.append([])
-            adapter_images = _textprocessing.tokenized_split(part, '+')
-
-            for image in adapter_images:
-                result.adapter_images[-1].append(_parse_ip_adapter_uri(image))
-        elif latents_mode:
+        if latents_mode:
             if not is_tensor_file(part):
                 raise ImageSeedParseError(
                     f'Latent file "{part}" must be a tensor file (.pt, .pth, or .safetensors).')
@@ -1541,7 +1557,7 @@ def _parse_image_seed_strength(args) -> float | None:
 
 def _split_ltx_condition_groups(uri: str) -> list[str]:
     """
-    Split an image seed on `` ++ `` outside quotes.
+    Split an image seed on ``++``, with a space on each side, outside quotes.
 
     A quoted path may contain that text, the same way a quoted path may
     contain ``;``, ``,``, ``+``, or ``|``.
@@ -1558,8 +1574,6 @@ def parse_image_seed_uri(uri: str, align: int | None = 8) -> ImageSeedParseResul
     Parse an ``--image-seeds`` uri into its constituents
 
     All URI related errors raised by this function derive from :py:exc:`.ImageSeedError`.
-
-    :raises ValueError: if ``align < 1``
 
     :raises ImageSeedParseError: on syntactical parsing errors
     :raises ImageSeedArgumentError: on image seed URI argument errors
@@ -1662,17 +1676,7 @@ def parse_image_seed_uri(uri: str, align: int | None = 8) -> ImageSeedParseResul
 
     def parse_adapters(adapter_paths):
         if adapter_paths is not None:
-            result.adapter_images = []
-            adapter_paths = _textprocessing.tokenized_split(
-                adapter_paths, ',', remove_quotes=True, escapes_in_quoted=True)
-            for adapter_path in adapter_paths:
-                a_strip = adapter_path.strip()
-                if not a_strip:
-                    raise ImageSeedParseError('Missing adapter image definition, stray comma?')
-                result.adapter_images.append([])
-                adapter_images = _textprocessing.tokenized_split(a_strip, '+')
-                for image in adapter_images:
-                    result.adapter_images[-1].append(_parse_ip_adapter_uri(image))
+            result.adapter_images = _parse_ip_adapter_groups(adapter_paths)
 
     images = parse_result.concept.strip()
     leading = re.match(r'([\w-]+)\s*=\s*(.*)$', images)
@@ -1986,7 +1990,8 @@ def parse_image_seed_uri(uri: str, align: int | None = 8) -> ImageSeedParseResul
 
 def get_web_cache_directory() -> str:
     """
-    Get the default web cache directory or the value of the environmental variable ``DGENERATE_WEB_CACHE``
+    Get the web cache directory. This is the ``web`` directory inside the default dgenerate cache
+    directory, or inside the value of the environmental variable ``DGENERATE_CACHE``.
 
     :return: string (directory path)
     """
@@ -2018,7 +2023,7 @@ def create_web_cache_file(url,
         when :py:exc:`.UnknownMimetypeError` is raised. If ``None`` is provided, this string will be
         generated using :py:func:`.get_supported_mimetypes`
 
-    :param mimetype_is_supported: a function that test if a mimetype string is supported, if you
+    :param mimetype_is_supported: a function that tests if a mimetype string is supported, if you
         supply the value ``None`` all mimetypes are considered supported.
         
     :param local_files_only: if ``True`` no downloads will be 
@@ -2028,6 +2033,9 @@ def create_web_cache_file(url,
 
     :raise requests.RequestException: Can raise any exception
         raised by ``requests.get`` for request related errors.
+
+    :raise dgenerate.webcache.WebFileCacheOfflineModeException: if downloads are not
+        allowed and the file is not in the cache.
 
     :return: tuple(mimetype_str, filepath)
     """
@@ -2200,7 +2208,8 @@ def fetch_media_data_stream(uri: str, local_files_only: bool = False) -> tuple[s
     :param local_files_only: If ``True`` no downloads will be allowed, 
         only cached files and direct paths to files on disk.
 
-    :raise UnknownMimetypeError: If a remote file serves an unsupported mimetype value
+    :raise UnknownMimetypeError: If a remote file serves an unsupported mimetype value,
+        or a local file has an unsupported mimetype
 
     :return: (mime-type string, BinaryIO)
     """
@@ -2675,7 +2684,8 @@ class MultiMediaReader:
     Zips together multiple automatically created :py:class:`.AnimationReader` implementations and
     allows enumeration over their reads, which are collected into a list of a defined order.
 
-    Images when zipped together with animated files will be repeated over the total amount of frames.
+    Images and latents tensors when zipped together with animated files will be repeated over
+    the total amount of frames.
 
     The animation with the lowest amount of frames determines the total amount of
     frames that can be read when animations are involved.
@@ -2787,90 +2797,100 @@ class MultiMediaReader:
         self._frame_duration = None
         self._fps = None
 
-        for spec in specs:
-            if is_tensor_file(spec.path):
-                # Handle tensor files directly
-                mimetype, file_stream = path_opener(spec.path)
-                tensor = load_tensor_file(file_stream, spec.path)
-                file_stream.close()  # Close immediately after loading tensor
+        try:
+            for spec in specs:
+                if is_tensor_file(spec.path):
+                    # Handle tensor files directly
+                    mimetype, file_stream = path_opener(spec.path)
+                    tensor = load_tensor_file(file_stream, spec.path)
+                    file_stream.close()  # Close immediately after loading tensor
 
-                # debug ignored operations on tensor files
-                ignored_operations = []
+                    # debug ignored operations on tensor files
+                    ignored_operations = []
 
-                if spec.resize_resolution is not None:
-                    ignored_operations.append(f"resize ({spec.resize_resolution[0]}x{spec.resize_resolution[1]})")
+                    if spec.resize_resolution is not None:
+                        ignored_operations.append(f"resize ({spec.resize_resolution[0]}x{spec.resize_resolution[1]})")
 
-                if not spec.aspect_correct:  # Check if non-default value was set
-                    ignored_operations.append(f"aspect ({spec.aspect_correct})")
+                    if not spec.aspect_correct:  # Check if non-default value was set
+                        ignored_operations.append(f"aspect ({spec.aspect_correct})")
 
-                if spec.align is not None and spec.align != 1:  # Check if non-default value was set
-                    ignored_operations.append(f"align ({spec.align})")
+                    if spec.align is not None and spec.align != 1:  # Check if non-default value was set
+                        ignored_operations.append(f"align ({spec.align})")
 
-                if spec.image_processor is not None:
-                    ignored_operations.append(f"image processor ({str(spec.image_processor)})")
+                    if spec.image_processor is not None:
+                        ignored_operations.append(f"image processor ({str(spec.image_processor)})")
 
-                if ignored_operations:
-                    operations_str = ", ".join(ignored_operations)
-                    _messages.debug_log(
-                        f'Tensor file "{url_aware_basename(spec.path)}" is latents input - '
-                        f'mediainput module ignoring {operations_str} (tensor files are loaded as-is)'
+                    if ignored_operations:
+                        operations_str = ", ".join(ignored_operations)
+                        _messages.debug_log(
+                            f'Tensor file "{url_aware_basename(spec.path)}" is latents input - '
+                            f'mediainput module ignoring {operations_str} (tensor files are loaded as-is)'
+                        )
+
+                    # Create a mock reader that yields the tensor
+                    self._readers.append(
+                        MockTensorReader(tensor=tensor, file_source=spec.path)
                     )
+                else:
+                    # Handle regular media files
+                    mimetype, file_stream = path_opener(spec.path)
 
-                # Create a mock reader that yields the tensor
-                self._readers.append(
-                    MockTensorReader(tensor=tensor, file_source=spec.path)
-                )
+                    self._readers.append(
+                        create_animation_reader(
+                            mimetype=mimetype,
+                            file_source=spec.path,
+                            file=file_stream,
+                            resize_resolution=spec.resize_resolution,
+                            aspect_correct=spec.aspect_correct,
+                            align=spec.align,
+                            image_processor=spec.image_processor)
+                    )
+                    self._file_streams.append(file_stream)
+
+            still_types = (MockImageAnimationReader, MockTensorReader)
+            animations = [r for r in self._readers if not isinstance(r, still_types)]
+
+            # A still on its own is one frame
+            available_frames = min(r.total_frames for r in animations) if animations else 1
+
+            if frame_start > available_frames - 1:
+                raise FrameStartOutOfBounds(
+                    f'Frame slice start value {frame_start} is out of bounds, '
+                    f'total frame count is {available_frames}. Value must be less '
+                    f'than {available_frames}.')
+
+            if animations:
+                self._total_frames = frame_slice_count(available_frames, frame_start, frame_end)
+
+                self._fps = animations[0].fps
+                self._frame_duration = animations[0].frame_duration
+
+                for r in self._readers:
+                    if isinstance(r, still_types):
+                        # Frames before the slice are read and discarded
+                        # from every reader, including this one
+                        r.total_frames = frame_start + self.total_frames
             else:
-                # Handle regular media files
-                mimetype, file_stream = path_opener(spec.path)
-
-                self._readers.append(
-                    create_animation_reader(
-                        mimetype=mimetype,
-                        file_source=spec.path,
-                        file=file_stream,
-                        resize_resolution=spec.resize_resolution,
-                        aspect_correct=spec.aspect_correct,
-                        align=spec.align,
-                        image_processor=spec.image_processor)
-                )
-                self._file_streams.append(file_stream)
-
-        non_images = [r for r in self._readers if not isinstance(r, MockImageAnimationReader)]
-
-        if non_images:
-            self._total_frames = min(
-                non_images, key=lambda r: r.total_frames).total_frames
-
-            self._total_frames = frame_slice_count(self.total_frames, frame_start, frame_end)
-
-            self._fps = non_images[0].fps
-            self._frame_duration = non_images[0].frame_duration
-
-            for r in self._readers:
-                if isinstance(r, MockImageAnimationReader):
-                    r.total_frames = self.total_frames
-        else:
-            self._total_frames = 1
-
-        if self.frame_start > self.total_frames - 1:
-            raise FrameStartOutOfBounds(
-                f'Frame slice start value {self.frame_start} is out of bounds, '
-                f'total frame count is {self.total_frames}. Value must be less '
-                f'than ({self.total_frames} minus 1).')
+                self._total_frames = 1
+        except BaseException:
+            self.__exit__(None, None, None)
+            raise
 
     def __next__(self):
         if self._frame_index == -1:
             # First call, skip up to frame start
             for idx in range(0, self._frame_start):
                 for r in self._readers:
-                    if isinstance(r, _imageprocessors.ImageProcessorMixin):
+                    if isinstance(r, _imageprocessors.ImageProcessorMixin) \
+                            and not isinstance(r, MockImageAnimationReader):
                         old_val = r.image_processor_enabled
                         r.image_processor_enabled = False
                         try:
                             r.__next__().close()
                         finally:
                             r.image_processor_enabled = old_val
+                    elif isinstance(r, MockTensorReader):
+                        r.__next__()
                     else:
                         r.__next__().close()
 
@@ -3030,7 +3050,7 @@ class ImageSeed:
 
     images: _types.Images | None
     """
-    An optional images used for img2img mode, or inpainting mode in combination with :py:attr:`.ImageSeed.mask_images`.
+    Optional images used for img2img mode, or inpainting mode in combination with :py:attr:`.ImageSeed.mask_images`.
     
     May be ``None`` when using IP Adapter only images, IE: the ``adapter: ...`` uri syntax.
     
@@ -3039,7 +3059,7 @@ class ImageSeed:
 
     mask_images: _types.Images | None
     """
-    An optional inpaint mask images, may be ``None``.
+    Optional inpaint mask images, may be ``None``.
     """
 
     control_images: _types.Images | None
@@ -3065,10 +3085,10 @@ class ImageSeed:
     of using Deep Floyd for img2img and inpainting, where the un-varied input image
     is needed as a parameter for both stages. This image is used to define the image 
     that was generated by Deep Floyd in a previous stage and to be used in the next stage, 
-    where :py:attr:`ImageSeed.image` defines the img2img image that you want a variation of.
+    where :py:attr:`ImageSeed.images` defines the img2img image that you want a variation of.
     
     This image will never be assigned a value when :py:attr:`ImageSeed.control_images` has a
-    a value. As that is considered incorrect --image-seeds 
+    value, as that is considered incorrect ``--image-seeds`` usage.
     """
 
     is_animation_frame: bool
@@ -3273,7 +3293,7 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
 
     For ``img2img`` sources, you may also specify a ``pt``, ``pth``, or ``safetensors`` file,
     this is for passing in latents in place of images in pixel space, image processing will not be
-    applied to these inputs and will be ignored with warnings, this includes resizing, aspect
+    applied to these inputs and will be ignored with a debug message, this includes resizing, aspect
     correction, alignment, and image processors. Latents can be generated by using the
     option ``--image-format`` with the value ``pt``, ``pth``,  or ``safetensors``.
 
@@ -3298,7 +3318,7 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
         specification is used and only one processor is given, that processor will be used on only the
         first image / video in the specification. Images in a multi img2img specification with no corresponding
         processor value will have their processor set to ``None``, specifying extra processors
-        as compared to img2img sources will cause :py:exc:`ValueError` to be raised.
+        as compared to img2img sources will cause :py:exc:`.ImageSeedError` to be raised.
 
     :param mask_image_processor: optional :py:class:`dgenerate.imageprocessors.ImageProcessor` or list of them.
         A list is used to specify processors for individual mask images in a multi inpaint mask specification
@@ -3306,7 +3326,7 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
         a multi inpaint mask specification is used and only one processor is given, that processor will
         be used on only the first image / video in the specification. Images in an inpaint mask specification
         with no corresponding processor value will have their processor set to ``None``, specifying extra
-        processors as compared to inpaint mask image sources will cause :py:exc:`ValueError` to be raised.
+        processors as compared to inpaint mask image sources will cause :py:exc:`.ImageSeedError` to be raised.
 
     :param control_image_processor: optional :py:class:`dgenerate.imageprocessors.ImageProcessor` or list of them.
         A list is used to specify processors for individual images in a multi guidance image specification
@@ -3314,15 +3334,15 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
         specification is used and only one processor is given, that processor will be used on only the
         first image / video in the specification. Images in a guidance specification with no corresponding
         processor value will have their processor set to ``None``, specifying extra processors
-        as compared to control guidance image sources will cause :py:exc:`ValueError` to be raised.
+        as compared to control guidance image sources will cause :py:exc:`.ImageSeedError` to be raised.
 
     :param reference_image_processor: optional :py:class:`dgenerate.imageprocessors.ImageProcessor` or list of them.
         A list is used to specify processors for individual ``reference=`` images. Extra processors
-        compared to reference image sources will cause :py:exc:`ValueError` to be raised.
+        compared to reference image sources will cause :py:exc:`.ImageSeedError` to be raised.
 
     :param adapter_image_processor: optional :py:class:`dgenerate.imageprocessors.ImageProcessor` or list of them.
         A list is used to specify processors for individual IP adapter image groups.
-        Extra processors compared to adapter groups will cause :py:exc:`ValueError` to be raised.
+        Extra processors compared to adapter groups will cause :py:exc:`.ImageSeedError` to be raised.
 
     :param check_dimensions_match: Check the dimensions of input images, mask images,
         and control images to confirm that they match? Stable Cascade, Qwen edit,
@@ -3330,13 +3350,15 @@ def iterate_image_seed(uri: str | ImageSeedParseResult,
         so those seeds may differ in size. An img2img batch is one canvas.
 
     :param path_opener: a function that opens a file stream from a path,
-        defaults to :py:func:`dgenerate.media.fetch_media_data_stream`.
+        defaults to :py:func:`dgenerate.mediainput.fetch_media_data_stream`.
 
     :raise ImageSeedError: if multiple images are passed without using
         the ``"images: ..."`` syntax for batching. Or if the ``"adapter: ..."``
         syntax is used with the ``floyd`` keyword argument for floyd stage images.
         Or if too many image processor chains are specified for the amount of
         images given.
+
+    :raise ValueError: On ``frame_start > frame_end``, or ``align < 1``
 
     :return: an iterator over :py:class:`.ImageSeed` objects
     """
@@ -3630,9 +3652,9 @@ def iterate_control_image(uri: str | ImageSeedParseResult,
         one processor is given, that processor will be used on only the first image / video in the specification.
         Images in a guidance specification with no corresponding processor value will have their processor
         set to ``None``, specifying extra processors as compared to control guidance image sources will
-        cause :py:exc:`ValueError` to be raised.
+        cause :py:exc:`.ImageSeedError` to be raised.
 
-    :param path_opener: opens a binary file stream from paths, defaults to :py:func:`dgenerate.fetch_media_data_stream`.
+    :param path_opener: opens a binary file stream from paths, defaults to :py:func:`dgenerate.mediainput.fetch_media_data_stream`.
 
     :raise ImageSeedError: If any other image inputs are specified, such as ``mask``, ``control``, or ``floyd``.
         Or if a tensor file is passed in a control guidance image specification, latents input is not supported
@@ -3781,7 +3803,7 @@ def get_image_seed_info(uri: _types.Uri | ImageSeedParseResult,
     :param uri: The uri string or :py:class:`.ImageSeedParseResult`
     :param frame_start: slice start
     :param frame_end: slice end
-    :param path_opener: a function that opens a file stream from a path, defaults to :py:func:`dgenerate.media.fetch_media_data_stream`.
+    :param path_opener: a function that opens a file stream from a path, defaults to :py:func:`dgenerate.mediainput.fetch_media_data_stream`.
     :return: :py:class:`.ImageSeedInfo`
     """
 
@@ -3809,7 +3831,7 @@ def get_control_image_info(uri: _types.Path | ImageSeedParseResult,
     :param uri: The path string or :py:class:`.ImageSeedParseResult`
     :param frame_start: slice start
     :param frame_end: slice end
-    :param path_opener: a function that opens a file stream from a path, defaults to :py:func:`dgenerate.media.fetch_media_data_stream`.
+    :param path_opener: a function that opens a file stream from a path, defaults to :py:func:`dgenerate.mediainput.fetch_media_data_stream`.
     :return: :py:class:`.ImageSeedInfo`
     """
     with next(iterate_control_image(uri, frame_start, frame_end, path_opener=path_opener)) as seed:

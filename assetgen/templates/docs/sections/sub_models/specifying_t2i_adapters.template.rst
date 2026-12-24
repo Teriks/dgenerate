@@ -1,7 +1,7 @@
 Specifying T2I Adapters
 =======================
 
-One or more T2I Adapters models may be specified with ``--t2i-adapters``, and multiple
+One or more T2I Adapter models may be specified with ``--t2i-adapters``, and multiple
 T2I Adapter guidance images can be specified via ``--image-seeds`` in the case that you specify
 multiple T2I Adapter models.
 
@@ -9,7 +9,7 @@ T2I Adapters are similar to ControlNet models and are mutually exclusive with Co
 IE: they cannot be used together.
 
 T2I Adapters are more lightweight than ControlNet models, but only support txt2img generation
-with control images for guidance, img2img and inpainting is not supported with T2I Adapters.
+with control images for guidance, img2img and inpainting are not supported with T2I Adapters.
 
 T2I Adapter models are supported for these model types:
 
@@ -28,16 +28,20 @@ Multiple control image sources can be specified like this when using multiple T2
 
     * ``--image-seeds "control-1.png, control-2.png"`` (txt2img)
 
+With ``--model-type sdxl`` and ``--ip-adapters``, IP Adapter images are given with the ``adapter:`` syntax:
+
+    * ``--image-seeds "adapter: adapter-image.png;control=control-image.png"`` (txt2img)
+
 
 It is considered a syntax error if you specify a non-equal amount of control guidance
 images and ``--t2i-adapters`` URIs and you will receive an error message if you do so.
 
-Available URI arguments are: ``scale``, ``revision``, ``variant``, ``subfolder``, ``dtype``
+Available URI arguments are: ``scale``, ``revision``, ``variant``, ``subfolder``, ``weight-name``, and ``dtype``
 
-The ``scale`` argument indicates the affect scale of the T2I Adapter model.
+The ``scale`` argument indicates the effect scale of the T2I Adapter model.
 
 When using SDXL, the dgenerate argument ``--sdxl-t2i-adapter-factors`` can be used to specify
-multiple adapter factors to try generating images with, the adapter factor is value between ``0.0`` and ``1.0``
+multiple adapter factors to try generating images with, the adapter factor is a value between ``0.0`` and ``1.0``
 indicating the fraction of time-steps over which the T2I adapter guidance is applied.
 
 For example, a ``--sdxl-t2i-adapter-factors`` value of ``0.5`` would mean to only apply guidance
@@ -84,7 +88,8 @@ If you want to select the repository revision, such as ``main`` etc, use the nam
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --t2i-adapters "huggingface/t2i_repo;revision=main"
+    --t2i-adapters "huggingface/t2i_repo;revision=main" \
+    --image-seeds "control-image.png"
 
 
 If your weights file exists in a subfolder of the repository, use the named argument ``subfolder``
@@ -97,7 +102,8 @@ If your weights file exists in a subfolder of the repository, use the named argu
 
     dgenerate huggingface/model \
     --prompts "Syntax example" \
-    --t2i-adapters "huggingface/t2i_repo;subfolder=repo_subfolder"
+    --t2i-adapters "huggingface/t2i_repo;subfolder=repo_subfolder" \
+    --image-seeds "control-image.png"
 
 
 If you are loading a .safetensors or other file from a path on disk, simply do:
@@ -110,4 +116,5 @@ If you are loading a .safetensors or other file from a path on disk, simply do:
 
     dgenerate Lykon/dreamshaper-8 \
     --prompts "Syntax example" \
-    --t2i-adapters "my_t2i_model.safetensors"
+    --t2i-adapters "my_t2i_model.safetensors" \
+    --image-seeds "control-image.png"

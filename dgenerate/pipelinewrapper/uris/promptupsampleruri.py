@@ -131,7 +131,7 @@ class PromptUpsamplerUri:
     """
     Representation of a ``--prompt-upsampler`` URI.
 
-    The argument grammar matches ``--transformer``. Loading does not. This URI
+    The argument grammar matches ``--transformer``, plus ``mmproj``. Loading does not. This URI
     builds a Transformers causal or image-to-text model and keeps it in its own
     cache. ``--transformer`` remains the diffusion denoiser.
     """
@@ -198,7 +198,7 @@ class PromptUpsamplerUri:
         GGUF vision tower (llama.cpp mmproj) loaded beside a GGUF upsampler.
 
         A local path or a URL, including a Hugging Face blob or resolve link.
-        A file name is not taken from the language file or its repository.
+        A bare file name is not looked up beside the language file or in its repository.
         The LTX-2.5 Gemma enhancer and the FLUX.3 Qwen3.5 upsampler use it
         when the quant is split into a language file and a tower.
         """

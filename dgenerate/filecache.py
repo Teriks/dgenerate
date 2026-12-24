@@ -922,7 +922,7 @@ class WebCacheExpiry:
         :param metadata: Cache metadata. ``filename`` supplies the extension
             when it has one.
         :param ext: Extension, with or without a leading dot.
-        :return: Interval, or ``None`` when this file is not expired.
+        :return: Interval, or ``None`` when no expiry rule applies to this file.
         """
         if self.is_uniform:
             return self.uniform_delta
@@ -1194,7 +1194,7 @@ class FileCache:
     def get(self, key) -> CachedFile | None:
         """
         Retrieves the :py:class:`.CachedFile` object for the specified key
-        from the  key-value store, or returns None if the key does not exist.
+        from the key-value store, or returns None if the key does not exist.
 
         :param key: The key associated with the file.
         :return: A :py:class:`.CachedFile` object representing the file, or ``None`` if the key does not exist.
@@ -1480,11 +1480,11 @@ class WebFileCache(FileCache):
         :param mimetype_is_supported: A function that determines if a mimetype is supported for downloading.
         :param unknown_mimetype_exception: The exception type to raise when an unknown mimetype is encountered.
         :param overwrite: Always overwrite any previously cached file?
-        :param tqdm_pbar: tqdm progress bar type, if set to `None` no progress bar will be used. Defaults to `tqdm.tqdm`
+        :param tqdm_pbar: tqdm progress bar type, if set to ``None`` no progress bar will be used. Defaults to ``tqdm.tqdm``
         :param local_files_only: If ``True``, do not attempt to download files, only check cache.
         :param extra_headers: Extra request headers, such as Hugging Face authorization.
             These are not part of the cache key.
-        :return: The path to the downloaded file.
+        :return: :py:class:`.CachedFile` for the downloaded file.
         """
 
         self._clear_old_files()
@@ -1628,9 +1628,10 @@ class WebFileCache(FileCache):
 
     def filename_for_path(self, path: str) -> str | None:
         """
-        ``Content-Disposition`` basename stored for a cached file path.
+        Original file name stored for a cached file path.
 
-        The on-disk name is a generated id. This is the name the server sent.
+        The on-disk name is a generated id. This is the ``Content-Disposition`` basename
+        the server sent, or a name taken from the requested URL.
         """
         try:
             wanted = os.path.normcase(os.path.abspath(path))

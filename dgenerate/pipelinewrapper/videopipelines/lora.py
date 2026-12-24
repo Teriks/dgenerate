@@ -406,7 +406,7 @@ def _guard_video_lora_state_dict(pipeline_class):
 
 
 def install_video_lora_support() -> None:
-    """Install Motif-Video LoRA loading and the shared metadata guard."""
+    """Install HunyuanVideo 1.5 and Motif-Video LoRA loading and the shared metadata guard."""
     import dgenerate.pipelinewrapper.videopipelines.hyvideo_lora as _hyvideo_lora
     import dgenerate.pipelinewrapper.videopipelines.motif_lora as _motif_lora
 

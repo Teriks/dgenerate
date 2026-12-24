@@ -56,7 +56,7 @@ class BNBQuantizerUri:
         
         Example: bnb;bits=4;bits4-quant-type=nf4
 
-        The argument "bits" is Quantization bit width. Must be 4 or 8.
+        The argument "bits" is the quantization bit width. Must be 4 or 8 (default).
         
         NOWRAP!
           - bits=8: Uses LLM.int8() quantization method
@@ -73,7 +73,7 @@ class BNBQuantizerUri:
           - "fp4": 4-bit floating point (default)
           - "nf4": Normal Float 4 data type, adapted for weights from normal distribution.
 
-        The argument "bits4-use-double-quant" Enables nested quantization for 4-bit mode.
+        The argument "bits4-use-double-quant" enables nested quantization for 4-bit mode.
         Only applies when bits=4. When True, performs a second quantization of already
         quantized weights to save an additional 0.4 bits/parameter with no performance cost.
 
@@ -104,7 +104,7 @@ class BNBQuantizerUri:
 
         if bits4_quant_type not in {'fp4', 'nf4'}:
             raise _exceptions.InvalidBNBQuantizerUriError(
-                'BNB Quant Config bits must be fp4 or nf4.')
+                'BNB Quant Config bits4-quant-type must be fp4 or nf4.')
 
         self.bits4_quant_storage = self._dtype_check(bits4_quant_storage)
         self.bits4_compute_dtype = self._dtype_check(bits4_compute_dtype)
@@ -170,10 +170,22 @@ class BNBQuantizerUri:
                     f'Unknown quantization backend: {r.concept}'
                 )
 
-            bits = int(r.args.get('bits', 8))
+            raw_bits = r.args.get('bits', 8)
+            try:
+                bits = int(raw_bits)
+            except ValueError as e:
+                raise _exceptions.InvalidBNBQuantizerUriError(
+                    f'BNB Quant Config bits must be an integer, received: {raw_bits}'
+                ) from e
             bits4_compute_dtype = r.args.get('bits4-compute-dtype', None)
             bits4_quant_type = r.args.get('bits4-quant-type', 'fp4')
-            bits4_use_double_quant = _types.parse_bool(r.args.get('bits4-use-double-quant', False))
+            raw_double = r.args.get('bits4-use-double-quant', False)
+            try:
+                bits4_use_double_quant = _types.parse_bool(raw_double)
+            except ValueError as e:
+                raise _exceptions.InvalidBNBQuantizerUriError(
+                    f'BNB Quant Config bits4-use-double-quant: {e}'
+                ) from e
             bits4_quant_storage = r.args.get('bits4-quant-storage', None)
 
             return BNBQuantizerUri(

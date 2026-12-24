@@ -9,7 +9,7 @@ The first animation present in an image seed specification always determines the
 
 When an animated seed is used with an animated mask, the mask for every corresponding frame in the input is taken from the animated mask,
 the runtime of the animated output will be equal to the shorter of the two animated inputs. IE: If the seed animation and the mask animation
-have different length, the animated output is clipped to the length of the shorter of the two.
+have different lengths, the animated output is clipped to the length of the shorter of the two.
 
 When a static image is used as a mask, that image is used as an inpaint mask for every frame of the animated seed.
 

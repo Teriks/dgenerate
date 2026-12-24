@@ -1,7 +1,8 @@
 #! /usr/bin/env dgenerate --file
 #! dgenerate 6.0.0
 
-# We can repeat the concept described in hi-res-auto-cropped.dgen
+# We can repeat the concept described in
+# processors-hi-res-auto-cropped-config.dgen
 # with the yolo processor for automatic mask generation based on
 # a bounding box, this time we will face replace the woman in
 # american gothic, with upscaled inpainting

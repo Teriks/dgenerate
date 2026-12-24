@@ -8,7 +8,7 @@ text encoder sub models, currently up to 3. ``--model-type sd3``
 for instance uses 3 text encoder sub models, all of which can be
 individually specified from the command line if desired.
 
-To specify a Text Encoder models directly use ``--text-encoders`` for
+To specify Text Encoder models directly use ``--text-encoders`` for
 the primary model and ``--second-model-text-encoders`` for the SDXL Refiner or
 Stable Cascade decoder.
 
@@ -16,9 +16,9 @@ The syntax for specifying text encoders is similar to that of ``--vae``
 
 The URI syntax for ``--text-encoders`` is ``TextEncoderClass;model=(huggingface repository slug or folder path)``
 
-Loading arguments available when specifying a Text Encoder are: ``model``, ``revision``, ``variant``, ``subfolder``, ``dtype``, ``quantizer``, and ``mode``
+Loading arguments available when specifying a Text Encoder are: ``model``, ``revision``, ``variant``, ``subfolder``, ``weight-name``, ``dtype``, ``quantizer``, ``mode``, ``mmproj``, and ``compile``
 
-The ``model`` argument is the path to the the model, this may be a Hugging Face slug, a folder on disk,
+The ``model`` argument is the path to the model, this may be a Hugging Face slug, a folder on disk,
 a checkpoint file on disk, a URL pointing to a single file model, or a Hugging Face blob link.
 
 The ``revision`` argument is used to specify the repo revision when loading out
@@ -33,6 +33,9 @@ be used to specify the sub-model inside the checkpoint, for instance ``text_enco
 work identically on a single file checkpoint containing said text encoder as it does
 with a Hugging Face repository or folder on disk.  This is useful for monolithic
 checkpoints from places like CivitAI which contain a UNet + Text Encoders.
+
+The ``weight-name`` argument selects one file in a Hugging Face repository or a folder on disk.
+``subfolder`` is then the directory of that file.
 
 The ``dtype`` argument defaults to the value of ``--dtype`` and specifies the dtype
 for the weights to be loaded in, for example: ``float32``, ``float16``, or ``bfloat16``.
@@ -72,9 +75,9 @@ those same encoders. The T5Gemma2 file keeps Hugging Face names, including
 its vision tower.
 
 The configuration is one shipped with dgenerate, chosen from the file's
-vocabulary, hidden size, and layer count. If none matches, the text encoder
-config from the pipeline is used: the ``--model`` repository or folder, or the
-repository detected for a single-file checkpoint. A quant does not ship
+vocabulary, hidden size, and layer count. If none matches a ``.gguf`` file, the
+text encoder config from the pipeline is used: the main model's repository or
+folder, or the repository detected for a single-file checkpoint. A quant does not ship
 ``config.json``, and a ``config.json`` next to the file is not read. If the
 class you named does not match the GGUF, dgenerate
 warns and names the class the file matches.
@@ -83,7 +86,7 @@ warns and names the class the file matches.
 can still use ``mode`` when the file is a monolithic full-precision checkpoint.
 
 ``mmproj`` is a separate argument. It is the llama.cpp vision-tower GGUF for a
-Qwen2-VL, Qwen3-VL, or Gemma 4 text encoder, including a published file such as
+Qwen2.5-VL, Qwen3-VL, or Gemma 4 text encoder, including a published file such as
 Unsloth's ``mmproj-F16.gguf``. Give that file's path or its URL. A bare file
 name is not searched for beside the text GGUF or in its repository. Any other
 encoder class rejects ``mmproj``.
@@ -99,7 +102,8 @@ Qwen-Image 2.1 image conditioning with that tower is
 
 diffusers usually shards T5 / large weights for performance, though monolithic checkpoints
 are often available for use with ComfyUI or distributed on CivitAI. This is for compatibility 
-with other software. The ``mode`` option is mutually exclusive with ``subfolder``.
+with other software. The ``mode`` option is mutually exclusive with ``variant``, and with
+``subfolder`` and ``revision`` unless ``weight-name`` is given.
 
 Available encoder classes are:
 
@@ -107,24 +111,24 @@ Available encoder classes are:
 * ``CLIPTextModelWithProjection``
 * ``T5EncoderModel``
 * ``UMT5EncoderModel`` (Wan)
-* ``DistillT5EncoderModel`` (see: [LifuWang/DistillT5](https://huggingface.co/LifuWang/DistillT5))
+* ``DistillT5EncoderModel`` (see: `LifuWang/DistillT5 <https://huggingface.co/LifuWang/DistillT5>`_)
 * ``ChatGLMModel`` (Kolors)
 * ``Gemma3ForConditionalGeneration``
 * ``Gemma4ForConditionalGeneration``
 * ``Gemma4UnifiedForConditionalGeneration`` (LTX-2.5)
 * ``Mistral3ForConditionalGeneration`` (Flux.2)
-* ``Qwen2_5_VLForConditionalGeneration`` (Qwen-Image, Kandinsky 5)
+* ``Qwen2_5_VLForConditionalGeneration`` (Qwen-Image, Kandinsky 5, Kandinsky 6)
 * ``Qwen2_5_VLTextModel`` (HunyuanVideo 1.5)
 * ``Qwen3ForCausalLM`` (Flux.2 Klein)
 * ``Qwen3Model`` (Z-Image)
-* ``Qwen3VLForConditionalGeneration`` (Qwen-Image 2.1)
+* ``Qwen3VLForConditionalGeneration`` (Qwen-Image 2.1, FLUX.3, MiniMax-H3)
 * ``Qwen3VLModel`` (Krea 2)
 * ``T5Gemma2Encoder`` (Motif Video)
 
 You can query the text encoder types and position for a model by passing ``help``
-as an argument to ``--text-encoders`` or ``--second-model-text-encoders``. This feature
-may not be used for both arguments simultaneously, and also may not be used
-when passing ``help`` or ``helpargs`` to any ``--scheduler`` type argument.
+as an argument to ``--text-encoders`` or ``--second-model-text-encoders``. Both arguments
+can ask for help at once, and either can be combined with ``help`` or ``helpargs`` on a
+``--scheduler`` type argument.
 
 .. code-block:: bash
 
@@ -140,7 +144,7 @@ when passing ``help`` or ``helpargs`` to any ``--scheduler`` type argument.
 
     # outputs:
 
-    # Text encoder type help:
+    # Text encoders compatible with: https://huggingface.co/stabilityai/stable-diffusion-3-medium/blob/main/sd3_medium_incl_clips.safetensors
     #
     #     0 = CLIPTextModelWithProjection
     #     1 = CLIPTextModelWithProjection
@@ -165,19 +169,19 @@ repository on huggingface.
 
 You may also use the URI value ``null``, to indicate that you do not want to ever load a specific text encoder at all.
 
-For instance, you can prevent Stable Diffusion 3 from loading and using the T5 encoder all together.
+For instance, you can prevent Stable Diffusion 3 from loading and using the T5 encoder altogether.
 
 @EXAMPLE[@PROJECT_DIR/examples/stablediffusion3/text_encoders/without-t5-config.dgen]
 
 
-Any text encoder shared via the ``\use_modules`` directive in a config files is considered a default
+Any text encoder shared via the ``\use_modules`` directive in a config file is considered a default
 value for the text encoder in the next pipeline that runs, using ``+`` will maintain this value
 and using ``null`` will override it.
 
 @EXAMPLE[@PROJECT_DIR/examples/stablediffusion3/text_encoders/share-encoders-config.dgen]
 
 
-Monolithic CLIP-L, CLIP-G, and T5-XXL checkpoints (Used with Flux and SD3) can be loaded by utilizing the ``mode`` argument.
+Monolithic CLIP-L, CLIP-G, and T5-XXL checkpoints (Used with Flux and SD3) can be loaded with the ``mode`` argument.
 
 For instance, this can be used to load the Flux text encoders from ComfyUI style checkpoints,
 which are also sometimes distributed alongside Flux transformer only checkpoints on CivitAI

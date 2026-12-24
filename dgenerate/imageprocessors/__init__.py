@@ -138,7 +138,7 @@ def image_processor_names():
     Implementation names for all image processors implemented by dgenerate,
     which are visible to the default :py:class:`ImageProcessorLoader` instance.
 
-    :return: a list of latents processor implementation names.
+    :return: a list of image processor implementation names.
     """
 
     return list(ImageProcessorLoader().get_all_names())
@@ -146,7 +146,7 @@ def image_processor_names():
 
 def image_processor_name_from_uri(uri: _types.Uri):
     """
-    Extract just the implementation name from a image processor URI.
+    Extract just the implementation name from an image processor URI.
 
     :param uri: the URI
     :return: the implementation name.
@@ -157,7 +157,7 @@ def image_processor_name_from_uri(uri: _types.Uri):
 
 def image_processor_exists(uri: _types.Uri):
     """
-    Check if a image processor implementation exists for a given URI.
+    Check if an image processor implementation exists for a given URI.
 
     This uses the default :py:class:`ImageProcessorLoader` instance.
 

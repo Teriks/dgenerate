@@ -100,7 +100,7 @@ class TransformerUri:
     }
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.gguf', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.gguf', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -122,7 +122,7 @@ class TransformerUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -150,7 +150,7 @@ class TransformerUri:
     @property
     def quantizer(self) -> _types.OptionalUri:
         """
-        --quantizer URI override
+        ``--quantizer`` URI override
         """
         return self._quantizer
 
@@ -177,9 +177,13 @@ class TransformerUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
         :param dtype: model data type (precision)
+        :param quantizer: ``--quantizer`` URI override
+        :param compile: compile this transformer's repeated blocks
 
-        :raises InvalidTransformerUriError: If ``dtype`` is passed an invalid data type string.
+        :raises InvalidTransformerUriError: If ``dtype`` is passed an invalid data type string,
+            or if ``quantizer`` is specified and ``model`` or ``weight_name`` points to a single file.
         """
 
         names_file = _hfhub.is_single_file_model_load(model) or (
@@ -233,6 +237,8 @@ class TransformerUri:
             when the model path is a huggingface slug or blob link
         :param no_cache: If True, force the returned object not to be cached by the memoize decorator.
         :param device_map: device placement strategy for quantized models, defaults to ``None``
+        :param config: Repository or folder that supplies the transformer config for single file loads.
+        :param config_subfolder: Transformer directory inside ``config``.
         :param dequantize: Load a ComfyUI pre-quantized ``.safetensors`` checkpoint
             with dense weights instead of keeping them packed, for example so LoRAs can be fused.
         :param model_type: ``--model-type`` hint, mostly for single-file loads.

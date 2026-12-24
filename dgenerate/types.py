@@ -93,7 +93,7 @@ Strings = collections.abc.Sequence[str]
 OptionalString = typing.Optional[str]
 OptionalStrings = typing.Optional[collections.abc.Sequence[str]]
 
-Boolean = str
+Boolean = bool
 OptionalBoolean = typing.Optional[bool]
 
 
@@ -155,7 +155,7 @@ def iterate_attribute_combinations(
 
     :param attribute_defs: sequence of tuple (attribute_name, [sequence of values])
     :param return_type: Construct this type and assign attribute values to it
-    :return: an iterator over instances of the type mentioned in the my_class argument
+    :return: an iterator over instances of the type given by ``return_type``
     """
 
     def assign(ctx, dir_attr, name, val):
@@ -179,9 +179,9 @@ def iterate_attribute_combinations(
 
 def class_and_id_string(obj) -> str:
     """
-    Return a string formatted with an objects class name next to its memory ID.
+    Return a string formatted with an object's class name next to its memory ID.
 
-    IE: `<ClassName: id_integer>`
+    IE: ``<ClassName: id_integer>``
 
     :param obj: the obj
     :return: formatted string
@@ -274,10 +274,10 @@ def is_type_or_optional(hinted_type, comparison_type) -> bool:
 
 def get_type(hinted_type) -> type:
     """
-    Get the basic type of hinted type
+    Get the basic type of a hinted type
 
     :param hinted_type: the type hint
-    :return: bool
+    :return: the basic type
     """
 
     o = typing.get_origin(hinted_type)
@@ -308,6 +308,8 @@ def is_optional(hinted_type) -> bool:
 def is_union(hinted_type) -> bool:
     """
     Check if a hinted type is ``typing.Union`` or ``types.UnionType``
+
+    :param hinted_type: the type hint
     :return: ``True`` if the type is one of ``typing.Union`` or ``types.UnionType`` else ``False``
     """
     if hinted_type is typing.Union or hinted_type is types.UnionType:
@@ -341,7 +343,7 @@ def get_type_of_optional(hinted_type: type, get_origin=True) -> type:
 
 def is_typing_hint(obj) -> bool:
     """
-    Does a type hint object originate from the the builtin ``typing`` or ``types`` module?
+    Does a type hint object originate from the builtin ``typing`` or ``types`` module?
 
     :param obj: type hint
     :return: ``True`` or ``False``
@@ -394,7 +396,7 @@ def fullname(obj) -> str:
 
 class SetFromMixin:
     """
-    Allows an obj ot have its attributes set from a dictionary
+    Allows an obj to have its attributes set from a dictionary
     or attributes taken from another obj with an overlapping set
     of attribute names.
     """
@@ -408,7 +410,7 @@ class SetFromMixin:
 
         :param obj: The obj, or dictionary
         :param missing_value_throws: whether to throw :py:class:`ValueError` if obj is missing
-            an attribute that exist in this obj
+            an attribute that exists in this obj
         :return: self
         """
 
@@ -468,8 +470,8 @@ def default(value, default_value):
     """
     Return value if value is not None, otherwise default
 
-    :param value:
-    :param default_value:
+    :param value: the value, may be ``None``
+    :param default_value: returned when ``value`` is ``None``
     :return: ``value`` or ``default_value``
     """
     return value if value is not None else default_value
@@ -533,14 +535,14 @@ def get_type_hints(obj: typing.Any) -> dict[str, typing.Any]:
 def type_check_struct(obj,
                       attribute_namer: typing.Callable[[str], str] | None = None):
     """
-    Perform some basic type checks on a struct like objects attributes using their type hints.
+    Perform some basic type checks on a struct-like object's attributes using their type hints.
 
     This function can only handle ``typing.Union`` and ``types.UnionType`` constructs in a very basic capacity.
 
     :raise ValueError: on type checking failure
 
     :param obj: the object
-    :param attribute_namer: function which names attributes an alternate name
+    :param attribute_namer: function which returns an alternate name for an attribute, used in error messages
     """
 
     def a_namer(attr_name):
@@ -886,7 +888,7 @@ def get_all_base_classes(cls) -> list[typing.Type]:
     """
     Get all base classes of a given class recursively.
 
-    :type cls: class object
+    :param cls: class object
     :return: A list of all base classes.
     """
 

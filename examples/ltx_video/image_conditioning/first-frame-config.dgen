@@ -3,13 +3,6 @@
 
 # Earlier LTX-Video, one image as the first frame.
 
-\set token %HF_TOKEN%
-
-{% if not token.strip() and not '--auth-token' in injected_args %}
-    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
-    \exit
-{% endif %}
-
 Lightricks/LTX-Video
 --model-type ltx-video
 --dtype bfloat16

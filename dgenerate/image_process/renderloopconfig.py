@@ -54,7 +54,7 @@ class ImageProcessRenderLoopConfig(_types.SetFromMixin):
 
     frame_format: str = 'png'
     """
-    Animation frame format, corresponds to ``-ff/-frame-format``
+    Animation frame format, corresponds to ``-ff/--frame-format``
     """
 
     output_overwrite: bool = False
@@ -94,7 +94,7 @@ class ImageProcessRenderLoopConfig(_types.SetFromMixin):
 
     no_frames: bool = False
     """
-    Disable frame output when rendering an animation? mutually exclusive with ``no_animation``.
+    Disable frame output when rendering an animation? mutually exclusive with ``no_animation_file``.
     Corresponds to ``-nf/--no-frames``
     """
 
@@ -143,7 +143,7 @@ class ImageProcessRenderLoopConfig(_types.SetFromMixin):
         def a_namer(attr_name):
             if attribute_namer:
                 return attribute_namer(attr_name)
-            return f'{self.__name__}.{attr_name}'
+            return f'{self.__class__.__name__}.{attr_name}'
 
         try:
             _types.type_check_struct(self, attribute_namer)

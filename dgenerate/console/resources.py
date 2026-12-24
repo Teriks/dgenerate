@@ -486,7 +486,7 @@ def get_karras_scheduler_prediction_types() -> list[str]:
 
 
 def supported_torch_model_formats_open() -> list[str]:
-    return ['safetensors', 'pt', 'pth', 'cpkt', 'bin']
+    return ['safetensors', 'pt', 'pth', 'ckpt', 'bin']
 
 
 def _prepare_installer(installer_path: str):

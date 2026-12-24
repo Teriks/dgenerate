@@ -24,7 +24,7 @@ import dgenerate.globalconfig
 IMAGE_PROCESSOR_GPU_MEMORY_CONSTRAINTS = ['memory_required > (available * 0.70)']
 """
 Cache constraint expressions for when to attempt to clear gpu VRAM
-upon a image processor plugin calling :py:meth:`dgenerate.imageprocessors.ImageProcessor.memory_guard_device`
+upon an image processor plugin calling :py:meth:`dgenerate.imageprocessors.ImageProcessor.memory_guard_device`
 on a cuda device, syntax provided via :py:func:`dgenerate.memory.gpu_memory_constraints`
 
 If any of these constraints are met, an effort is made to clear modules off a GPU
@@ -37,7 +37,7 @@ amount of memory the image processor plugin requested to be available.
 IMAGE_PROCESSOR_CACHE_GC_CONSTRAINTS = ['memory_required > (available * 0.70)']
 """
 Cache constraint expressions for when to attempt to clear objects out of any CPU side cache
-upon a image processor plugin calling :py:meth:`dgenerate.imageprocessors.ImageProcessor.memory_guard_device`
+upon an image processor plugin calling :py:meth:`dgenerate.imageprocessors.ImageProcessor.memory_guard_device`
 on the cpu, syntax provided via :py:func:`dgenerate.memory.memory_constraints`
 
 If any of these constraints are met, an effort is made to clear 
@@ -50,7 +50,7 @@ amount of memory the image processor plugin requested to be available.
 IMAGE_PROCESSOR_CACHE_MEMORY_CONSTRAINTS = ['memory_required > (available * 0.70)']
 """
 Cache constraint expressions for when to attempt to clear specifically the image processor 
-object cache upon a image processor plugin calling :py:meth:`dgenerate.imageprocessors.ImageProcessor.memory_guard_device`
+object cache upon an image processor plugin calling :py:meth:`dgenerate.imageprocessors.ImageProcessor.memory_guard_device`
 on the cpu, syntax provided via :py:func:`dgenerate.memory.memory_constraints`
 
 If any of these constraints are met, an effort is made to clear objects 

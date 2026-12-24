@@ -85,7 +85,7 @@ Diffusion Model Feature Support Tables
    * - ``ifs-img2img``
      - ❌
      - ✅
-     - ✅
+     - ❌
 
    * - ``sdxl-pix2pix``
      - ❌
@@ -247,21 +247,21 @@ Diffusion Model Feature Support Tables
      - ✅
 
    * - ``if``
-     - ❌
+     - ✅
      - ❌
      - ❌
      - ❌
      - ❌
 
    * - ``ifs``
-     - ❌
+     - ✅
      - ❌
      - ❌
      - ❌
      - ❌
 
    * - ``ifs-img2img``
-     - ❌
+     - ✅
      - ❌
      - ❌
      - ❌
@@ -282,7 +282,7 @@ Diffusion Model Feature Support Tables
      - ❌
 
    * - ``upscaler-x4``
-     - ❌
+     - ✅
      - ✅
      - ❌
      - ❌
@@ -489,7 +489,7 @@ Diffusion Model Feature Support Tables
 
    * - ``sd3``
      - ❌
-     - ❌
+     - ✅
 
    * - ``sd3-pix2pix``
      - ❌
@@ -624,7 +624,7 @@ Diffusion Model Feature Support Tables
    * - ``upscaler-x4``
      - ✅
      - ✅
-     - ✅
+     - ❌
 
    * - ``s-cascade``
      - ✅
@@ -643,17 +643,17 @@ Diffusion Model Feature Support Tables
 
    * - ``flux``
      - ✅
-     - ❌
+     - ✅
      - ❌
 
    * - ``flux-fill``
      - ✅
-     - ❌
+     - ✅
      - ❌
 
    * - ``flux-kontext``
      - ✅
-     - ❌
+     - ✅
      - ❌
 
    * - ``flux2``
@@ -798,7 +798,7 @@ turns prompt enhancement on with the built-in system prompt when
 accept one system prompt on that flag for the generation, and their
 ``--pipeline-prompt-enhance-*`` sampling options apply to that rewrite.
 ``--prompt-upsampler`` uses its own URI, with the
-same arguments as ``--transformer``, and loads a causal or image-to-text model.
+same arguments as ``--transformer`` plus ``mmproj``, and loads a causal or image-to-text model.
 It turns enhancement on by itself and replaces the default upsampler for
 ``ltx2`` and ``flux3``.
 
@@ -1073,7 +1073,7 @@ is omitted. Kandinsky 6 still loads its text encoder, because denoising uses it.
 
    * - ``flux3``
      - ✅
-     - ❌
+     - ✅
      - ❌
      - ❌
      - ❌
@@ -1237,8 +1237,9 @@ is omitted. Kandinsky 6 still loads its text encoder, because denoising uses it.
      - ❌
      - ❌
      - ❌
+     - ✅
      - ❌
-     - ❌
+
 Video Model Feature Support
 ---------------------------
 
@@ -1246,18 +1247,20 @@ Every video model type (``ltx2``, ``ltx-video``, ``wan``, ``wan-animate``, ``wan
 ``hyvideo-15``, ``motif-video``, ``kandinsky5-video``, ``kandinsky6-video``, and
 ``minimax-h3-video``) generates a whole
 clip in one pipeline call. Clip length and frame rate are the shared ``--video-lengths``
-and ``--video-fps`` options.
+and ``--video-fps`` options. ``--video-lengths`` cannot be used with ``wan-animate``,
+``wan-animate-2``, or Wan video-to-video, where the output follows the input clip.
+``minimax-h3-video`` always generates at 24 fps.
 
-``--model-type ltx2`` is LTX-2.5 (``LTX2Pipeline``) and ``ltx-video`` is the
+``--model-type ltx2`` is LTX-2 / LTX-2.5 (``LTX2Pipeline``) and ``ltx-video`` is the
 earlier LTX-Video (``LTXPipeline``). The checkpoint's ``model_index.json`` must
 match the model type.
 
 .. list-table:: Features by video model
-   :widths: 34 8 8 8 10 10 10 10 10
+   :widths: 34 8 8 8 10 10 10 10 10 10 10
    :header-rows: 1
 
    * - Feature
-     - LTX-2.5 (``ltx2``)
+     - LTX-2 / LTX-2.5 (``ltx2``)
      - LTX-Video (``ltx-video``)
      - Wan (``wan``)
      - Wan-Animate (``wan-animate``)
@@ -1265,6 +1268,8 @@ match the model type.
      - HunyuanVideo 1.5 (``hyvideo-15``)
      - Motif-Video (``motif-video``)
      - Kandinsky 5.0 Video (``kandinsky5-video``)
+     - Kandinsky 6.0 Video (``kandinsky6-video``)
+     - MiniMax-H3 (``minimax-h3-video``)
 
    * - Text to video
      - ✅
@@ -1272,6 +1277,8 @@ match the model type.
      - ✅
      - ❌
      - ❌
+     - ✅
+     - ✅
      - ✅
      - ✅
      - ✅
@@ -1285,26 +1292,32 @@ match the model type.
      - ✅
      - ✅
      - ✅
+     - ✅
+     - ✅
 
    * - First / last frame images
      - ✅
      - ✅
-     - ❌
-     - ❌
-     - ❌
-     - ❌
-     - ❌
-     - ❌
-
-   * - First / last frame (``last-frame=``)
-     - ❌
-     - ❌
      - ✅
      - ❌
      - ❌
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ✅
+
+   * - First / last frame (``last-frame=``)
+     - ✅
+     - ✅
+     - ✅
+     - ❌
+     - ❌
+     - ❌
+     - ❌
+     - ❌
+     - ❌
+     - ✅
 
    * - Video conditioning
      - ✅
@@ -1315,21 +1328,27 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ✅
 
    * - Separate first / last frame processors
      - ✅
      - ✅
+     - ✅
      - ❌
      - ❌
      - ❌
      - ❌
      - ❌
      - ❌
+     - ✅
 
    * - Video to video
      - ❌
      - ❌
      - ✅
+     - ❌
+     - ❌
      - ❌
      - ❌
      - ❌
@@ -1345,12 +1364,16 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ❌
 
    * - Character animation (``wan-pose=`` / ``wan-face=``)
      - ❌
      - ❌
      - ❌
      - ✅
+     - ❌
+     - ❌
      - ❌
      - ❌
      - ❌
@@ -1365,6 +1388,8 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ❌
 
    * - ``wan-driving=`` preprocess (openpose + yolo)
      - ❌
@@ -1375,9 +1400,13 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ❌
 
    * - IC-LoRA control
      - ✅
+     - ❌
+     - ❌
      - ❌
      - ❌
      - ❌
@@ -1395,9 +1424,13 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ❌
 
    * - Length predicted from prompt
      - ✅
+     - ❌
+     - ❌
      - ❌
      - ❌
      - ❌
@@ -1415,8 +1448,10 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ✅
+     - ✅
 
-   * - ``--sigmas`` and ``--timesteps``
+   * - ``--sigmas``
      - ✅
      - ✅
      - ✅
@@ -1425,9 +1460,25 @@ match the model type.
      - ✅
      - ✅
      - ✅
+     - ✅
+     - ✅
+
+   * - ``--timesteps``
+     - ✅
+     - ✅
+     - ✅
+     - ❌
+     - ✅
+     - ✅
+     - ✅
+     - ✅
+     - ✅
+     - ❌
 
    * - Audio guidance
      - ✅
+     - ❌
+     - ❌
      - ❌
      - ❌
      - ❌
@@ -1445,8 +1496,12 @@ match the model type.
      - ✅
      - ✅
      - ✅
+     - ❌
+     - ✅
 
    * - Control LoRA (``--control-loras``)
+     - ❌
+     - ❌
      - ❌
      - ❌
      - ❌
@@ -1465,8 +1520,12 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ✅
 
    * - Quantization / GGUF
+     - ✅
+     - ✅
      - ✅
      - ✅
      - ✅
@@ -1485,6 +1544,8 @@ match the model type.
      - ✅
      - ✅
      - ✅
+     - ✅
+     - ✅
 
    * - Cache-DiT
      - ✅
@@ -1494,6 +1555,8 @@ match the model type.
      - ✅
      - ✅
      - ❌
+     - ✅
+     - ✅
      - ✅
 
    * - MoE second transformer
@@ -1505,10 +1568,14 @@ match the model type.
      - ❌
      - ❌
      - ❌
+     - ❌
+     - ❌
 
    * - Spectrum
      - ❌
      - ❌
+     - ✅
+     - ✅
      - ✅
      - ✅
      - ✅
@@ -1525,8 +1592,12 @@ match the model type.
      - ✅
      - ✅
      - ❌
+     - ✅
+     - ❌
 
    * - Torch compile
+     - ✅
+     - ✅
      - ✅
      - ✅
      - ✅
@@ -1538,13 +1609,16 @@ match the model type.
 
 LTX does not support ControlNets, adapters, textual inversions, prompt weighters, or inpainting.
 LTX supports Cache-DiT and ``--torch-compile``, but not Spectrum or DyPE. GGUF transformers
-are tested with LTX-Video. LTX video conditioning covers first and last frames, reference audio, and IC-LoRA.
+are tested with LTX-Video. LTX video conditioning covers first and last frames, conditions at other
+frames (``ltx-index=`` and ``++``), and, on ``ltx2``, IC-LoRA.
 ``--loras`` loads Diffusers-format LoRAs. ``--ltx-ic-lora`` is separate and can be fused with ``--loras``.
 
-No video model accepts ``--control-loras``. ``--control-nets`` is MiniMax-H3-Fun-Controlnet-Union-2.0 on ``minimax-h3-video`` only. ``--loras`` is supported on every video model type.
+No video model accepts ``--control-loras``. ``--control-nets`` is MiniMax-H3-Fun-Controlnet-Union-2.0 on ``minimax-h3-video`` only. ``--loras`` is supported on every video model type except ``kandinsky6-video``, which has no published LoRA loader.
 
 ``--sigmas`` and ``--timesteps`` need a scheduler that takes them: Wan's default
-``UniPCMultistepScheduler`` takes sigmas only, ``FlowMatchEulerDiscreteScheduler`` takes both. Wan accepts
+``UniPCMultistepScheduler`` takes sigmas only, ``FlowMatchEulerDiscreteScheduler`` takes both.
+``wan-animate`` only runs ``UniPCMultistepScheduler``. ``minimax-h3-video`` takes sigmas only.
+Distilled Kandinsky 6 checkpoints use PiFlow, which takes neither. Wan accepts
 ``FlowMatchEulerDiscreteScheduler`` (``shift`` and ``use-dynamic-shifting``) and the checkpoint
 scheduler ``UniPCMultistepScheduler`` (``flow-shift``). A Wan 2.2 LoRA URI can set
 ``component=transformer_2`` to load onto the low-noise expert. ``wan-animate-2`` expects a
@@ -1562,8 +1636,8 @@ audio in dgenerate.
 
 ``minimax-h3-video`` is MiniMax-H3. One denoising loop writes the video and a stereo
 soundtrack. No image seed is text to video. A still and ``last-frame=`` are
-keyframes. ``reference=`` loads the reference transformer and cannot be combined
-with a keyframe. Guidance is distilled. ``--transformer`` loads a Diffusers
+keyframes. ``reference=`` takes images, video clips, and audio. It loads the reference
+transformer and cannot be combined with a keyframe. Guidance is distilled. ``--transformer`` loads a Diffusers
 transformer, a ComfyUI safetensors file, or a GGUF.
 
 Flow Image Model Notes
@@ -1635,8 +1709,8 @@ ControlNet on ``z-image`` and ``qwen-image`` is text-to-image and inpaint.
 The model-specific rows above show LoRA, Cache-DiT, DyPE, and Spectrum support. In particular,
 ``qwen-image-21`` and ``hyimage-21`` (including the refiner) support Spectrum but not
 Cache-DiT or DyPE; ``kandinsky5-image`` supports Cache-DiT and Spectrum but not DyPE;
-``krea2`` supports all three; ``flux3`` supports DyPE and Spectrum but not Cache-DiT;
-``minimax-h3-image`` supports Cache-DiT but not DyPE or Spectrum.
+``krea2`` and ``flux3`` support all three;
+``minimax-h3-image`` supports Cache-DiT and Spectrum but not DyPE.
 These flow image models do not support textual inversions,
 IP adapters, T2I adapters, prompt weighters, PAG, DeepCache, TeaCache, SADA, Microsoft RAS,
 or Hi-Diffusion, except where noted for ``hydit`` above.
@@ -1644,28 +1718,28 @@ or Hi-Diffusion, except where noted for ``hydit`` above.
 PAG Support Caveats
 -------------------
 
-PAG is supported for txt2img in all cases, but there are some edge
-cases in which PAG is not supported.
+PAG is supported for txt2img without ControlNets on every model type marked in the
+PAG column above, but there are some edge cases in which PAG is not supported.
 
 There is no support for using T2I Adapters with PAG.
 
-Stable Diffusion 3 does not currently support PAG with ControlNets at all.
+Stable Diffusion 3 does not currently support PAG with ControlNets at all, or in inpaint mode.
 
-Stable Diffusion XL does not support PAG in (inpaint + ControlNets) mode.
+Stable Diffusion XL does not support PAG in (inpaint + ControlNets) mode, or with ControlNet Union models.
 
 Stable Diffusion 1.5 - 2.* does not support PAG in img2img, inpaint, or (img2img + ControlNets) mode.
 It does however support PAG in (inpaint + ControlNets) mode.
 
-Kolors only supports PAG in txt2img mode.
+Kolors only supports PAG in txt2img mode, without ControlNets.
 
 Generation Feature Notes
 ------------------------
 
 FreeU parameters differ by model type and can be specified using the ``--freeu-params`` option. The recommended parameters for SD1.4, SD1.5, SD2.1, and SDXL can be reviewed `here <https://github.com/ChenyangSi/FreeU?tab=readme-ov-file#parameters>`__. Kolors is compatible with FreeU's SDXL settings.
 
-``--torch-compile`` compiles repeated denoiser, ControlNet, and VAE decoder blocks. Module names on that option limit the set; with no names the default set is used. ``prompt_upsampler`` and ``prompt_enhancer`` are aliases for the FLUX.3 upsampler or the LTX Gemma enhancer. ``compile=true`` on ``--unet``, ``--vae``, ``--text-encoders``, ``--control-nets``, ``--transformer``, or ``--prompt-upsampler`` compiles that module even when the option is omitted. ``--image-encoder`` has no ``compile`` argument. Name ``image_encoder`` on ``--torch-compile`` instead. The first use of each waits while the graph builds. A later change of resolution or frame count compiles once more, then reuses that graph. A compiled prompt upsampler is still layer-split, so its first ``generate()`` can build the graph again. CUDA and XPU need Triton. On macOS, PyTorch 2.13 and newer compile these blocks to a Metal kernel. CPU and quantized weights stay eager, and dgenerate warns. The LTX diffusion decoder stays eager. Weights streamed from disk skip ``--torch-compile``, including a URI ``compile=true``. Wan-Animate-2 compiles its transformer and VAE blocks on every load and ignores module names on ``--torch-compile`` and a URI ``compile=true``. ``DGENERATE_TORCH_COMPILE=0`` leaves every model eager, including Wan-Animate-2.
+``--torch-compile`` compiles repeated denoiser, ControlNet, and VAE decoder blocks. Module names on that option limit the set; with no names the default set is used. ``prompt_upsampler`` and ``prompt_enhancer`` are aliases for the FLUX.3 upsampler or the LTX Gemma enhancer. ``compile=true`` on ``--unet``, ``--vae``, ``--text-encoders``, ``--control-nets``, ``--transformer``, or ``--prompt-upsampler`` compiles that module even when the option is omitted. ``--image-encoder`` has no ``compile`` argument. Name ``image_encoder`` on ``--torch-compile`` instead. The first use of each waits while the graph builds. A later change of resolution or frame count compiles once more, then reuses that graph. A compiled prompt upsampler is still layer-split, so its first ``generate()`` can build the graph again. CUDA and XPU need Triton. On macOS, PyTorch 2.13 and newer compile these blocks to a Metal kernel. CPU needs the C++ compiler that Torch Inductor uses, which is MSVC ``cl`` on Windows. Without these the blocks stay eager, and dgenerate warns. Quantized weights stay eager, and dgenerate warns. The LTX diffusion decoder stays eager. Weights streamed from disk skip ``--torch-compile``, including a URI ``compile=true``. Wan-Animate-2 compiles its transformer and VAE blocks on every load and ignores module names on ``--torch-compile`` and a URI ``compile=true``. ``DGENERATE_TORCH_COMPILE=0`` leaves every model eager, including Wan-Animate-2.
 
-Faster generation speeds can be achieved by using Cache-DiT, DyPE, DeepCache, Microsoft RAS, SADA, TeaCache, Spectrum, or RegionE, but may lead to reduced image quality. The default values for each of these features are conservative, providing some speed increases without major impacts on quality.
+Faster generation speeds can be achieved by using Cache-DiT, DeepCache, Microsoft RAS, SADA, TeaCache, Spectrum, or RegionE, but may lead to reduced image quality. The default values for each of these features are conservative, providing some speed increases without major impacts on quality.
 
 The DeepCache branch ID and interval can be specified with the ``--deep-cache-branch-ids`` and ``--deep-cache-intervals`` options. Benchmarks for different parameters can be reviewed `here <https://huggingface.co/docs/diffusers/main/en/optimization/deepcache#benchmark>`__.
 
@@ -1673,12 +1747,12 @@ Microsoft Region-Adaptive Sampling (RAS) has numerous configurable options that 
 
 The TeaCache threshold can be specified with the ``--tea-cache-rel-l1-thresholds`` parameter. Information about this parameter can be reviewed `here <https://github.com/ali-vilab/TeaCache/blob/main/TeaCache4FLUX/README.md>`__.
 
-SADA cannot be combined with Hi-Diffusion, DeepCache, or TeaCache.
+SADA cannot be combined with Hi-Diffusion, DeepCache, TeaCache, Spectrum, Cache-DiT, DyPE, or RegionE.
 
-DyPE (``--dype``) adapts spatial RoPE frequencies during denoising. Use ``--dype-methods`` to try ``yarn`` (default), ``ntk``, or the ``base`` RoPE baseline as combinatoric values. The Flux.1 and Qwen-Image adapters follow the upstream architecture; Flux.1 Fill / Kontext, Qwen-Image Edit / Layered, Flux.2, FLUX.3, Z-Image, Wan, Wan-Animate, Wan-Animate-2, Krea 2, HunyuanVideo 1.5, and Motif-Video are experimental adapters. FLUX.3 uses the Flux.2 position-id contract. Reference long-side defaults are 1024 pixels for Flux.1, Flux.2, FLUX.3, and Z-Image, 1328 for Qwen-Image, and 832 for Wan. ``--dype-mscales`` controls the ``yarn`` method's attention magnitude scale: ``constant`` (default), ``decay``, or ``off``. Use ``decay`` or ``off`` if ``yarn`` produces a fine repeating texture, as it does with FLUX.1-dev. ``--dype-axis-scalings`` controls non-square images: ``shared`` (default) applies the long side's scaling to both axes, as ComfyUI-DyPE does; ``independent`` scales each axis separately, as upstream DyPE does. DyPE cannot be combined with Cache-DiT, TeaCache, Spectrum, or SADA, because those features reuse or skip denoiser work from an earlier step. See the `DyPE source <https://github.com/guyyariv/DyPE>`__ and the vendored adapter notes under ``dgenerate/extras/dype``.
+DyPE (``--dype``) adapts spatial RoPE frequencies during denoising. Use ``--dype-methods`` to try ``yarn`` (default), ``ntk``, or the ``base`` RoPE baseline as combinatoric values. The Flux.1 and Qwen-Image adapters follow the upstream architecture; Flux.1 Fill / Kontext, Qwen-Image Edit / Layered, Flux.2, FLUX.3, Z-Image, Wan, Wan-Animate, Wan-Animate-2, Krea 2, HunyuanVideo 1.5, Motif-Video, and Kandinsky 6 are experimental adapters. FLUX.3 uses the Flux.2 position-id contract. Reference long-side defaults are 1024 pixels for Flux.1, Flux.2, FLUX.3, Krea 2, and Z-Image, 1328 for Qwen-Image, 864 for Kandinsky 6, 832 for Wan and Motif-Video, and 640 for HunyuanVideo 1.5. ``--dype-mscales`` controls the ``yarn`` method's attention magnitude scale: ``constant`` (default), ``decay``, or ``off``. Use ``decay`` or ``off`` if ``yarn`` produces a fine repeating texture, as it does with FLUX.1-dev. ``--dype-axis-scalings`` controls non-square images: ``shared`` (default) applies the long side's scaling to both axes, as ComfyUI-DyPE does; ``independent`` scales each axis separately, as upstream DyPE does. DyPE cannot be combined with Cache-DiT, TeaCache, Spectrum, SADA, or RegionE, because those features reuse or skip denoiser work from an earlier step. See the `DyPE source <https://github.com/guyyariv/DyPE>`__ and the vendored adapter notes under ``dgenerate/extras/dype``.
 
 
 
 RegionE (``--regione``) accelerates instruction-based image editing on ``--model-type flux-kontext`` and ``qwen-image-edit`` by partitioning edited and unchanged regions. It requires an input image in ``--image-seeds`` and a non-inpaint pipeline (Kontext inpaint and Qwen-Image-Edit inpaint are rejected). RegionE always runs 28 inference steps. Omitting ``--inference-steps`` uses 28. Any other explicit count is changed to 28, with a warning. Pipeline-specific defaults apply to ``--regione-warmup-steps``, ``--regione-post-steps``, ``--regione-refresh-steps``, ``--regione-thresholds``, ``--regione-cache-thresholds``, and ``--regione-erosion-dilation``. RegionE cannot be combined with Cache-DiT, DyPE, TeaCache, Spectrum, SADA, Microsoft RAS, or ADetailer, and it does not support model CPU offloading or group offloading. Examples are under ``examples/flux/regione`` and ``examples/qwen_image/regione``. See `RegionE <https://github.com/Peyton-Chen/RegionE>`__.
 
-Spectrum (``--spectrum``) forecasts denoiser block outputs and skips those blocks on later steps. Transformers skip their blocks. SDXL and Kolors skip the UNet down, mid, and up blocks and still run the output convolution. It is supported on SD3, SDXL, Kolors, Flux.1, Flux.2, FLUX.3, Z-Image, Qwen-Image (including 2.1), HunyuanImage 2.1 (base and refiner), Krea 2, Kandinsky 5.0 Image and Video, Kandinsky 6, Wan, Wan-Animate, Wan-Animate-2, HunyuanVideo 1.5, and Motif-Video. The moderate schedule is the default (window ``2``, flex ``0.75``). ``--spectrum-flex-windows 3`` is the paper's aggressive schedule. Details are at `Spectrum <https://github.com/hanjq17/Spectrum>`__.
+Spectrum (``--spectrum``) forecasts denoiser block outputs and skips those blocks on later steps. Transformers skip their blocks. SDXL and Kolors skip the UNet down, mid, and up blocks and still run the output convolution. It is supported on SD3, SDXL, Kolors, Flux.1, Flux.2, FLUX.3, Z-Image, Qwen-Image (including 2.1), HunyuanImage 2.1 (base and refiner), Krea 2, Kandinsky 5.0 Image and Video, Kandinsky 6, Wan, Wan-Animate, Wan-Animate-2, HunyuanVideo 1.5, Motif-Video, MiniMax-H3, and MiniMax-H3-Image. The default window is ``2``. At 50 or more steps the default flex is ``0.75``, the paper's moderate schedule. Shorter runs, and runs with classifier-free guidance above 1, default to flex ``0``. ``--spectrum-flex-windows 3`` is the paper's aggressive schedule. Details are at `Spectrum <https://github.com/hanjq17/Spectrum>`__.

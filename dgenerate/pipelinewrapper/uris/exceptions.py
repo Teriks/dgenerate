@@ -21,7 +21,7 @@
 
 class ModelUriLoadError(Exception):
     """
-    Thrown when model fails to load from a URI for a
+    Thrown when a model fails to load from a URI for a
     reason other than not being found, such as being
     unsupported.
 
@@ -164,7 +164,7 @@ class InvalidPromptUpsamplerUriError(InvalidModelUriError):
     pass
 
 
-class TextEncoderUriLoadError(InvalidModelUriError):
+class TextEncoderUriLoadError(ModelUriLoadError):
     """
     Error loading ``--text-encoder*`` uri
     """

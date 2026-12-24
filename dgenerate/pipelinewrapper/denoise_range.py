@@ -33,6 +33,29 @@ def _is_sdxl_pipeline(pipeline):
     return pipeline.__class__.__name__.startswith('StableDiffusionXL')
 
 
+def _is_kolors_pipeline(pipeline):
+    """Check if a pipeline is a Kolors pipeline."""
+    return pipeline.__class__.__name__.startswith('Kolors')
+
+
+def _use_native_denoise_range(pipeline, start, end, image_is_latents):
+    """Check if the range should be passed as the pipeline's own denoising_start/denoising_end."""
+    if _is_sdxl_pipeline(pipeline):
+        return True
+
+    if not _is_kolors_pipeline(pipeline):
+        return False
+
+    # Not every Kolors pipeline has both arguments. One that lacks an
+    # argument it needs has its scheduler sliced instead.
+    #
+    # Native denoising_start adds no noise to the image, which is only
+    # correct for partially denoised latents.
+    pipeline_class = pipeline.__class__
+    return ((start == 0.0 or (image_is_latents and supports_native_denoising_start(pipeline_class)))
+            and (end == 1.0 or supports_native_denoising_end(pipeline_class)))
+
+
 def _is_sd3_pipeline(pipeline):
     """Check if a pipeline is an SD3 pipeline that uses flow matching."""
     return pipeline.__class__.__name__.startswith('StableDiffusion3')
@@ -300,6 +323,16 @@ def _apply_sigma_based_denoise_range(pipeline, start, end, inference_steps_ref):
     original_scheduler = pipeline.scheduler
     original_set_timesteps = original_scheduler.set_timesteps
     original_progress_bar = getattr(pipeline, 'progress_bar', None)
+    original_prepare_latents = getattr(pipeline, 'prepare_latents', None)
+
+    def modified_prepare_latents(*args, **kwargs):
+        # The pipeline multiplies supplied latents by init_noise_sigma, as it
+        # would unit variance noise. Latents from an earlier range already
+        # have the noise level of this one, so cancel that.
+        bound = inspect.signature(original_prepare_latents).bind(*args, **kwargs)
+        if bound.arguments.get('latents') is not None:
+            bound.arguments['latents'] = bound.arguments['latents'] / original_scheduler.init_noise_sigma
+        return original_prepare_latents(*bound.args, **bound.kwargs)
 
     def modified_set_timesteps(num_inference_steps=None, device=None, **kwargs):
         # Update the reference so progress bar can access it
@@ -346,9 +379,15 @@ def _apply_sigma_based_denoise_range(pipeline, start, end, inference_steps_ref):
         if hasattr(pipeline, 'progress_bar'):
             pipeline.progress_bar = modified_progress_bar
 
+        if start > 0.0 and original_prepare_latents is not None:
+            pipeline.prepare_latents = modified_prepare_latents
+
         yield
     finally:
         original_scheduler.set_timesteps = original_set_timesteps
+
+        if original_prepare_latents is not None:
+            pipeline.prepare_latents = original_prepare_latents
 
         # Restore original progress_bar if it was modified
         if original_progress_bar is not None:
@@ -598,15 +637,19 @@ def supports_native_denoising_start(cls: type):
     return cls in _supports_native_denoising_start
 
 @contextmanager
-def denoise_range(pipeline, start: float | None = 0.0, end: float | None = 1.0):
+def denoise_range(pipeline,
+                  start: float | None = 0.0,
+                  end: float | None = 1.0,
+                  image_is_latents: bool = True):
     """Context manager to temporarily set denoising range for a pipeline.
 
     This allows you to split the denoising process into a specific range, allowing
     for cooperative denoising with multiple pipelines.
 
-    For SDXL pipelines, this transparently uses the native denoising_start/denoising_end
-    parameters and supports ALL schedulers. For other pipelines (SD 1.5, etc.), it falls
-    back to scheduler-specific manipulation that only works with stateless schedulers.
+    For SDXL pipelines, and Kolors pipelines that have them, this transparently uses the
+    native denoising_start/denoising_end parameters and supports ALL schedulers. For other
+    pipelines (SD 1.5, etc.), it falls back to scheduler-specific manipulation that only
+    works with stateless schedulers.
 
     SD 1.5 Supported schedulers (stateless):
 
@@ -618,14 +661,17 @@ def denoise_range(pipeline, start: float | None = 0.0, end: float | None = 1.0):
     * ``DDPMScheduler``
     * ``PNDMScheduler``
 
-    SD3 / Flux.1 / Flux.2 / Qwen-Image / Qwen-Image 2.1 / Krea 2 /
-    Kandinsky 5 Image / Z-Image supported schedulers:
+    SD3 / Flux.1 / Flux.2 / FLUX.3 / Qwen-Image / Qwen-Image 2.1 / Krea 2 /
+    HunyuanImage 2.1 / Kandinsky 5 Image / Z-Image supported schedulers:
 
     * ``FlowMatchEulerDiscreteScheduler`` (flow matching with dedicated support)
 
     :param pipeline: The diffusion pipeline to modify
     :param start: Start point for denoising (0.0 to 1.0)
     :param end: End point for denoising (0.0 to 1.0)
+    :param image_is_latents: Is the ``image`` argument of the call partially denoised latents?
+        A Kolors pipeline given an ordinary image with ``start`` above ``0.0`` has its
+        scheduler sliced, because the native parameter would add no noise to the image.
     """
     if start is None:
         start = 0.0
@@ -638,8 +684,8 @@ def denoise_range(pipeline, start: float | None = 0.0, end: float | None = 1.0):
         yield
         return
 
-    # For SDXL pipelines, use native denoising_start/denoising_end support
-    if _is_sdxl_pipeline(pipeline):
+    # For SDXL and Kolors pipelines, use native denoising_start/denoising_end support
+    if _use_native_denoise_range(pipeline, start, end, image_is_latents):
         pipeline_class = pipeline.__class__
         original_call = pipeline_class.__call__
 

@@ -44,6 +44,34 @@ class _EnvNamespace:
         return os.environ.get(name, '')
 
 
+# A quoted value, a fully quoted assignment, or anything else up to white space.
+# Quotes only count when they enclose the whole value, there are no escape sequences.
+_ENV_ASSIGNMENT = re.compile(
+    r'''(?P<name>[^\s="']+)=(?P<quote>["'])(?P<value>.*?)(?P=quote)(?!\S)'''
+    r'''|(?P<outer_quote>["'])(?P<outer_name>[^\s="']+)=(?P<outer_value>.*?)(?P=outer_quote)(?!\S)'''
+    r'''|(?P<plain>\S+)''', re.DOTALL)
+
+
+def _split_env_assignments(text: str) -> list[tuple[str, str, bool]]:
+    """
+    Split the arguments of the ``\\env`` directive into assignments.
+
+    :param text: Everything to the right of ``\\env``
+    :return: list of (name, value, expand), ``expand`` is ``False`` for a single quoted value,
+        in which environmental variables are not expanded.
+    """
+    assignments = []
+    for match in _ENV_ASSIGNMENT.finditer(text):
+        if match['quote']:
+            assignments.append((match['name'], match['value'], match['quote'] == '"'))
+        elif match['outer_quote']:
+            assignments.append((match['outer_name'], match['outer_value'], match['outer_quote'] == '"'))
+        else:
+            name, _, value = match['plain'].partition('=')
+            assignments.append((name, value, True))
+    return assignments
+
+
 class BatchProcessError(Exception):
     """
     Thrown by :py:meth:`.BatchProcessor.run_file` and :py:meth:`.BatchProcessor.run_string`
@@ -146,7 +174,7 @@ class BatchProcessor:
     """
     If ``True``, disables the use of all directives, including the built-in ones.
     
-    This also disable template continuations, (lines starting with "{") which are a form of directive.
+    This also disables template continuations, (lines starting with "{") which are a form of directive.
     """
 
     def __init__(self,
@@ -170,7 +198,7 @@ class BatchProcessor:
         :param template_variables: Live template variables, the initial environment, this dictionary will be
             modified during runtime.
         :param reserved_template_variables: These template variable names cannot be set with the
-            ``\\set`` or ``\\setp`` directive, or un-defined with the ``\\unset`` directive.
+            ``\\set``, ``\\sete``, or ``\\setp`` directive, or un-defined with the ``\\unset`` directive.
         :param template_functions: Functions available to Jinja2
         :param directives: batch processing directive handlers, for: ``\\directives``. This is a dictionary
             of names to functions which accept a single parameter, a list of directive arguments, and return
@@ -183,7 +211,7 @@ class BatchProcessor:
             runs, and not just for invocations. Passing ``-v/--verbose`` also enables printing stack traces for all
             unhandled directive exceptions to ``stderr``.
         :param disable_directives: If ``True``, disables the use of all directives, including the built-in ones.
-            This also disable template continuations, (lines starting with "{") which are a form of directive.
+            This also disables template continuations, (lines starting with "{") which are a form of directive.
         """
 
         self._template_functions = None
@@ -237,7 +265,9 @@ class BatchProcessor:
 
         return {
             'env': 'Sets environmental variables, example: \\env VAR_1=value VAR_2=value. '
-                   'Using without arguments will print the current environment. Indirect '
+                   'Quote a value that contains spaces, example: \\env VAR="value with spaces". '
+                   'Backslashes are always literal, and environmental variables are not expanded '
+                   'inside single quotes. Using without arguments will print the current environment. Indirect '
                    'expansion is allowed, for example: \\env %VAR_NAME%=value, or '
                    '\\env {{ var_name }}=value',
             'set': 'Sets a template variable, accepts two arguments, the variable name and the value. '
@@ -260,7 +290,7 @@ class BatchProcessor:
                     'are also available, EG: \\setp working_dir cwd(). Python unary and binary expression '
                     'operators, python list slicing, and comprehensions are supported. '
                     'This functionality is provided by the asteval package.',
-            'unset': 'Undefines a template variable previously set with \\set or \\setp, accepts one argument, '
+            'unset': 'Undefines a template variable previously set with \\set, \\sete, or \\setp, accepts one argument, '
                      'the variable name. The variable name may be an identifier or a template / environmental '
                      'variable that expands to an identifier. Attempting to unset a reserved variable such as those '
                      'pre-defined by dgenerate will result in an error.',
@@ -627,18 +657,19 @@ class BatchProcessor:
         """Handle the \\env directive."""
         directive_args = line.split(None, 1)
         if len(directive_args) == 2:
-            opts = self.render_template(directive_args[1]).split()
-            for opt in opts:
-                assignment = opt.split('=', 1)
-                value = self.expand_vars(self.render_template(assignment[1])) if len(assignment) > 1 else ''
+            for name, value, expand in _split_env_assignments(self.render_template(directive_args[1])):
+                name = self.expand_vars(name)
+                value = self.render_template(value)
+                if expand:
+                    value = self.expand_vars(value)
                 try:
-                    os.environ[assignment[0]] = value
+                    os.environ[name] = value
                 except ValueError as e:
-                    if not assignment[0].strip():
+                    if not name.strip():
                         raise BatchProcessError(
                             f'Environmental variable name expanded to nothing!') from e
                     raise BatchProcessError(
-                        f'Illegal environmental variable name value: {assignment[0]}') from e
+                        f'Illegal environmental variable name value: {name}') from e
         elif line != '\\env':
             raise BatchProcessError(f'Unknown directive "{line}".')
         else:

@@ -5,6 +5,13 @@
 # selects krea/Krea-2-Turbo for the text encoder and VAE.
 # https://civitai.com/models/2726029/krea-2-turbo-official-comfy-org-checkpoints-krea2
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 \set civit_ai_token %CIVIT_AI_TOKEN%
 
 {% if not civit_ai_token.strip() %}

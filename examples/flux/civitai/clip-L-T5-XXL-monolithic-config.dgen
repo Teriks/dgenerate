@@ -16,7 +16,7 @@
 {% endif %}
 
 # Loading flux checkpoints from CivitAI becomes tricky because you need to provide
-# The recommended text encoder models and the VAE manually for it to be able
+# the recommended text encoder models and the VAE manually for it to be able
 # to load the pipeline correctly when using safetensors checkpoints.
 
 
@@ -47,7 +47,7 @@
 # this can also be a URL to an arbitrary model such as a model on CivitAI if needed
 
 # These are slower to load without sharding due to IO bottlenecking, but some models on CivitAI
-# provide their own clip-l, or possible t5-xxl checkpoint in this format, this is how
+# provide their own clip-l, or possibly t5-xxl checkpoint in this format, this is how
 # you would load those
 
 \set model https://civitai.com/api/download/models/992642?type=Model&format=SafeTensor&size=full&fp=bf16

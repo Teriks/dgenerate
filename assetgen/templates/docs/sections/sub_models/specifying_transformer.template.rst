@@ -3,9 +3,10 @@
 Specifying a Transformer (SD3, Flux, and later flow models)
 ===========================================================
 
-Stable Diffusion 3, Flux, Flux.2, Z-Image, Qwen-Image, Krea 2, Kandinsky 5,
-Hunyuan-DiT, and HunyuanImage 2.1 do not use a UNet.
-They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do too; see `Video Generation`_.
+Stable Diffusion 3, Flux, Flux.2, Flux.3, Z-Image, Qwen-Image, Krea 2, Kandinsky 5,
+Hunyuan-DiT, HunyuanImage 2.1, and MiniMax-H3-Image do not use a UNet.
+They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, Motif, Kandinsky 6,
+and MiniMax-H3 do too; see `Video Generation`_.
 
 ``--transformer`` is supported for these model types:
 
@@ -16,6 +17,7 @@ They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do to
     * ``--model-type flux-kontext``
     * ``--model-type flux2``
     * ``--model-type flux2-klein-kv``
+    * ``--model-type flux3``
     * ``--model-type z-image``
     * ``--model-type z-image-omni``
     * ``--model-type qwen-image``
@@ -25,9 +27,12 @@ They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do to
     * ``--model-type krea2``
     * ``--model-type kandinsky5-image``
     * ``--model-type kandinsky5-video``
+    * ``--model-type kandinsky6-video``
     * ``--model-type hydit``
     * ``--model-type hyimage-21``
     * ``--model-type hyimage-21-refiner``
+    * ``--model-type minimax-h3-image``
+    * ``--model-type minimax-h3-video``
     * ``--model-type ltx2``
     * ``--model-type ltx-video``
     * ``--model-type wan``
@@ -40,11 +45,12 @@ They use a Transformer in its place. LTX, Wan, HunyuanVideo 1.5, and Motif do to
 
 A specific transformer model can be specified using the ``--transformer`` argument.
 
-This argument is nearly identical to ``--unet``, however it can support single file loads
-from safetensors files or huggingface blob links if desired.
+This argument is nearly identical to ``--unet``. It accepts a huggingface repository, a folder on disk,
+a single file, or a huggingface blob link.
 
-In addition to the arguments that ``--unet`` supports, ``--transformer`` supports the ``quantizer``
-URI argument for enabling a quantization backend using the same URI syntax as ``--quantizer``.
+It takes the same URI arguments as ``--unet``. The ``quantizer`` URI argument enables a quantization
+backend for the transformer, using the same URI syntax as ``--quantizer``. It cannot be used with a
+single file.
 
 SD3 Example:
 

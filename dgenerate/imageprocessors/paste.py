@@ -36,16 +36,17 @@ class PasteProcessor(_imageprocessor.ImageProcessor):
     Paste an image on top of the incoming image at a specified position.
     
     The "image" argument specifies the path to the image file to paste,
-    this may be path on disk or a URL link to an image file.
+    this may be a path on disk or a URL link to an image file.
 
     The "image-processors" argument allows you to pre-process "image" with an
-    arbitrary image processor chain. This arguments value must be quoted
+    arbitrary image processor chain. This argument's value must be quoted
     (single or double string quotes) if you intend to supply arguments to
     the processors in the chain. The pixel alignment of this processor
     chain defaults to 1, meaning no forced alignment will occur, you can
     force alignment using the "resize" image processor if desired.
     
-    The "position" argument specifies where to paste the image. It can be:
+    The "position" argument specifies where to paste the image. If not specified, the image
+    is pasted at the top-left corner (0x0). It can be:
 
     NOWRAP!
     - "LEFTxTOP" format (e.g., "100x50") to specify the top-left coordinate
@@ -61,7 +62,7 @@ class PasteProcessor(_imageprocessor.ImageProcessor):
 
     NOWRAP!
     - "r" or "rect" or "rectangle" (default): Rectangular feathering from edges
-    - "c" or "circle" or "ellipse": Elliptical feathering from center
+    - "c" or "circle" or "ellipse": Circular feathering from center
 
     Only used when "feather" is specified.
     
@@ -75,7 +76,7 @@ class PasteProcessor(_imageprocessor.ImageProcessor):
     The "mask-processors" argument allows you to pre-process the "mask" argument with an
     arbitrary image processor chain. For example: invert, gaussian-blur, etc. This
     cannot be used in "feather" mode on the auto generated feather mask, only on
-    user supplied masks. This arguments value must be quoted (single or double string quotes)
+    user supplied masks. This argument's value must be quoted (single or double string quotes)
     if you intend to supply arguments to the processors in the chain. The pixel alignment
     of this processor chain defaults to 1, meaning no forced alignment will occur, you
     can force alignment using the "resize" image processor if desired.
@@ -83,20 +84,19 @@ class PasteProcessor(_imageprocessor.ImageProcessor):
     The "position-mask" argument allows you to specify a mask image, which will have
     its white area bounds detected to determine the value of "position" for pasting.
     A bounding box will be determined by looking at the image and finding the extents
-    of the white pixels in the mask.  If you specify an image, the "position" argument
+    of the white pixels in the mask. If you specify a position mask, the "position" argument
     will be ignored. This mask will always be resized to the size of the background
     image, which may be the processed image or the "image" argument depending on
     the value of "reverse".
 
     The "position-mask-padding" argument allows you to specify a padding value for the
     bounding box detection on "position-mask", this allows you to add positive or negative
-    padding the detected mask bounding box. This value should be a single integer (uniform),
-    or WIDTHxHEIGHT (horizontal and vertical padding), or (LEFTxTOPxRIGHTxBOTTOM)
+    padding to the detected mask bounding box. This value should be a single integer (uniform),
+    or WIDTHxHEIGHT (horizontal and vertical padding), or LEFTxTOPxRIGHTxBOTTOM.
 
     The "position-mask-processors" argument allows you to pre-process the "position-mask" argument
-    with an arbitrary image processor chain. For example: invert, gaussian-blur, etc. This
-    cannot be used in "feather" mode on the auto generated feather mask, only on
-    user supplied masks. This arguments value must be quoted (single or double string quotes)
+    with an arbitrary image processor chain. For example: invert, gaussian-blur, etc.
+    This argument's value must be quoted (single or double string quotes)
     if you intend to supply arguments to the processors in the chain. The pixel alignment
     of this processor chain defaults to 1, meaning no forced alignment will occur, you
     can force alignment using the "resize" image processor if desired.

@@ -250,7 +250,7 @@ class LoRAUri:
         return _a.get_raw_help_text('--loras')
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -295,8 +295,8 @@ class LoRAUri:
         """
         Pipeline component that receives this LoRA.
 
-        ``transformer_2`` is the Wan 2.2 low-noise expert. ``None`` loads the
-        primary transformer.
+        ``transformer_2`` is the Wan 2.2 low-noise expert. ``None`` uses the
+        pipeline's default target, which is the primary transformer for Wan 2.2.
         """
         return self._component
 

@@ -146,7 +146,7 @@ def upscale_prompts(
     :param default_upscaler_uri: The default upscaler plugin URI, or a list of URIs (chain upscalers together sequentially)
     :param device: Execution device for upscalers that can utilize hardware acceleration
     :param local_files_only: Should all prompt upscalers involved avoid downloading
-        files only check the cache or locally specified files?
+        files and only check the cache or locally specified files?
     :param auth_token: Hugging Face token for model downloads.
     :return: Altered prompts list
     """

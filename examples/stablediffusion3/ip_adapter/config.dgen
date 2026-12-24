@@ -23,7 +23,7 @@
 # Quantization is also an option with reduced quality
 
 stabilityai/stable-diffusion-3.5-large
---model-type sd3 {{ auth_token }}
+--model-type sd3
 --dtype float16
 --model-sequential-offload
 --inference-steps 30

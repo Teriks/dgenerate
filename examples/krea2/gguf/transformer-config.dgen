@@ -3,6 +3,13 @@
 
 # Krea 2 Raw GGUF transformer from the public Krea-2 GGUF repository.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 krea/Krea-2-Raw
 --model-type krea2
 --transformer "https://huggingface.co/realrebelai/KREA-2_GGUFs/blob/main/BASE/Krea-2-Base-Q4_K_M.gguf"

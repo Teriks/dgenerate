@@ -3,6 +3,13 @@
 
 # This LoRA is documented for Krea 2 Turbo and uses the trigger phrase below.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 krea/Krea-2-Turbo
 --model-type krea2
 --loras krea/Krea-2-LoRA-sunsetblur;weight-name=sunsetblur.safetensors;scale=1.0

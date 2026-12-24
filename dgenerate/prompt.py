@@ -35,7 +35,7 @@ import dgenerate.types as _types
 
 class PromptEmbeddedArgumentError(Exception):
     """
-    Error involving a prompt embedded argument other than ``weighter``
+    Error involving a prompt embedded argument, including ``weighter`` and ``upscaler``.
     """
     pass
 
@@ -57,7 +57,7 @@ class Prompt:
         :param negative: negative prompt component.
         :param delimiter: delimiter for stringification.
         :param weighter: ``--prompt-weighter`` plugin URI.
-        :param upscaler: ``--prompt-upscaler`` plugin URI.
+        :param upscaler: ``--prompt-upscaler`` plugin URI, or a list of URIs to chain together.
         :param embedded_args: embedded prompt arguments parsed from ``<argument: value_text>``.
         """
 
@@ -145,6 +145,7 @@ class Prompt:
     def upscaler(self) -> _types.OptionalUriOrUris:
         """
         Embedded prompt upscaler URI argument for this prompt if any.
+        This is a list of URIs when more than one was specified.
         """
         return self._upscaler
 
@@ -395,7 +396,7 @@ class Prompt:
 
         :raise ValueError: if value is ``None``
 
-        :return: :py:class:`.Prompt` (returns self)
+        :return: :py:class:`.Prompt`
         """
         if value is None:
             raise ValueError('Input string may not be None.')

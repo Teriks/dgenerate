@@ -1,7 +1,7 @@
 #! /usr/bin/env dgenerate --file
 #! dgenerate 6.0.0
 
-# Animate the example portrait from the first frame.
+# Animate the example horse photo from the first frame.
 
 hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_i2v
 --model-type hyvideo-15
@@ -16,4 +16,4 @@ hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_i2v
 --gen-seeds 1
 --output-path hyvideo-15-i2v
 --output-size 848x480
---prompts "The kite lifts and drifts gently across the sky as the grass moves in the breeze"
+--prompts "The horse turns its head and swishes its tail as the grass moves in the breeze and the clouds drift across the sky"

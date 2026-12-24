@@ -12,12 +12,12 @@ Some possible definitions for inpainting are:
     * ``--image-seeds "my-image-seed.png;my-mask-image.png"``
     * ``--image-seeds "my-image-seed.png;mask=my-mask-image.png"``
 
-The format is your image seed and mask image separated by ``;``, optionally ``mask`` can be named argument.
+The format is your image seed and mask image separated by ``;``, optionally ``mask`` can be a named argument.
 The alternate syntax is for disambiguation when performing img2img or inpainting operations while `Specifying ControlNets`_
 or other operations where keyword arguments might be necessary for disambiguation such as per image seed `Animation Slicing`_,
 and the specification of the image from a previous Deep Floyd stage using the ``floyd`` argument.
 
-Mask images can be downloaded from URL's just like any other resource mentioned in an ``--image-seeds`` definition,
+Mask images can be downloaded from URLs just like any other resource mentioned in an ``--image-seeds`` definition,
 however for this example files on disk are used for brevity.
 
 You can download them here:

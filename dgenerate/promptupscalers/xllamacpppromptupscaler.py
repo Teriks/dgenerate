@@ -129,7 +129,8 @@ class XllamaCppPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptu
 
     The "mmproj" argument is a path or URL to the GGUF multimodal projector
     for "model". A URL is downloaded. A file name is not looked up beside
-    "model" or in its repository. It is required when "image" is set.
+    "model" or in its repository. It is required when "image" is set, and
+    cannot be used without "image".
 
     The "image" argument is a path or URL to an image. The image is attached
     to every prompt sent to the model, and the prompt text is the instruction,
@@ -183,8 +184,10 @@ class XllamaCppPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptu
     The "smart-truncate" argument removes an incomplete trailing sentence
     using spaCy.
 
-    The "cleanup-config" argument is a .json, .toml, or .yaml
-    file of extra substitutions applied to the model output.
+    The "cleanup-config" argument is a .json, .toml, or .yaml file of
+    pattern substitutions or python functions to run on the model output.
+    It overrides the built-in cleanup, excluding "smart-truncate" which
+    occurs before your configuration.
     """
 
     NAMES = ['llama']

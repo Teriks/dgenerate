@@ -343,7 +343,7 @@ class TestAssistantCheck(unittest.TestCase):
             '--model-type flux --dtype bfloat16',
             '--transformer path/to/flux1-dev-Q4_K_S.gguf',
             '--model-cpu-offload',
-            '--quantizer bnb;bits=4 --quantizer-map text_encoder',
+            '--quantizer bnb;bits=4 --quantizer-map text_encoder_2',
             '--prompts "a fox"',
         ))
         self.assertTrue(report['ok'], report['errors'])

@@ -19,7 +19,10 @@ class TestXllamaCppIndex(unittest.TestCase):
             xllamacpp_index_url('Windows', cuda=(13, 2), has_nvidia=True).endswith('/cu132')
         )
         self.assertTrue(
-            xllamacpp_index_url('Windows', cuda=(13, 0), has_nvidia=True).endswith('/cu130')
+            xllamacpp_index_url('Windows', cuda=(13, 0), has_nvidia=True).endswith('/cu128')
+        )
+        self.assertTrue(
+            xllamacpp_index_url('Linux', cuda=(13, 1), has_nvidia=True).endswith('/cu128')
         )
         self.assertTrue(
             xllamacpp_index_url('Linux', cuda=(12, 8), has_nvidia=True).endswith('/cu128')

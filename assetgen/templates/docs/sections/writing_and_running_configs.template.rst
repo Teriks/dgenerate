@@ -39,8 +39,8 @@ A few loads are left out of the component caches and stay with the pipeline:
 ``\save_modules`` and ``\use_modules`` can hand one of those modules to the next
 invocation when it was left out of its component cache.
 
-A number of things effect cache hit or miss upon a dgenerate invocation, extensive information
-regarding runtime caching behavior of a pipelines and other models can be observed using ``-v/--verbose``
+A number of things affect cache hit or miss upon a dgenerate invocation, extensive information
+regarding the runtime caching behavior of pipelines and other models can be observed using ``-v/--verbose``
 
 When loading multiple different models be aware that they will all be retained in CPU side memory for
 the duration of program execution, unless all models are flushed using the ``\clear_object_cache``
@@ -132,13 +132,14 @@ the ``\setp`` directive, some of these include:
 There are template variables for prompts, containing the previous prompt values:
 
 * ``{{ last_prompts }}`` (List of prompt objects with the un-quoted attributes 'positive' and 'negative')
-* ``{{ last_sdxl_second_prompts }}``
+* ``{{ last_second_prompts }}``
+* ``{{ last_third_prompts }}``
 * ``{{ last_second_model_prompts }}``
 * ``{{ last_second_model_second_prompts }}``
 
-To receive information about Jinja2 template variables that are set after a dgenerate invocation.
-You can use the ``\templates_help`` directive which is similar to the ``--templates-help`` option
-except it will print out all the template variables assigned values instead of just their
+To receive information about Jinja2 template variables that are set after a dgenerate invocation,
+you can use the ``\templates_help`` directive which is similar to the ``--templates-help`` option
+except it will also print the value assigned to each template variable instead of just the
 names and types. This is useful for figuring out the values of template variables set after
 a dgenerate invocation in a config file for debugging purposes. You can specify one or
 more template variable names as arguments to ``\templates_help`` to receive help for only
@@ -218,9 +219,9 @@ used to undefine template variables.
 All three of the assignment directives have unique behavior.
 
 The ``\set`` directive sets a value with templating and environmental variable expansion applied to it,
-and nothing else aside from the value being striped of leading and trailing whitespace. The value that is
-set to the template variables is essentially the text that you supply as the value, as is. Or the text that
-the templates or environment variables in the value expand to, unmodified or parsed in any way.
+and nothing else aside from the value being stripped of leading and trailing whitespace. The value that is
+set to the template variable is essentially the text that you supply as the value, as is. Or the text that
+the templates or environment variables in the value expand to, without being modified or parsed in any way.
 
 This is for assigning literal text values to a template variable.
 
@@ -228,7 +229,7 @@ This is for assigning literal text values to a template variable.
 
 The ``\sete`` directive can be used to assign the result of shell parsing and expansion to a
 template variable, the value provided will be shell parsed into tokens as if it were a line of
-dgenerate config. This is useful because you can use the config languages built in shell globbing
+dgenerate config. This is useful because you can use the config language's built in shell globbing
 feature to assign template variables.
 
 @EXAMPLE[@PROJECT_DIR/examples/config_syntax/sete-directive-config.dgen]
@@ -258,11 +259,11 @@ Indirect expansion is allowed just like with ``\set``, ``\sete``, and ``\setp``.
 Globbing and path manipulation
 ------------------------------
 
-The entirety of pythons builtin ``glob`` and ``os.path`` module are also accessible during templating, you
-can glob directories using functions from the glob module, you can also glob directory's using shell
+The entirety of Python's builtin ``glob`` and ``os.path`` modules are also accessible during templating, you
+can glob directories using functions from the glob module, you can also glob directories using shell
 globbing.
 
-The glob modules is set to the ``glob`` template variable, and the ``os`` module is set to the
+The glob module is set to the ``glob`` template variable, and the ``os`` module is set to the
 ``os`` template variable, giving you access to ``os.path`` among other things.
 
 @EXAMPLE[@PROJECT_DIR/examples/config_syntax/globbing-config.dgen]
@@ -271,10 +272,10 @@ The glob modules is set to the ``glob`` template variable, and the ``os`` module
 Importing arbitrary python modules
 ----------------------------------
 
-You can use the ``\import`` function to import arbitrary python modules, this supports
+You can use the ``\import`` directive to import arbitrary python modules, this supports
 the ``as`` syntax as well.
 
-In addition ``import_module`` function can be used with ``\setp`` to import the module
+In addition the ``import_module`` function can be used with ``\setp`` to import the module
 as well, and can also be directly used inside a template.
 
 .. code-block:: jinja
@@ -358,7 +359,7 @@ similar to the behavior of ``\set``
     \print {{ header }} ${PATH}
     \print {{ header }} %PATH%
 
-The ``\echo`` directive performs shell expansion into tokens before printing, like ``\sete``,
+The ``\echo`` directive performs shell expansion into tokens before printing, like ``\sete``.
 This can be useful for debugging / displaying the results of a shell expansion.
 
 .. code-block:: jinja
@@ -417,8 +418,9 @@ The \\exec directive
 --------------------
 
 The ``\exec`` directive can be used to run native system commands and supports bash
-pipe and file redirection syntax in a platform independent manner. All file
-redirection operators supported by bash are supported. This can be useful
+pipe and file redirection syntax in a platform independent manner. The supported
+redirection operators are ``<``, ``>``, ``1>``, ``2>``, ``&>``, ``>>``, ``1>>``,
+``2>>``, ``&>>``, ``2>&1``, and ``1>&2``. This can be useful
 for running other image processing utilities as subprocesses from within a
 config script.
 
@@ -468,7 +470,9 @@ This directive can be used to download a file and assign its
 downloaded path to a template variable.
 
 Files can either be inserted into dgenerate's web cache or
-downloaded to a specific directory or absolute path.
+downloaded to a specific directory or path. A Hugging Face
+model ``/blob/`` or ``/resolve/`` link with no output path is
+stored in the Hugging Face cache instead of the web cache.
 
 This directive is designed with using cached files in mind,
 so it will reuse existing files by default when downloading
@@ -481,9 +485,9 @@ expires after 12 hours. You can change this in the section `File Cache Control`_
 
 This directive is primarily intended to download models and or other
 binary file formats such as images and will raise an error if it encounters
-a text mimetype. This  behavior can be overridden with the ``-t/--text`` argument.
+a text mimetype. This behavior can be overridden with the ``-t/--text`` argument.
 
-Be weary that if you have a long-running loop in your config using
+Be wary that if you have a long-running loop in your config using
 a top level jinja template, which refers to your template variable,
 cache expiry may invalidate the file stored in your variable.
 
@@ -523,7 +527,7 @@ as a template function. See: `The download() template function`_
     \download path https://modelhost.com/somemodel.safetensors -o models/
 
 
-    # download a model into the web cache an overwrite any cached model using -x
+    # download a model into the web cache and overwrite any cached model using -x
 
     \download path https://modelhost.com/somemodel.safetensors -x
 
@@ -631,7 +635,7 @@ Redirection in Windows CMD:
     dgenerate < my-config.dgen
 
 
-Piping Windows Powershell:
+Piping in Windows Powershell:
 
 .. code-block:: powershell
 
@@ -642,7 +646,7 @@ Config argument injection
 -------------------------
 
 You can inject arguments into every dgenerate invocation of a batch processing
-configuration by simply specifying them. The arguments will added to the end
+configuration by simply specifying them. The arguments will be added to the end
 of the argument specification of every dgenerate invocation.
 
 .. code-block:: bash
@@ -672,8 +676,8 @@ On Windows Powershell:
 
 If you need arguments injected from the command line within the config for
 some other purpose such as for using with the ``\image_process`` directive
-which does not automatically recieve injected arguments, use the
-``injected_args``  and related ``injected_*`` template variables.
+which does not automatically receive injected arguments, use the
+``injected_args`` and related ``injected_*`` template variables.
 
 .. code-block:: jinja
 
@@ -797,7 +801,7 @@ Example configuration file using CLI-set variables:
     {% endif %}
 
     {% if prompt is not defined %}
-        \set prompt "a beautiful landscape"
+        \set prompt a beautiful landscape
     {% endif %}
 
     {% if steps is not defined %}

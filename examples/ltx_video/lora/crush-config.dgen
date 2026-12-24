@@ -4,13 +4,6 @@
 # LTX-Video (2B) with a normal LoRA from --loras. This LoRA was trained on
 # hydraulic press clips, its trigger word is PIKA_CRUSH. scale= is its weight.
 
-\set token %HF_TOKEN%
-
-{% if not token.strip() and not '--auth-token' in injected_args %}
-    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
-    \exit
-{% endif %}
-
 Lightricks/LTX-Video
 --model-type ltx-video
 --dtype bfloat16

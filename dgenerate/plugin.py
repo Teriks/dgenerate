@@ -120,6 +120,11 @@ class PluginArg:
             return value
 
         base_type = self.base_type
+
+        # for a string argument, None is ordinary text
+        if value == 'None' and self.is_hinted_optional and base_type in (int, float, bool):
+            return None
+
         try:
             if not _types.is_typing_hint(base_type) or base_type is typing.Any:
                 if base_type is bool:
@@ -237,7 +242,7 @@ class Plugin:
 
     def argument_error(self, msg: str):
         """
-        Return an constructed exception that is suitable for raising
+        Return a constructed exception that is suitable for raising
         as an argument error for this plugin.
 
         Example: ``raise self.argument_error('oops!')``
@@ -355,7 +360,7 @@ class Plugin:
         :param loaded_by_name: The name used to load the plugin.
             Required arguments may vary by name used to load.
 
-        :return: list of argument names
+        :return: list of argument descriptors, :py:class:`.PluginArg`
         """
         return [a for a in
                 cls.get_accepted_args(loaded_by_name) if not a.have_default]
@@ -363,12 +368,12 @@ class Plugin:
     @classmethod
     def get_default_args(cls, loaded_by_name: str) -> list[PluginArg]:
         """
-        Get the names and values of arguments for this plugin that possess default values.
+        Get a list of arguments for this plugin class that possess default values.
 
         :param loaded_by_name: The name used to load the plugin.
             Default arguments may vary by name used to load.
 
-        :return: list of arguments with default value: (name, value)
+        :return: list of argument descriptors, :py:class:`.PluginArg`
         """
         return [a for a in
                 cls.get_accepted_args(loaded_by_name) if a.have_default]
@@ -493,11 +498,11 @@ class Plugin:
     def get_option_args(cls, loaded_by_name: str) -> dict[str, list]:
         """
         Get argument names that have an associated
-        list of option valid values. i.e. ``OPTION_ARGS``.
+        list of valid option values. i.e. ``OPTION_ARGS``.
 
         This returns metadata provided by the plugin about
         specific arguments which accept a limited set of
-        values, such as shape names like ``circle`` or ``rectangle```
+        values, such as shape names like ``circle`` or ``rectangle``
         etc.
 
         ``OPTION_ARGS`` should be in the form of a dict,
@@ -529,7 +534,7 @@ class Plugin:
         :param loaded_by_name: The name used to load the plugin.
             Argument signature may vary by name used to load.
 
-        :return: options argument names
+        :return: dict of argument name to list of valid values
         """
         args_option = dict()
 
@@ -554,7 +559,7 @@ class Plugin:
     def get_file_args(cls, loaded_by_name: str) -> dict[str, dict[str, typing.Any]]:
         """
         Get argument names that have an associated
-        list of option valid file types. i.e. ``FILE_ARGS``.
+        list of valid file types. i.e. ``FILE_ARGS``.
 
         This returns metadata provided by the plugin about
         specific arguments which accept a limited set of
@@ -565,9 +570,11 @@ class Plugin:
 
         .. code-block:: python
 
+            # accepts input files, use "out" for output files
+
             FILE_ARGS = {
                 "model": {
-                    "mode": "in/out"
+                    "mode": "in",
                     "filetypes": [('Model', ['*.safetensors', '*.pt'])]
                 }
             }
@@ -584,7 +591,7 @@ class Plugin:
 
             FILE_ARGS = {
                 "model": {
-                    "mode": ["in", "dir"]
+                    "mode": ["in", "dir"],
                     "filetypes": [('Model', ['*.safetensors', '*.pt'])]
                 }
             }
@@ -594,7 +601,7 @@ class Plugin:
 
             FILE_ARGS = {
                 "model": {
-                    "mode": ["out", "dir"]
+                    "mode": ["out", "dir"],
                     "filetypes": [('Model', ['*.safetensors', '*.pt'])]
                 }
             }
@@ -609,7 +616,7 @@ class Plugin:
             FILE_ARGS = {
                 "plugin_name": {
                     "model": {
-                        "mode": "in/out"
+                        "mode": "in",
                         "filetypes": [('Model', ['*.safetensors', '*.pt'])]
                     }
                 }
@@ -620,7 +627,7 @@ class Plugin:
         :param loaded_by_name: The name used to load the plugin.
             Argument signature may vary by name used to load.
 
-        :return: options argument names
+        :return: dict of argument name to file argument descriptor
         """
         args_file = dict()
 
@@ -902,7 +909,7 @@ This should be updated with :py:func:`import_plugins`
 
 def import_plugins(paths: collections.abc.Iterable[str]):
     """
-    Set plugin paths that will be considered by all plugin loader instances.
+    Add plugin paths that will be considered by all plugin loader instances.
 
     :param paths: environment modules, python script paths, directory paths
     """
@@ -1143,10 +1150,10 @@ class PluginLoader:
 
     def load(self, uri: _types.Uri, **kwargs) -> Plugin:
         """
-        Load an plugin using a URI string containing its name and arguments.
+        Load a plugin using a URI string containing its name and arguments.
 
         :param uri: The URI string
-        :param kwargs: default argument values, will be override by arguments specified in the URI
+        :param kwargs: default argument values, will be overridden by arguments specified in the URI
 
         :raises ValueError: If uri is ``None``
         :raises RuntimeError: If a plugin is discovered to be using a reserved argument name upon loading it.

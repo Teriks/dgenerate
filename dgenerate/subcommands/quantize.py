@@ -201,13 +201,16 @@ class QuantizeSubCommand(_subcommand.SubCommand):
     that has weights is quantized. --weight-name selects one file in that
     folder, such as model.fp16.safetensors.
 
-    Tensor names stay as that component stored them, unless --comfy is set. --comfy
-    writes the names ComfyUI and ComfyUI-GGUF load, for FLUX.1, SD3, Wan,
-    Qwen-Image 2.1, Z-Image, and MiniMax-H3 video and image safetensors, and
+    Tensor names stay as that component stored them, unless --comfy or --llama is
+    set. --comfy writes the names ComfyUI and ComfyUI-GGUF load, for FLUX.1, SD1,
+    SDXL, SD3, Wan, Qwen-Image, MiniMax-H3 video and image, and LTX-Video, and
     the GGUF text encoders T5, UMT5, Llama 3 / Mistral, Qwen2, Qwen3, and Gemma 3.
+    FLUX.2, FLUX.3, Z-Image, LTX-2, Krea 2, Hunyuan-DiT, HunyuanVideo 1.5,
+    HunyuanImage 2.1, Kandinsky 5, and Stable Cascade are safetensors only.
+    --comfy files are named like transformer-Q4_K-comfy.gguf. --llama writes
+    llama.cpp names for a text encoder.
     T5Gemma2 (Motif Video) is written without --comfy or --llama, so the vision
     tower stays in the file under Hugging Face names.
-    Those files are named like transformer-Q4_K-comfy.gguf.
 
     MiniMax-H3 video: ``--subfolders transformer`` is text and keyframes,
     ``transformer_ref`` is references, and ``text_encoder`` is Qwen3-VL.
@@ -262,10 +265,10 @@ class QuantizeSubCommand(_subcommand.SubCommand):
         naming.add_argument(
             '--comfy', action='store_true',
             help='Write ComfyUI tensor names, so ComfyUI and ComfyUI-GGUF can load the files. '
-                 'Diffusion models: FLUX.1, SD1, SDXL, SD3, Wan, Qwen-Image, and MiniMax-H3 '
+                 'Diffusion models: FLUX.1, SD1, SDXL, SD3, Wan, Qwen-Image, MiniMax-H3 '
                  'video and image, and LTX-Video. '
                  'FLUX.2, FLUX.3, Z-Image, LTX-2, Krea 2, Hunyuan-DiT, HunyuanVideo 1.5, '
-                 'HunyuanImage 2.1, Kandinsky 5, and Stable Cascade are safetensors, because '
+                 'HunyuanImage 2.1, Kandinsky 5, and Stable Cascade are safetensors only, because '
                  'ComfyUI-GGUF has no architecture for them. MiniMax-H3 video uses '
                  '--subfolders transformer (text and keyframes) or transformer_ref '
                  '(references). MiniMax-H3-Image transformer is already Comfy names; '

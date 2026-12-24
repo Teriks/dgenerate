@@ -25,8 +25,8 @@ import dgenerate.subcommands.subcommand as _subcommand
 
 class ImageProcessSubCommand(_subcommand.SubCommand):
     """
-    Allows for using the \\image_process config directive from the command line, any therefore
-    and image preprocessor implemented by dgenerate or a plugin directly from the command line.
+    Allows for using the \\image_process config directive from the command line, and therefore
+    any image processor implemented by dgenerate or a plugin directly from the command line.
 
     Examples:
 

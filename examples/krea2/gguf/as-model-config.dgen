@@ -6,6 +6,13 @@
 # "turbo" uses krea/Krea-2-Turbo. transformer-config.dgen is the repository plus
 # --transformer form.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 https://huggingface.co/realrebelai/KREA-2_GGUFs/blob/main/BASE/Krea-2-Base-Q4_K_M.gguf
 --model-type krea2
 --dtype bfloat16

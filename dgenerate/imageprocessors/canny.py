@@ -35,23 +35,22 @@ class CannyEdgeDetectProcessor(_imageprocessor.ImageProcessor):
     Process the input image with the Canny edge detection algorithm.
     
     The "lower" argument indicates the lower threshold value for the algorithm, and the "upper"
-    argument indicates the upper threshold. "aperture-size" is the size of Sobel kernel used for find image gradients,
+    argument indicates the upper threshold. "aperture-size" is the size of the Sobel kernel used to find image gradients,
     it must be an odd integer from 3 to 7. "L2-gradient" specifies the equation for finding gradient magnitude,
     if True a more accurate equation is used. See: https://docs.opencv.org/3.4/da/d22/tutorial_py_canny.html.
 
     If "blur" is true, apply a 3x3 gaussian blur before processing. If "gray" is true, convert the image to the cv2
-    "GRAY" format before processing, which does not happen automatically unless you are using a "threshold_algo" value,
+    "GRAY" format before processing, which does not happen automatically unless you are using a "threshold-algo" value,
     OpenCV is capable of edge detection on colored images, however you may find better results by converting to its
     internal grayscale format before processing, or you may not, it depends.
 
-    If "threshold_algo" is one of ("otsu", "triangle", "median") try to calculate the lower and upper threshold
-    automatically using cv2.threshold or cv2.median in the case of "median". "sigma" scales the range of the automatic
-    threshold calculation done when a value for "threshold_algo" is selected. "pre-resize" is a boolean value determining
-    if the processing should take place before or after the image is resized by dgenerate.
+    If "threshold-algo" is one of ("otsu", "triangle", "median") calculate the lower and upper threshold
+    automatically using cv2.threshold, or numpy.median in the case of "median". "sigma" scales the range of the automatic
+    threshold calculation done when a value for "threshold-algo" is selected.
 
     The "detect-resolution" argument is the resolution the image is resized to internal to the processor before
     detection is run on it. It should be a single dimension for example: "detect-resolution=512" or the X/Y dimensions
-    seperated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
+    separated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
     the detector runs on the input image at its full resolution. After processing the image will be resized to
     whatever you have requested dgenerate resize it to via --output-size or --resize/--align in the case of the
     image-process sub-command, if you have not requested any resizing the output will be resized back to the original
@@ -126,7 +125,7 @@ class CannyEdgeDetectProcessor(_imageprocessor.ImageProcessor):
         if threshold_algo is not None:
             if threshold_algo not in {'otsu', 'triangle', 'median'}:
                 raise self.argument_error(
-                    'Argument "threshold-algo" must be undefined or one of: otsu, triangle, manual')
+                    'Argument "threshold-algo" must be undefined or one of: otsu, triangle, median')
 
         self._threshold_algo = threshold_algo
 

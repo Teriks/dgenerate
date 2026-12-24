@@ -248,14 +248,24 @@ def reconstruct_dgenerate_opts(
     if args.image_guidance_scale is not None:
         opts.append(('--image-guidance-scales', args.image_guidance_scale))
 
-    if args.prompt_weighter_uri:
-        opts.append(('--prompt-weighter', args.prompt_weighter_uri))
+    # A weighter embedded in the prompt takes precedence over the option,
+    # and is not part of the prompt text written below.
+    prompt_weighter_uri = (args.prompt.weighter if args.prompt is not None else None) or args.prompt_weighter_uri
+    if prompt_weighter_uri:
+        opts.append(('--prompt-weighter', prompt_weighter_uri))
 
     if args.second_model_prompt_weighter_uri:
         opts.append(('--second-model-prompt-weighter', args.second_model_prompt_weighter_uri))
 
-    if args.prompt is not None:
-        opts.append(('--prompts', args.prompt))
+    prompt = args.prompt
+    if args.sdxl_refiner_clip_skip is not None:
+        # This has no command line option, only the embedded prompt argument.
+        prompt = _prompt.Prompt.copy(prompt) if prompt is not None else _prompt.Prompt()
+        prompt.positive = (f'<sdxl-refiner-clip-skip: {args.sdxl_refiner_clip_skip}> '
+                           f'{prompt.positive or ""}').rstrip()
+
+    if prompt is not None:
+        opts.append(('--prompts', prompt))
 
     if args.second_prompt is not None:
         opts.append(('--second-prompts', args.second_prompt))
@@ -309,9 +319,6 @@ def reconstruct_dgenerate_opts(
 
     if args.clip_skip is not None:
         opts.append(('--clip-skips', args.clip_skip))
-
-    if args.sdxl_refiner_clip_skip is not None:
-        opts.append(('--sdxl-refiner-clip-skips', args.sdxl_refiner_clip_skip))
 
     if wrapper.adetailer_detector_uris:
         opts.append(('--adetailer-detectors', wrapper.adetailer_detector_uris))

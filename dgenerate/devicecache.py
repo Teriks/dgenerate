@@ -27,7 +27,7 @@ import dgenerate.memory as _memory
 import dgenerate.types as _types
 
 __doc__ = """
-High level utilitys for interacting with objects cached by dgenerate in GPU side memory.
+High level utilities for interacting with objects cached by dgenerate in GPU side memory.
 
 These objects may be cached in small quantity by various dgenerate sub-modules.
 """

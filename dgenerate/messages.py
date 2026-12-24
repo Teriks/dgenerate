@@ -86,7 +86,7 @@ def push_level(level):
     """
     Set :py:attr:`dgenerate.messages.LEVEL` and save the previous value to a stack.
 
-    :param level: one of :py:attr:`.INFO`, :py:attr:`.WARNING`, :py:attr:`.ERROR`, , :py:attr:`.DEBUG`
+    :param level: one of :py:attr:`.INFO`, :py:attr:`.WARNING`, :py:attr:`.ERROR`, :py:attr:`.DEBUG`
     """
     global LEVEL
     _level_stack.append(LEVEL)
@@ -203,7 +203,8 @@ def add_logging_handler(callback: typing.Callable[[typing.ParamSpecArgs, int, bo
     """
     Add your own logging handler callback.
 
-    :param callback: Callback accepting ``(*args, LEVEL, underline (bool), underline_char)``
+    :param callback: Callback accepting ``(*args, level, underline, underline_char)``. The last
+        three are passed as keyword arguments.
     """
     _handlers.append(callback)
 
@@ -366,14 +367,14 @@ def warning(*args: typing.Any, underline=False, underline_char='='):
 def debug_log(*func_or_str: typing.Callable[[], typing.Any] | typing.Any,
               underline=False, underline_char='='):
     """
-    Conditionally log strings or possibly expensive functions if :py:attr:`.LEVEL` is
-    set to :py:attr:`.DEBUG`.
+    Conditionally log strings or possibly expensive functions if :py:attr:`.LEVEL` includes
+    :py:attr:`.DEBUG`.
 
     :param func_or_str: objects to be stringified and printed or callables that return said objects
     :param underline: Underline this message?
     :param underline_char: Underline character.
     """
-    if LEVEL == DEBUG:
+    if LEVEL & DEBUG:
         vals = []
         for val in func_or_str:
             if callable(val):

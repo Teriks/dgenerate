@@ -156,7 +156,9 @@ class ConfigRunnerPlugin(_plugin.Plugin):
         """
         Is this plugin only going to look for resources such as models in cache / on disk?
         """
-        return self.__local_files_only
+        # The runner can be switched to offline mode after its plugins are loaded.
+        return self.__local_files_only or (
+            self.config_runner is not None and self.config_runner.local_files_only)
 
 
 __all__ = _types.module_all()

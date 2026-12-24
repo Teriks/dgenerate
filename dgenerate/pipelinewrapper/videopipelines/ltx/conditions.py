@@ -98,6 +98,7 @@ def _ltx_conditions(pipe, family: str, user_args, num_frames: int | None) -> lis
     if family == 'ltx':
         from diffusers.pipelines.ltx.pipeline_ltx_condition import LTXVideoCondition
 
+        start_index = _legacy_ltx_frame_index(start_index, num_frames, temporal)
         if start_clip is not None:
             conditions.append(LTXVideoCondition(
                 video=start_clip, frame_index=start_index, strength=start_strength))
@@ -110,8 +111,12 @@ def _ltx_conditions(pipe, family: str, user_args, num_frames: int | None) -> lis
         elif end_image is not None:
             conditions.append(LTXVideoCondition(
                 image=end_image, frame_index=num_frames - 1, strength=1.0))
-        _append_extra_ltx_conditions(
-            conditions, family, user_args.ltx_extra_conditions, LTXVideoCondition, user_args)
+        for frames, index, strength in user_args.ltx_extra_conditions or []:
+            media = 'video' if isinstance(frames, list) else 'image'
+            conditions.append(LTXVideoCondition(
+                **{media: frames},
+                frame_index=_legacy_ltx_frame_index(int(index), num_frames, temporal),
+                strength=_ltx_resolved_strength(strength, user_args)))
         return conditions
 
     from diffusers.pipelines.ltx2.pipeline_ltx2_condition import LTX2VideoCondition
@@ -130,9 +135,28 @@ def _ltx_conditions(pipe, family: str, user_args, num_frames: int | None) -> lis
             frames=end_clip, index=latent_frames - clip_latents, strength=1.0))
     elif end_image is not None:
         conditions.append(LTX2VideoCondition(frames=end_image, index=-1, strength=1.0))
-    _append_extra_ltx_conditions(
-        conditions, family, user_args.ltx_extra_conditions, LTX2VideoCondition, user_args)
+    for frames, index, strength in user_args.ltx_extra_conditions or []:
+        conditions.append(LTX2VideoCondition(
+            frames=frames, index=int(index),
+            strength=_ltx_resolved_strength(strength, user_args)))
     return conditions
+
+
+def _legacy_ltx_frame_index(latent_index: int, num_frames: int, temporal: int) -> int:
+    """
+    The output frame LTX-Video wants for an ``ltx-index`` latent frame.
+
+    LTX-2 conditions take the latent frame itself. The earlier pipeline takes an
+    output frame, and it places clip latents correctly only on multiples of
+    ``temporal``. A negative index counts back from the last latent frame.
+    """
+    latent_frames = (num_frames - 1) // temporal + 1
+    resolved = latent_index + latent_frames if latent_index < 0 else latent_index
+    if not 0 <= resolved < latent_frames:
+        raise _pipelines.UnsupportedPipelineConfigError(
+            f'ltx-index={latent_index} is outside this clip. {num_frames} frames are '
+            f'{latent_frames} latent frames, so use {-latent_frames} to {latent_frames - 1}.')
+    return resolved * temporal
 
 
 def _ltx_image_needs_conditions(user_args) -> bool:
@@ -155,19 +179,6 @@ def _ltx_resolved_strength(explicit, user_args) -> float:
     if user_args.image_seed_strength is not None:
         return float(user_args.image_seed_strength)
     return 1.0
-
-
-def _append_extra_ltx_conditions(conditions, family, extras, condition_cls, user_args):
-    for frames, index, strength in extras or []:
-        index = int(index)
-        strength = _ltx_resolved_strength(strength, user_args)
-        if family == 'ltx':
-            if isinstance(frames, list):
-                conditions.append(condition_cls(video=frames, frame_index=index, strength=strength))
-            else:
-                conditions.append(condition_cls(image=frames, frame_index=index, strength=strength))
-        else:
-            conditions.append(condition_cls(frames=frames, index=index, strength=strength))
 
 
 def _ltx_reference_kwargs(wrapper, pipe, held, user_args, num_frames: int,

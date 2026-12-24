@@ -3,8 +3,8 @@
 
 # LTX-2.5 with an NVFP4 Gemma 4 text encoder. The class is
 # Gemma4UnifiedForConditionalGeneration. The file is already quantized. Do
-# not set quantizer. NVFP4 matmuls need Blackwell; other devices decode the
-# weights for the matmul. The parent repository still supplies the connectors.
+# not set quantizer. NVFP4 matmuls need Blackwell or MPS; other devices decode
+# the weights for the matmul. The parent repository still supplies the connectors.
 
 # This is the distilled checkpoint. Guidance stays at 1 and --inference-steps
 # is omitted so the distilled sigma table is used.

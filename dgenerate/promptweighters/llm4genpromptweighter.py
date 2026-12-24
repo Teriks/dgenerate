@@ -245,7 +245,6 @@ class LLM4GENPromptWeighter(_promptweighter.PromptWeighter):
     NOWRAP!
     --model-type sd
     --model-type pix2pix
-    --model-type upscaler-x4
 
     You may use the --second-prompts argument of dgenerate to pass a prompt
     explicitly to the T5 rankgen encoder, which uses the primary prompt by default otherwise.
@@ -260,7 +259,8 @@ class LLM4GENPromptWeighter(_promptweighter.PromptWeighter):
     * xl-all
     * xl-pg19
 
-    The "projector" argument specifies a Hugging Face repo or file path to the LLM4GEN projector (CAM) model.
+    The "projector" argument specifies a Hugging Face repo or file path to the LLM4GEN projector
+    (Cross-Adapter Module, CAM) model.
 
     The "projector-revision" argument specifies the revision of the Hugging Face projector repository, for example "main".
 
@@ -320,8 +320,7 @@ class LLM4GENPromptWeighter(_promptweighter.PromptWeighter):
 
         supported = {
             _enums.ModelType.SD,
-            _enums.ModelType.PIX2PIX,
-            _enums.ModelType.UPSCALER_X4
+            _enums.ModelType.PIX2PIX
         }
 
         encoder = encoder.lower()
@@ -658,9 +657,10 @@ class LLM4GENPromptWeighter(_promptweighter.PromptWeighter):
         positive = positive if positive else ""
         negative = negative if negative else ""
 
-        if isinstance(pipeline.unet.config.attention_head_dim, list):
+        if isinstance(pipeline.unet.config.attention_head_dim, list) or \
+                pipeline.unet.config.cross_attention_dim != 768:
             raise _exceptions.PromptWeightingUnsupported(
-                'llm4gen prompt-weighter does not support Stable Diffusion 2.* models.')
+                'llm4gen prompt-weighter only supports 768-dimension Stable Diffusion 1.5 models.')
         else:
             heads = pipeline.unet.config.attention_head_dim
             dim = pipeline.unet.config.cross_attention_dim

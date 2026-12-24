@@ -349,7 +349,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
     The "part" argument indicates which parts of the prompt to act on,
     possible values are: "both", "positive", and "negative"
 
-    The "model" specifies the model path for magicprompt, the
+    The "model" argument specifies the model path for magicprompt, the
     default value is: "Gustavosta/MagicPrompt-Stable-Diffusion". This
     can be a folder on disk, a Hugging Face repository slug, or a GGUF
     file path or URL. "weight-name" selects one .gguf file in a repository
@@ -373,8 +373,8 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
 
     The "image" argument is a path or URL to an image. When it is set,
     "model" must be a vision-language model that transformers can load,
-    such as heretic-org/MiniCPM-V-4.6-heretic. The image is attached to
-    every prompt, and the prompt text is the instruction, for example a
+    such as heretic-org/MiniCPM-V-4.6-heretic, or a vision GGUF. The image
+    is attached to every prompt, and the prompt text is the instruction, for example a
     request to write an image-generation prompt for the picture. Animated
     files use the first frame. With an image, "max-length" is the maximum
     number of new tokens to generate.
@@ -388,7 +388,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
 
     The "variations" argument specifies how many variations should be produced.
 
-    The "max-length" argument is the max prompt length for a
+    The "max-length" argument is the max length in tokens for a
     generated prompt, this value defaults to 100. With a chat template
     it is the length of the reply. The transcript is not counted.
 
@@ -396,11 +396,11 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
     to use when generating prompts. Larger values increase
     creativity but decrease factuality.
 
-    The "top_k" argument sets the "top_k" generation value, i.e.
+    The "top-k" argument sets the "top_k" generation value, i.e.
     randomly sample from the "top_k" most likely tokens at each generation step.
     Set this to 1 for greedy decoding.
 
-    The "top_p" argument sets the "top_p" generation value, i.e.
+    The "top-p" argument sets the "top_p" generation value, i.e.
     randomly sample at each generation step from the top most likely
     tokens whose probabilities add up to "top_p".
 
@@ -410,7 +410,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
 
     The "system" argument sets the system instruction for the LLM.
     A value of "file:path.txt" reads that instruction from a UTF-8 text file. Shell-quote
-    the path when it contains spaces.     A tokenizer that has a chat template
+    the path when it contains spaces. A tokenizer that has a chat template
     receives the system instruction and the preamble through that template.
     A template that does not render a system role gets that instruction
     at the start of the user message. Thinking is left off when the
@@ -439,7 +439,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
     The "max-batch" argument allows you to adjust how
     many prompts can be processed by the LLM simultaneously,
     processing too many prompts at once will run your system
-    out of memory, processing too little prompts at once will
+    out of memory, processing too few prompts at once will
     be slow. Specifying "None" indicates unlimited batch size.
 
     The "quantizer" argument allows you to specify a quantization
@@ -468,7 +468,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
     custom LLM output cleanup configuration file in
     .json, .toml, or .yaml format. This file can be used
     to run custom pattern substitutions or python functions
-    over the LLMs raw output, and overrides the built-in cleanup
+    over the LLM's raw output, and overrides the built-in cleanup
     excluding "smart-truncate" which occurs before your configuration.
     """
 
@@ -577,7 +577,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
 
         if temperature < 0.0:
             raise self.argument_error(
-                'Argument "temperature" may not be less than 1.')
+                'Argument "temperature" may not be less than 0.')
 
         if top_k < 1:
             raise self.argument_error(
@@ -1191,6 +1191,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
     def accepts_batch(self) -> bool:
         """
         This prompt upscaler can accept a batch of prompts for efficient execution.
+
         :return: ``True``, unless the constructor argument ``batch`` was passed ``False``
         """
         return self._accepts_batch

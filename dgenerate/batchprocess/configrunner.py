@@ -75,9 +75,24 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         """
         Is this config runner only going to look for resources such as models in cache / on disk?
 
-        This will be ``True`` if ``-ofm/--offline-mode`` was parsed from ``injected_args``
+        This will be ``True`` if ``-ofm/--offline-mode`` was parsed from ``injected_args``,
+        or after a call to :py:meth:`.enable_offline_mode`.
         """
         return self._local_files_only
+
+    def enable_offline_mode(self):
+        """
+        Behave as if ``--offline-mode`` had been present in ``injected_args``.
+
+        This applies to plugins which are already loaded. The dgenerate command line tool uses
+        this when ``DGENERATE_OFFLINE_MODE`` is set by ``init.dgen``, which runs after the
+        runner has been created.
+        """
+        if self._local_files_only:
+            return
+        self._local_files_only = True
+        self.injected_args = ['--offline-mode', *self.injected_args]
+        self.template_variables['injected_args'] = self.injected_args
 
     def __init__(self,
                  injected_args: collections.abc.Sequence[str] | None = None,
@@ -392,11 +407,11 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         """
         Save a set of pipeline modules off the last diffusers pipeline used for the
         main model of a dgenerate invocation. The first argument is a variable name
-        that the modules will be saved to, which can be reference later with \\use_modules.
+        that the modules will be saved to, which can be referenced later with \\use_modules.
         The rest of the arguments are names of pipeline modules that you want to save to this
         variable as a set of modules that are kept together, usable names are: unet, vae,
         transformer, text_encoder, text_encoder_2, text_encoder_3, tokenizer, tokenizer_2,
-        tokenizer_3, safety_checker, feature_extractor, controlnet, scheduler, unet
+        tokenizer_3, safety_checker, feature_extractor, image_encoder, adapter, controlnet, scheduler
         """
         saved_modules = self.template_variables.get('saved_modules')
 
@@ -529,11 +544,25 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         Copy a file or directory to a new location on disk.
 
         First argument is the source, second argument is the destination.
+
+        If the destination is an existing directory, the source is
+        copied into it. A directory is copied with all of its contents.
         """
         if len(args) != 2:
             raise _batchprocessor.BatchProcessError(
                 '\\cp directive takes two arguments, source and destination.')
-        shutil.copy2(args[0], args[1])
+        source, destination = args
+        try:
+            if os.path.isdir(source):
+                if os.path.isdir(destination):
+                    destination = os.path.join(
+                        destination, os.path.basename(os.path.normpath(source)))
+                shutil.copytree(source, destination)
+            else:
+                shutil.copy2(source, destination)
+        except (OSError, shutil.Error) as e:
+            raise _batchprocessor.BatchProcessError(
+                f'\\cp could not copy "{source}" to "{destination}": {e}') from e
         return 0
 
     def _mkdir_directive(self, command_line_args: collections.abc.Sequence[str]):
@@ -596,7 +625,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         An error will be raised by default if a text mimetype is encountered,
         this can be overridden with -t/--text
 
-        Be weary that if you have a long-running loop in your config using
+        Be wary that if you have a long-running loop in your config using
         a top level jinja template, which refers to your template variable,
         cache expiry may invalidate the file stored in your variable.
 
@@ -675,7 +704,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
             '>>'  : append stdout to file
             '1>>' : append stdout to file
             '2>>' : append stderr to file
-            '&>>' : append stout & stderr to file
+            '&>>' : append stdout & stderr to file
             '2>&1': redirect stderr to stdout
             '1>&2': redirect stdout to stderr
 
@@ -688,6 +717,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
         Using python to access dgenerate's Python environment:
 
+            NOWRAP!
             \\exec python -c "import torch; print(torch.__version__)"
             \\exec python my_script.py
             \\exec accelerate launch my_training_script.py
@@ -712,21 +742,11 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
         open_files = []
         open_processes = []
+        files_lock = threading.Lock()
 
         process = None
 
         try:
-            stdin = None
-            if '<' in args:
-                index = args.index('<')
-                if index + 1 < len(args):
-                    stdin = open(args[index + 1], 'r')
-                    open_files.append(stdin)
-                    args = args[:index] + args[index + 2:]
-                else:
-                    raise _batchprocessor.BatchProcessError(
-                        'No input file specified for redirection.')
-
             if '|' in args:
                 commands = []
                 current_command = []
@@ -740,15 +760,82 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
             else:
                 commands = [args]
 
-            previous_process = None
-
-            def stdout_handler(line):
+            def console_stdout(line):
                 _messages.get_message_file().buffer.write(line)
                 _messages.get_message_file().flush()
 
-            def stderr_handler(line):
+            def console_stderr(line):
                 _messages.get_error_file().buffer.write(line)
                 _messages.get_error_file().flush()
+
+            def file_handler(output_file):
+                # Each handler needs its own file, there may
+                # be one for stdout and another for stderr
+                def handler(line):
+                    with files_lock:
+                        if not output_file.closed:
+                            output_file.write(line)
+                            output_file.flush()
+
+                return handler
+
+            def split_redirects(command):
+                """
+                Remove the redirects from one command of a pipeline.
+
+                :return: the command, its stdin file or ``None``, and handlers
+                    for its stdout and stderr. A handler is ``None`` when that
+                    stream is not redirected.
+                """
+                redirects = {'>', '1>', '2>', '&>', '>>', '1>>', '2>>', '&>>', '<'}
+                command = list(command)
+                command_stdin = None
+                command_stdout = None
+                command_stderr = None
+                _i = 0
+                while _i < len(command):
+                    redirect = command[_i]
+                    if redirect not in redirects:
+                        _i += 1
+                        continue
+                    if _i + 1 >= len(command):
+                        raise _batchprocessor.BatchProcessError(
+                            'No input file specified for redirection.' if redirect == '<'
+                            else f'{redirect} no output file specified.')
+                    target = command[_i + 1]
+                    if redirect == '<':
+                        command_stdin = open(target, 'r')
+                        open_files.append(command_stdin)
+                    else:
+                        try:
+                            file = open(target, 'ab' if '>>' in redirect else 'wb')
+                        except OSError as e:
+                            raise _batchprocessor.BatchProcessError(
+                                f'{redirect} could not open "{target}": {e.strerror}') from e
+                        open_files.append(file)
+                        if redirect[0] != '2':
+                            command_stdout = file_handler(file)
+                        if redirect[0] in '2&':
+                            command_stderr = file_handler(file)
+                    del command[_i:_i + 2]
+
+                # 2>&1 and 1>&2 follow the last redirect of the other stream
+                rest = []
+                _i = 0
+                while _i < len(command):
+                    if command[_i] in ('2>&1', '1>&2'):
+                        if _i + 1 < len(command) and command[_i + 1] in redirects:
+                            raise _batchprocessor.BatchProcessError(
+                                f'{command[_i]} must be the last redirect.')
+                        if command[_i] == '2>&1':
+                            command_stderr = command_stdout or console_stdout
+                        else:
+                            command_stdout = command_stderr or console_stderr
+                        del command[_i]
+                        continue
+                    rest.append(command[_i])
+                    _i += 1
+                return rest, command_stdin, command_stdout, command_stderr
 
             # Set up environment with prioritized PATH before processing any commands
             env = os.environ.copy()
@@ -794,42 +881,35 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
             else:
                 env['PATH'] = os.pathsep.join(scripts_dirs)
 
-            for command in commands:
+            # Streams of every process in the pipeline are read, the ones not
+            # connected to the next process by reader threads.
+            readers = []
+            piped_stdout = None
+
+            for command_index, command in enumerate(commands):
                 if not command:
                     raise _batchprocessor.BatchProcessError(
                         f'no command specified to pipe to / from.')
 
-                redirects = {'>', '1>', '2>', '&>', '>>', '1>>', '2>>', '&>>', '2>&1', '1>&2'}
-                _i = 0
-                while any(i in command for i in redirects):
-                    if command[_i] in redirects:
-                        remove_cnt = 1
-                        mode = 'ab' if '>>' in command[_i] else 'wb'
-                        if command[_i] == '2>&1':
-                            stderr_handler = stdout_handler
-                        elif command[_i] == '1>&2':
-                            stdout_handler = stderr_handler
-                        else:
-                            remove_cnt = 2
-                            try:
-                                file = open(command[_i + 1], mode)
-                                open_files.append(file)
-                            except IndexError as e:
-                                raise _batchprocessor.BatchProcessError(
-                                    f'{command[_i]} no output file specified.') from e
-                            if command[_i][0] != '2':
-                                def stdout_handler(line):
-                                    file.write(line)
-                                    file.flush()
-                            if command[_i][0] != '1':
-                                def stderr_handler(line):
-                                    file.write(line)
-                                    file.flush()
-                        command = command[:_i] + command[_i + remove_cnt:]
-                        _i -= remove_cnt
-                    _i += 1
+                command, command_stdin, stdout_handler, stderr_handler = split_redirects(command)
+                if not command:
+                    raise _batchprocessor.BatchProcessError(
+                        f'no command specified to pipe to / from.')
 
-                stdin = stdin if previous_process is None else previous_process.stdout
+                last_command = command_index == len(commands) - 1
+
+                if command_stdin is not None:
+                    if piped_stdout is not None:
+                        piped_stdout.close()
+                    stdin = command_stdin
+                elif command_index == 0:
+                    stdin = None
+                else:
+                    stdin = piped_stdout
+                piped_stdout = None
+
+                # stdout goes to the next process unless it is redirected or last
+                pipe_stdout = not last_command and stdout_handler is None
 
                 if command[0] == 'dgenerate' and stdin is None and '--shell' not in command:
                     command = list(command) + ['--no-stdin']
@@ -868,7 +948,15 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
                     raise _batchprocessor.BatchProcessError(
                         f'Command "{command[0]}" not found on system.') from e
 
-                previous_process = process
+                # the next process holds the only other copy of this end
+                if stdin is not None and stdin is not command_stdin and hasattr(stdin, 'close'):
+                    stdin.close()
+
+                readers.append((process.stderr, stderr_handler or console_stderr))
+                if pipe_stdout:
+                    piped_stdout = process.stdout
+                else:
+                    readers.append((process.stdout, stdout_handler or console_stdout))
 
             stop_threads = threading.Event()
 
@@ -882,28 +970,31 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
                     if line is not None:
                         handler(line)
 
-            thread1 = threading.Thread(
-                target=handle_stream,
-                args=(process.stdout, stdout_handler))
-            thread1.daemon = True
-            thread1.start()
+            threads = []
+            for stream, handler in readers:
+                thread = threading.Thread(target=handle_stream, args=(stream, handler))
+                thread.daemon = True
+                thread.start()
+                threads.append(thread)
 
-            thread2 = threading.Thread(
-                target=handle_stream,
-                args=(process.stderr, stderr_handler))
-            thread2.daemon = True
-            thread2.start()
-
+            # the exit status of a pipeline is that of its last command
             return_code = process.wait()
+            for p in open_processes:
+                p.wait()
+
+            # The last lines may still be in the pipes when the process exits.
+            # The limit is for a child process that outlives it and holds a pipe
+            # open, its reader thread is a daemon and is abandoned after this.
+            for thread in threads:
+                thread.join(timeout=5)
 
             stop_threads.set()
-            thread1.join()
-            thread2.join()
 
         finally:
 
-            for f in open_files:
-                f.close()
+            with files_lock:
+                for f in open_files:
+                    f.close()
 
             for p in open_processes:
                 if p.poll() is None:
@@ -916,7 +1007,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         """
         List directory contents.
 
-        Basic implementation of the Unix 'ls' command, accepts the argument -l and -a
+        Basic implementation of the Unix 'ls' command, accepts the arguments -l and -a
 
         Also accepts -la or -al
         """
@@ -1046,7 +1137,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
     def _popd_directive(self, args: collections.abc.Sequence[str]):
         """
-        Pop the last directory of the directory stack and change to that directory.
+        Pop the last directory off the directory stack and change to that directory.
         """
         try:
             directory = self._directory_stack.pop()
@@ -1061,9 +1152,12 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
     def _rmdir_directive(self, args: collections.abc.Sequence[str]):
         """
-        Remove one or more directories.
+        Remove one or more empty directories.
 
         Basic implementation of the Unix 'rmdir' command.
+
+        A directory that is not empty is an error, use \\rm -r to remove
+        a directory and its contents.
 
         Supports basic POSIX arguments.
 
@@ -1072,7 +1166,8 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         parser = _util.DirectiveArgumentParser(prog='\\rmdir')
 
         parser.add_argument('-p', '--parents', action='store_true',
-                            help='Remove directory and its parents')
+                            help='Remove each empty directory, and then each parent directory named in its path. '
+                                 'For example: "-p a/b/c" is the same as "a/b/c a/b a"')
         parser.add_argument('directories', nargs='+')
         parsed_args = parser.parse_args(args)
 
@@ -1080,14 +1175,19 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
             return parser.return_code
 
         for d in parsed_args.directories:
+            to_remove = [d]
             if parsed_args.parents:
-                shutil.rmtree(d, ignore_errors=True)
-            else:
+                parent = os.path.dirname(d.rstrip('/' + os.sep))
+                # stop at the filesystem root, and at . or .. which can not be removed
+                while os.path.basename(parent) not in {'', '.', '..'}:
+                    to_remove.append(parent)
+                    parent = os.path.dirname(parent)
+            for path in to_remove:
                 try:
-                    os.rmdir(d)
+                    os.rmdir(path)
                 except OSError as e:
                     raise _batchprocessor.BatchProcessError(
-                        f"Failed to remove directory {d}: {e.strerror}") from e
+                        f"Failed to remove directory {path}: {e.strerror}") from e
         return 0
 
     def _rm_directive(self, args: collections.abc.Sequence[str]):
@@ -1245,7 +1345,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         :param help_wrap_width: Wrap documentation strings by this amount,
             if ``None`` use :py:func:`dgenerate.textprocessing.long_text_wrap_width()`
 
-        :raise ValueError: if given directive names could not be found
+        :raise ValueError: if given function names could not be found
 
         :return: help string
         """
@@ -1420,7 +1520,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
     def _latents_processor_help_directive(self, args: collections.abc.Sequence[str]):
         """
-        Prints all image processor names. Alias for --latents-processor-help
+        Prints all latents processor names. Alias for --latents-processor-help
 
         Providing processor names as arguments prints documentation for those processors.
 
@@ -1471,6 +1571,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         
         Examples:
         
+            NOWRAP!
             \\import torch
             \\import torch.nn
             \\import torch.nn.functional as f

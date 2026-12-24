@@ -98,14 +98,16 @@ def standard_interpreter(
     if you provide no symtable, no functions / variables will be
     present.
 
-    All forms of assignment, import, etc. are disabled.
+    Augmented assignment, import, loops, function definitions, etc. are disabled.
+    Names in symtable cannot be reassigned.
 
     :param symtable: Symbol table
     :param with_listcomp: Allow list comprehension?
     :param with_dictcomp: Allow dict comprehension?
     :param with_setcomp: Allow set comprehension?
     :param with_ifexpr: Allow ternary statements?
-    :param use_numpy: Import numpy functions directly, without namespace?
+    :param use_numpy: Passed to ``asteval.Interpreter``. This does not add numpy functions,
+        because a symbol table is always provided. Add them to ``symtable`` instead.
     :return: The interpreter
     """
     interpreter = asteval.Interpreter(

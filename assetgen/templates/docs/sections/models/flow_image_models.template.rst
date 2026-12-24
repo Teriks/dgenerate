@@ -7,16 +7,18 @@ Flow Matching Models
 These ``--model-type`` values are the later flow-matching image models:
 
     * ``flux2``
+    * ``flux3``
     * ``z-image``
     * ``qwen-image``
     * ``qwen-image-21``
     * ``krea2``
     * ``kandinsky5-image``
     * ``hyimage-21``
+    * ``minimax-h3-image``
 
-The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family.
+The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family. ``flux3`` has no section below. See `examples/flux3 <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/flux3>`_.
 
-Each model has one text encoder. The prompt is a chat template.
+The prompt is encoded with a chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
 Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``.
 
@@ -24,14 +26,18 @@ LoRAs use ``--loras`` and fuse the same way as Flux.1.
 
 :ref:`specifying-a-transformer` replaces the diffusion transformer, including a ``.gguf`` file. See :ref:`gguf-checkpoints`.
 
-Pixel width and height snap down to a multiple of 16, because latents are packed into 2x2 patches. Qwen-Image 2.1 and HunyuanImage 2.1 use a 16x VAE, so they snap to 32. 1024 is already aligned. The default sample size is 1024. HunyuanImage 2.1 examples use 2048.
+Pixel width and height snap down to a multiple of 16, because latents are packed into 2x2 patches. Qwen-Image 2.1, HunyuanImage 2.1, and MiniMax-H3-Image have VAEs that compress more, so they snap to 32. 1024 is already aligned. The default size is 1024, or 2048 for HunyuanImage 2.1 and MiniMax-H3-Image.
 
 These arguments are rejected:
 
     * ``--t2i-adapters``
     * ``--ip-adapters``
+    * ``--control-loras``
+    * ``--unet``
     * ``--pag``
     * ``--clip-skips``
+    * ``--second-prompts``
+    * ``--third-prompts``
     * ``--sdxl-refiner``
     * ``--prompt-weighter``
 
@@ -181,7 +187,7 @@ ControlNet unions are ``--control-nets`` on ``z-image`` only, one model.
 
 Text to image uses ``Z-Image-Turbo-Fun-Controlnet-Union.safetensors`` from ``alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union``.
 
-Inpaint uses ``Z-Image-Turbo-Fun-Controlnet-Union-2.0.safetensors`` from ``alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.0``. The inpaint pipeline rejects the 1.0 union. There is no img2img ControlNet class.
+Inpaint needs a 2.x union. The example uses ``Z-Image-Turbo-Fun-Controlnet-Union-2.1.safetensors`` from ``alibaba-pai/Z-Image-Turbo-Fun-Controlnet-Union-2.0``. The inpaint pipeline rejects the 1.0 union. There is no img2img ControlNet class.
 
 The pipeline rebuilds the ControlNet with ``from_transformer`` against the loaded transformer, so both are loaded together.
 
@@ -211,7 +217,9 @@ Qwen-Image
 
 True CFG runs when ``--guidance-scales`` is above 1. A negative prompt is optional. If you do not write one and guidance is above 1, dgenerate passes a single space, which is what the pipeline expects.
 
-Img2img and inpaint strength default to 0.6. The inpaint mask is packed and concatenated with the latents.
+The pipeline's own img2img and inpaint strength is 0.6. If ``--image-seed-strengths`` is omitted, dgenerate uses 0.8. The inpaint mask blends the encoded image. It is not concatenated into the transformer.
+
+``--inpaint-crop`` with one padding integer, and without feathering or masked paste, is passed as ``padding_mask_crop``. The pipeline then crops and pastes. A two-sided or four-sided padding, a feather, or masked paste stays on dgenerate's crop.
 
 See `examples/qwen_image/basic/base-config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/qwen_image/basic/base-config.dgen>`_,
 `examples/qwen_image/img2img/config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/qwen_image/img2img/config.dgen>`_,
@@ -239,9 +247,9 @@ ControlNet stays ``--model-type qwen-image`` with ``--control-nets``. More than 
 
 Text to image uses the seed image as the control image with ``InstantX/Qwen-Image-ControlNet-Union``.
 
-Inpaint uses ``--image-seeds "image.png;mask.png"`` with ``InstantX/Qwen-Image-ControlNet-Inpainting``. That image and mask are ``control_image`` and ``control_mask``. ``--inpaint-crop`` with one padding integer, and without feathering or masked paste, is passed as ``padding_mask_crop``. The pipeline then crops and pastes. A two-sided or four-sided padding, a feather, or masked paste stays on dgenerate's crop.
+Inpaint uses ``--image-seeds "image.png;mask.png"`` with ``InstantX/Qwen-Image-ControlNet-Inpainting``. That image and mask are ``control_image`` and ``control_mask``. This pipeline has no ``padding_mask_crop``, so ``--inpaint-crop`` always uses dgenerate's crop.
 
-White mask pixels are repainted. Black are kept. Prefer a small white region. Wiping most of the frame often yields a black fill. The shipped example inverts ``horse1-mask.jpg`` so the horse is painted.
+White mask pixels are repainted. Black pixels are kept. Prefer a small white region. Wiping most of the frame often yields a black fill. The shipped example uses the image and mask that InstantX publishes with the ControlNet.
 
 Union ControlNets have ``extra_condition_channels=0`` and cannot be used with a mask. The inpainting ControlNet has ``extra_condition_channels=4``.
 
@@ -263,7 +271,7 @@ The default is 40 steps with true CFG off (guidance 1). ``--guidance-scales`` ab
 
 ``--qwen21-resolution`` is the pipeline's target-side setting. It is not a width, a height, or a maximum side. The pipeline uses the square of that value as the target area and derives width and height, keeping the reference aspect ratio when conditioning.
 
-Use ``--output-size`` when you need explicit dimensions. The pipeline defaults the target side to 1024. ``--qwen21-no-kv-cache`` disables the prefix key/value cache. That cache is on by default.
+Use ``--output-size`` when you need explicit dimensions. It cannot be combined with ``--qwen21-resolution``. If you omit both, the output is 1024x1024, with or without a reference. ``--qwen21-no-kv-cache`` disables the prefix key/value cache. That cache is on by default.
 
 The Turbo checkpoint supplies a short sigma schedule. Run it with that schedule, not the base checkpoint's 40 steps.
 
@@ -307,16 +315,16 @@ The examples use ``Kandinsky-5.0-T2I-Lite-sft-Diffusers`` for generation and ``K
 
 For editing, pass the source image in ``--image-seeds`` and describe the change in the prompt. The image is a condition, not an img2img strength. There is no inpaint and no ControlNet.
 
-A negative prompt goes after ``;`` in the prompt. The defaults are 50 steps and guidance 3.5. ``--max-sequence-length`` adjusts the text token limit. The default is 512.
+A negative prompt goes after ``;`` in the prompt. The defaults are 50 steps and guidance 3.5. ``--max-sequence-length`` adjusts the text token limit. The default is 512 for text to image and 1024 for editing.
 
-The examples use ``--output-size 1024x1024``, ``bfloat16``, and sequential CPU offload.
+The examples use ``bfloat16`` and sequential CPU offload. The text-to-image example uses ``--output-size 1024``.
 
-Kandinsky 5 Image supports PyTorch latent output and input, and FlowMatch cooperative denoising. ``--transformer`` can replace the image transformer.
-
-There is no Kandinsky 5 Image GGUF example yet. The Kandinsky 5 Video GGUF is a different transformer and is not an image example.
+Kandinsky 5 Image supports PyTorch latent output and input, and FlowMatch cooperative denoising. ``--transformer`` can replace the image transformer, including with a GGUF file. Text to image and editing have separate GGUF files. The Kandinsky 5 Video GGUF is a different transformer.
 
 * `Text-to-image <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/text_to_image/config.dgen>`_
 * `Image editing <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/image_edit/config.dgen>`_
+* `Text-to-image GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/gguf/text-to-image-config.dgen>`_
+* `Image editing GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/gguf/image-edit-config.dgen>`_
 * `Kandinsky 5 Image cooperative denoising <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/latents_interchange/kandinsky5_image/cooperative-denoising-config.dgen>`_
 
 Qwen-Image Edit
@@ -370,7 +378,7 @@ MiniMax-H3-Image
 
 Guidance is distilled. The checkpoint samples six steps, and the transformer has one output head per step, so omit ``--inference-steps``, ``--sigmas``, ``--timesteps``, ``--guidance-scales``, and a negative prompt. ``--scheduler MiniMaxH3Scheduler`` overlays that checkpoint scheduler. The six-step sigma grid stays fixed.
 
-Latents interchange is not supported. Those six steps and their output heads are fixed, so a saved latent cannot be resumed by another stage. Omit ``--output-latents``, ``latents:``, ``--denoising-start``, and ``--denoising-end``.
+Latents interchange is not supported. Those six steps and their output heads are fixed, so a saved latent cannot be resumed by another stage. Omit the tensor values of ``--image-format`` (``pt``, ``pth``, and ``safetensors``), ``latents:``, ``--denoising-start``, and ``--denoising-end``.
 
 The default size is 2048. Width and height are multiples of 32. A request smaller than 2048×2048 is generated on a larger canvas of the same aspect ratio and resized back to the requested size.
 

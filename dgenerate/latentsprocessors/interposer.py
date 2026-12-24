@@ -214,7 +214,7 @@ class InterposerProcessor(_latentsprocessor.LatentsProcessor):
         
         :param pipeline: The pipeline object (unused but required by interface)
         :param latents: Input latents tensor with shape [B, C, H, W]
-        :return: Converted latents tensor with shape [B, C', W, H] where C' depends on target space
+        :return: Converted latents tensor with shape [B, C', H, W] where C' depends on target space
         """
 
         original_device = latents.device

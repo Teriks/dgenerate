@@ -1,12 +1,12 @@
 Specifying Generation Batch Size
 ================================
 
-Multiple image variations from the same seed can be produce on a GPU simultaneously
+Multiple image variations from the same seed can be produced on a GPU simultaneously
 using the ``--batch-size`` option of dgenerate. This can be used in combination with
 ``--batch-grid-size`` to output image grids if desired.
 
 When not writing to image grids the files in the batch will be written to disk
-with the suffix ``_image_N`` where N is index of the image in the batch of images
+with the suffix ``_image_N`` where ``N`` is the index of the image in the batch of images
 that were generated.
 
 When producing an animation, you can either write ``N`` animation output files

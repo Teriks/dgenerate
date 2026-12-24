@@ -1,3 +1,6 @@
+import os
+import sys
+
 import dgenerate.arguments
 from dgenerate import \
     RenderLoop, \
@@ -6,6 +9,10 @@ from dgenerate import \
     Prompt, \
     ModelType, \
     DataType
+
+if not os.environ.get('HF_TOKEN'):
+    print('Set HF_TOKEN environmental variable to run this example.')
+    sys.exit(0)
 
 device, _ = dgenerate.arguments.parse_device()
 

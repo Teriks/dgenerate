@@ -4,6 +4,13 @@
 # Krea uses Qwen3VLModel without a language-model head, so the rewrite is
 # text-only. An input image does not switch to the edit system prompt.
 
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
+
 krea/Krea-2-Raw
 --model-type krea2
 --dtype bfloat16

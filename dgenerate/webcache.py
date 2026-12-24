@@ -21,14 +21,13 @@
 import contextlib
 import os
 import pathlib
-import sys
+import threading
 import typing
 import urllib.parse
 
 import tqdm
 
 import dgenerate.filecache as _filecache
-import dgenerate.textprocessing as _textprocessing
 
 # noinspection PyUnresolvedReferences
 from dgenerate.filecache import (
@@ -39,7 +38,24 @@ from dgenerate.filecache import (
 
 __doc__ = """
 Single point of access to the global dgenerate web cache.
+
+The cache is created the first time it is used, not when this module is imported.
+Creating it deletes expired files, so ``DGENERATE_CACHE``,
+``DGENERATE_WEB_CACHE_EXPIRY_DELTA``, and ``DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA``
+must be in the environment before that happens.
 """
+
+cache: _filecache.WebFileCache
+"""
+The global web cache, created on first access.
+"""
+
+_cache_lock = threading.RLock()
+_cache_settings: tuple[str, str, str] | None = None
+
+# Offline mode requested before the cache exists. --offline-mode is
+# handled before init.dgen runs, and must not create the cache.
+_offline_mode = False
 
 
 def get_web_cache_directory() -> str:
@@ -62,31 +78,77 @@ def get_web_cache_directory() -> str:
     return path
 
 
-try:
-    _expiry_delta = WebCacheExpiry.parse(
-        os.environ.get(
+def _environment_settings() -> tuple[str, str, str]:
+    return (
+        get_web_cache_directory(),
+        os.environ.get('DGENERATE_WEB_CACHE_EXPIRY_DELTA',
+                       _filecache.DEFAULT_WEB_CACHE_EXPIRY),
+        os.environ.get('DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA',
+                       _filecache.DEFAULT_WEB_CACHE_PARTIAL_EXPIRY)
+    )
+
+
+def _parse_setting(name: str, parser: typing.Callable, value: str):
+    try:
+        return parser(value)
+    except WebCacheExpiryParseError as e:
+        raise WebCacheExpiryParseError(
+            f'{name} environmental variable not parseable: {e}') from e
+
+
+def reload_settings():
+    """
+    Apply the web cache environmental variables to the global web cache.
+
+    Creates the cache if it does not exist, and replaces it if ``DGENERATE_CACHE``,
+    ``DGENERATE_WEB_CACHE_EXPIRY_DELTA``, or ``DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA``
+    have changed since it was created. Offline mode is preserved.
+
+    The dgenerate command line tool calls this after executing ``init.dgen``.
+
+    :raises WebCacheExpiryParseError: If an expiry variable cannot be parsed.
+    """
+    global cache, _cache_settings
+
+    with _cache_lock:
+        settings = _environment_settings()
+        if 'cache' in globals() and settings == _cache_settings:
+            return
+
+        directory, expiry, partial_expiry = settings
+
+        # Parse both before the constructor deletes anything.
+        expiry = _parse_setting(
             'DGENERATE_WEB_CACHE_EXPIRY_DELTA',
-            _filecache.DEFAULT_WEB_CACHE_EXPIRY))
-except _textprocessing.TimeDeltaParseError as e:
-    print(f'DGENERATE_WEB_CACHE_EXPIRY_DELTA environmental variable not parseable: {e}',
-          file=sys.stderr, flush=True)
-    sys.exit(1)
-
-try:
-    _partial_expiry_delta = _filecache.parse_partial_expiry_delta(
-        os.environ.get(
+            WebCacheExpiry.parse, expiry)
+        partial_expiry = _parse_setting(
             'DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA',
-            _filecache.DEFAULT_WEB_CACHE_PARTIAL_EXPIRY))
-except _textprocessing.TimeDeltaParseError as e:
-    print(f'DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA environmental variable not parseable: {e}',
-          file=sys.stderr, flush=True)
-    sys.exit(1)
+            _filecache.parse_partial_expiry_delta, partial_expiry)
 
-cache = _filecache.WebFileCache(
-    os.path.join(get_web_cache_directory(), 'cache.db'),
-    get_web_cache_directory(),
-    expiry_delta=_expiry_delta,
-    partial_expiry_delta=_partial_expiry_delta)
+        new_cache = _filecache.WebFileCache(
+            os.path.join(directory, 'cache.db'),
+            directory,
+            expiry_delta=expiry,
+            partial_expiry_delta=partial_expiry)
+        new_cache.local_files_only = is_offline_mode()
+
+        cache = new_cache
+        _cache_settings = settings
+
+
+def _get_cache() -> _filecache.WebFileCache:
+    with _cache_lock:
+        if 'cache' not in globals():
+            reload_settings()
+        return cache
+
+
+def __getattr__(name: str):
+    # Only called when the module has no such attribute,
+    # which for ``cache`` means it has not been created.
+    if name == 'cache':
+        return _get_cache()
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
 # civitai.red is a reverse proxy of civitai.com. Downloads on either host
@@ -168,8 +230,16 @@ def is_offline_mode() -> bool:
 
     :return: ``True`` if the web cache is in offline mode, ``False`` otherwise.
     """
-    global cache
-    return cache.local_files_only
+    with _cache_lock:
+        return cache.local_files_only if 'cache' in globals() else _offline_mode
+
+
+def _set_offline_mode(enabled: bool):
+    global _offline_mode
+    with _cache_lock:
+        _offline_mode = enabled
+        if 'cache' in globals():
+            cache.local_files_only = enabled
 
 
 def enable_offline_mode():
@@ -179,8 +249,7 @@ def enable_offline_mode():
     This will prevent any network requests from being made, and will only use files
     that are already in the web cache.
     """
-    global cache
-    cache.local_files_only = True
+    _set_offline_mode(True)
 
 
 def disable_offline_mode():
@@ -189,8 +258,7 @@ def disable_offline_mode():
 
     This will allow network requests to be made again.
     """
-    global cache
-    cache.local_files_only = False
+    _set_offline_mode(False)
 
 
 @contextlib.contextmanager
@@ -198,15 +266,14 @@ def offline_mode_context(enabled=True):
     """
     Context manager to temporarily enable or disable offline mode for the web cache.
 
-    :param enabled: If `True`, enables offline mode. If `False`, disables it.
+    :param enabled: If ``True``, enables offline mode. If ``False``, disables it.
     """
-    global cache
-    original_mode = cache.local_files_only
-    cache.local_files_only = enabled
+    original_mode = is_offline_mode()
+    _set_offline_mode(enabled)
     try:
         yield
     finally:
-        cache.local_files_only = original_mode
+        _set_offline_mode(original_mode)
 
 
 def create_web_cache_file(url,
@@ -224,7 +291,7 @@ def create_web_cache_file(url,
 
     If the file exists in the cache already, return information for the existing file.
 
-    Append API tokens if applicable, such as `CIVIT_AI_TOKEN` from your environment.
+    Append API tokens if applicable, such as ``CIVIT_AI_TOKEN`` from your environment.
 
     :raise requests.RequestException: Can raise any exception
         raised by ``requests.get`` for request related errors.
@@ -237,17 +304,15 @@ def create_web_cache_file(url,
     :param mimetype_is_supported: A function that determines if a mimetype is supported for downloading.
     :param unknown_mimetype_exception: The exception type to raise when an unknown mimetype is encountered.
     :param overwrite: Always overwrite any previously cached file?
-    :param tqdm_pbar: tqdm progress bar type, if set to `None` no progress bar will be used. Defaults to `tqdm.tqdm`
+    :param tqdm_pbar: tqdm progress bar type, if set to ``None`` no progress bar will be used. Defaults to ``tqdm.tqdm``
     :param local_files_only: If ``True``, do not attempt to download files, only check cache.
     :param auth_token: Hugging Face token for a gated ``huggingface.co`` URL.
     :return: tuple(mimetype_str, filepath)
     """
 
-    global cache
-
     url = _append_tokens_to_url(url)
 
-    cached_file = cache.download(
+    cached_file = _get_cache().download(
         url,
         mime_acceptable_desc,
         mimetype_is_supported,
@@ -273,7 +338,7 @@ def cached_content_filename(path: str) -> str | None:
     :return: the server file name, or ``None`` when ``path`` is not a cache file
         or the name has not been stored yet
     """
-    return cache.filename_for_path(path)
+    return _get_cache().filename_for_path(path)
 
 
 def request_mimetype(url, local_files_only: bool = False, auth_token: str | None = None) -> str:
@@ -292,10 +357,8 @@ def request_mimetype(url, local_files_only: bool = False, auth_token: str | None
     :return: mimetype string
     """
 
-    global cache
-
     url = _append_tokens_to_url(url)
-    return cache.request_mimetype(
+    return _get_cache().request_mimetype(
         url, local_files_only,
         extra_headers=huggingface_authorization_header(url, auth_token))
 
@@ -307,4 +370,4 @@ def is_downloadable_url(string) -> bool:
     :param string: the string
     :return: ``True`` or ``False``
     """
-    return cache.is_downloadable_url(string)
+    return _filecache.WebFileCache.is_downloadable_url(string)

@@ -18,6 +18,7 @@
 # LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+import argparse
 import collections.abc
 import functools
 import os.path
@@ -119,10 +120,11 @@ def invoke_dgenerate(args: collections.abc.Sequence[str],
     :raises dgenerate.NonHFModelDownloadError:
     :raises dgenerate.UnsupportedPipelineConfigError:
     :raises dgenerate.PromptWeightingUnsupported:
+    :raises dgenerate.PromptEmbeddedArgumentError:
     :raises dgenerate.PluginNotFoundError:
     :raises dgenerate.PluginArgumentError:
     :raises dgenerate.ModuleFileNotFoundError:
-    :raises dgenerate.SpacyModelNotFoundException:
+    :raises dgenerate.SpacyModelNotFoundError:
     :raises dgenerate.WebFileCacheOfflineModeException:
     :raises OSError:
 
@@ -143,6 +145,42 @@ def _auth_token_from_cli_args(func):
             yield from func(*args, **kwargs)
 
     return wrapper
+
+
+def _sub_command_defines_verbose(sub_command: _subcommands.SubCommand) -> bool:
+    """
+    Does this sub-command have a ``-v/--verbose`` option of its own?
+
+    ``assistant`` creates its parser when it is called, the others
+    keep theirs as an attribute.
+    """
+    return isinstance(sub_command, _subcommands.AssistantSubCommand) or any(
+        '--verbose' in parser._option_string_actions
+        for parser in vars(sub_command).values()
+        if isinstance(parser, argparse.ArgumentParser))
+
+
+def _load_sub_command(uri: str,
+                      plugin_module_paths: list[str] | None,
+                      args: list[str],
+                      verbose: bool,
+                      local_files_only: bool) -> _subcommands.SubCommand:
+    """
+    Load a sub-command, returning ``-v`` to its arguments if it defines that option.
+    """
+
+    def load(sub_command_args):
+        return _subcommands.SubCommandLoader().load(
+            plugin_module_paths=plugin_module_paths,
+            uri=uri,
+            local_files_only=local_files_only,
+            args=sub_command_args)
+
+    sub_command = load(args)
+    if verbose and _sub_command_defines_verbose(sub_command):
+        # first, so that it is not placed after a "--"
+        return load(['-v', *args])
+    return sub_command
 
 
 @_auth_token_from_cli_args
@@ -200,7 +238,7 @@ def invoke_dgenerate_events(
     :raises dgenerate.PluginNotFoundError:
     :raises dgenerate.PluginArgumentError:
     :raises dgenerate.ModuleFileNotFoundError:
-    :raises dgenerate.SpacyModelNotFoundException:
+    :raises dgenerate.SpacyModelNotFoundError:
     :raises dgenerate.WebFileCacheOfflineModeException:
     :raises OSError:
 
@@ -403,11 +441,12 @@ def invoke_dgenerate_events(
         try:
             yield DgenerateExitEvent(
                 origin=invoke_dgenerate_events,
-                return_code=_subcommands.SubCommandLoader().load(
-                    plugin_module_paths=plugin_module_paths,
+                return_code=_load_sub_command(
                     uri=sub_command_name,
-                    local_files_only=offline_mode,
-                    args=offline_mode_rest)())
+                    plugin_module_paths=plugin_module_paths,
+                    args=offline_mode_rest,
+                    verbose=verbose,
+                    local_files_only=offline_mode)())
         except (_plugin.PluginNotFoundError,
                 _plugin.PluginArgumentError,
                 _hfhub.NonHFDownloadError,

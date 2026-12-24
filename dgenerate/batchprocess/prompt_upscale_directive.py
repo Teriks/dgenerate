@@ -50,8 +50,8 @@ class PromptUpscaleDirective(_configrunnerplugin.ConfigRunnerPlugin):
         with the output of the subcommand, this will set the template variable to a python
         list of upscaled prompt strings, similar to the behavior of \\setp.
 
-        This additional option disables all --sub-command prompt-upscale
-        options except "prompts", --help, and --upscaler.
+        This additional option disables the --sub-command prompt-upscale
+        options --output-format, --output, and --quote.
 
         See: \\prompt_upscale --help
 

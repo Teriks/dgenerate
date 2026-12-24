@@ -3,8 +3,8 @@
 
 # LTX-2 19B with Comfy-Org's FP4 Gemma 3 text encoder. The class is
 # Gemma3ForConditionalGeneration. The file is already quantized. Do not set
-# quantizer. FP4 matmuls need Blackwell; other devices decode the weights
-# for the matmul. The parent is Lightricks/LTX-2.
+# quantizer. FP4 matmuls need Blackwell or MPS; other devices decode the
+# weights for the matmul. The parent is Lightricks/LTX-2.
 
 # The distilled transformer uses the 8-value sigma table. Guidance stays at 1
 # and --inference-steps is omitted.

@@ -29,7 +29,7 @@ from dgenerate.plugin import PluginArg as _Pa
 
 class SubCommandLoader(_plugin.PluginLoader):
     """
-    Loads :py:class:`dgenerate.batchprocess.ConfigRunnerPlugin` plugins.
+    Loads :py:class:`dgenerate.subcommands.SubCommand` plugins.
     """
 
     def __init__(self):

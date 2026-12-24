@@ -28,7 +28,7 @@ import typing
 
 def get_scheduler_help(pipeline_cls, help_args: bool = False, indent: int = 0):
     """
-    Generate a help string containing info about a pipline classes compatible schedulers.
+    Generate a help string containing info about a pipeline class's compatible schedulers.
 
     :param pipeline_cls: The pipeline class
     :param help_args: Show individual scheduler arguments that can be specified via URI?

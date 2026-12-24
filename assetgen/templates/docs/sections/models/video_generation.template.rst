@@ -13,7 +13,7 @@ arguments writes one animation file.
 * MiniMax-H3 (``minimax-h3-video``)
 * Kandinsky 5 (``kandinsky5-video``)
 * Kandinsky 6 (``kandinsky6-video``)
-* LTX-2.5 (``ltx2``) and LTX-Video (``ltx-video``)
+* LTX-2 / LTX-2.5 (``ltx2``) and LTX-Video (``ltx-video``)
 * Wan 2.1 / 2.2 (``wan``, ``wan-animate``, and ``wan-animate-2``)
 
 HunyuanVideo 1.5, Motif-Video, and Kandinsky 5 write frames only.
@@ -76,15 +76,16 @@ With no image seed, a prompt generates a clip from noise. With one still in
 one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
-are aligned down to a multiple of 16. When ``--output-size`` is omitted, the
-still supplies the aspect ratio, and the image is resized to the canvas.
+are aligned down to a multiple of 16. With an opening still, the pipeline picks
+the canvas from the checkpoint's own resolution and the still's aspect ratio,
+so ``--output-size`` does not set the clip size.
 The video VAE is tiled, so ``--vae-tiling`` is rejected. ``--vae-slicing``
 is available. There is no soundtrack. ``--batch-size`` greater than 1 is
 rejected.
 
 ``--transformer`` replaces the denoising transformer. The parent checkpoint
-still supplies the VAE and text encoders. ``--quantizer-map`` can name the
-transformer and the Hunyuan text components.
+still supplies the VAE and text encoders. ``--quantizer-map`` can name
+``transformer``, ``text_encoder``, and ``text_encoder_2``.
 
 LoRA and offload
 ~~~~~~~~~~~~~~~~
@@ -126,14 +127,14 @@ one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
 are aligned down to a multiple of 16. When ``--output-size`` is omitted, the
-still supplies the aspect ratio, and the image is resized to the canvas.
+still supplies the canvas size, and the image is resized to the canvas.
 The video VAE is tiled, so ``--vae-tiling`` is rejected. ``--vae-slicing``
 is available. There is no soundtrack. ``--batch-size`` greater than 1 is
 rejected.
 
 ``--transformer`` replaces the denoising transformer. The parent checkpoint
-still supplies the VAE and text encoders. ``--quantizer-map`` can name the
-transformer and the Motif text components. A GGUF transformer can be used
+still supplies the VAE and text encoders. ``--quantizer-map`` can name
+``transformer`` and ``text_encoder``. A GGUF transformer can be used
 for either mode while the model path stays the parent Diffusers repository.
 
 Timestep schedule
@@ -146,8 +147,8 @@ expressions evaluated with the scheduler's default array named ``timesteps``
 The number of selected timesteps replaces ``--inference-steps`` for that run.
 ``--timesteps`` cannot be combined with ``--sigmas``. Both work with any model
 type whose scheduler takes them, including pipelines that do not accept them
-as call arguments; the schedule is applied at the scheduler. Motif's default
-``DPMSolverMultistepScheduler`` takes timesteps only; select
+as call arguments; the schedule is applied at the scheduler.
+``DPMSolverMultistepScheduler`` takes timesteps only; use
 ``FlowMatchEulerDiscreteScheduler`` for ``--sigmas``.
 
 LoRA and GGUF
@@ -211,15 +212,15 @@ and `examples/minimax_h3_video/keyframes/config.dgen <https://github.com/Teriks/
 
 .. code-block:: shell
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --inference-steps 30 --video-lengths 5 \\
-        --animation-format mp4 --output-size 1344x768 \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --inference-steps 30 --video-lengths 5 \
+        --animation-format mp4 --output-size 1344x768 \
         --prompts "A red fox trotting through a snowy pine forest, snow crunching underfoot"
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --video-lengths 5 --animation-format mp4 \\
-        --output-size 1024x576 \\
-        --image-seeds "examples/media/man-fighting-pose.jpg;last-frame=examples/media/beach.jpg" \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --video-lengths 5 --animation-format mp4 \
+        --output-size 1024x576 \
+        --image-seeds "examples/media/man-fighting-pose.jpg;last-frame=examples/media/beach.jpg" \
         --prompts "The man in the opening frame walks onto the beach in the closing frame"
 
 References
@@ -239,10 +240,10 @@ See `examples/minimax_h3_video/references/config.dgen <https://github.com/Teriks
 
 .. code-block:: shell
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --video-lengths 5 --animation-format mp4 \\
-        --output-size 1024x576 \\
-        --image-seeds "reference=examples/media/man-fighting-pose.jpg, examples/media/rickroll-roll.gif" \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --video-lengths 5 --animation-format mp4 \
+        --output-size 1024x576 \
+        --image-seeds "reference=examples/media/man-fighting-pose.jpg, examples/media/rickroll-roll.gif" \
         --prompts "The man in the image dances with the motion in the video"
 
 Fun control
@@ -265,12 +266,12 @@ See `examples/minimax_h3_video/controlnet/config.dgen <https://github.com/Teriks
 
 .. code-block:: shell
 
-    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \\
-        --model-sequential-offload --video-lengths 5 --animation-format mp4 \\
-        --output-size 1024x576 \\
-        --control-nets "alibaba-pai/MiniMax-H3-Fun-Controlnet-Union-2.0;weight-name=MiniMax-H3-Fun-Controlnet-Union-2.0.safetensors" \\
-        --control-image-processors "openpose;include-hand=true;include-face=true" \\
-        --image-seeds examples/media/rickroll-roll.gif \\
+    dgenerate MiniMaxAI/MiniMax-H3 --model-type minimax-h3-video --dtype bfloat16 \
+        --model-sequential-offload --video-lengths 5 --animation-format mp4 \
+        --output-size 1024x576 \
+        --control-nets "alibaba-pai/MiniMax-H3-Fun-Controlnet-Union-2.0;weight-name=MiniMax-H3-Fun-Controlnet-Union-2.0.safetensors" \
+        --control-image-processors "openpose;include-hand=true;include-face=true" \
+        --image-seeds examples/media/rickroll-roll.gif \
         --prompts "A person dancing, following the pose in the control video"
 
 Weights
@@ -322,7 +323,7 @@ one reference, ``last-frame=``, and the Wan VACE keywords are rejected.
 ``--video-lengths`` is seconds. The duration becomes a frame count from
 ``--video-fps`` and the checkpoint VAE's temporal stride. Width and height
 are aligned down to a multiple of 16. When ``--output-size`` is omitted, the
-still supplies the aspect ratio, and the image is resized to the canvas.
+still supplies the canvas size, and the image is resized to the canvas.
 The video VAE is tiled, so ``--vae-tiling`` is rejected. ``--vae-slicing``
 is available. There is no soundtrack. ``--batch-size`` greater than 1 is
 rejected.
@@ -387,19 +388,19 @@ prompt or audio guidance scale. Describe the sound in the same prompt.
 
 .. code-block:: shell
 
-    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \\
-        --model-type kandinsky6-video --dtype bfloat16 \\
-        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \\
-        --video-lengths 5 --video-fps 24 --animation-format mp4 \\
-        --output-size 864x480 \\
+    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \
+        --model-type kandinsky6-video --dtype bfloat16 \
+        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \
+        --video-lengths 5 --video-fps 24 --animation-format mp4 \
+        --output-size 864x480 \
         --prompts "A red kite glides above a windswept coastal meadow at golden hour. Audio: wind and distant surf."
 
-    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \\
-        --model-type kandinsky6-video --dtype bfloat16 \\
-        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \\
-        --image-seeds examples/media/man-fighting-pose.jpg \\
-        --video-lengths 5 --video-fps 24 --animation-format mp4 \\
-        --output-size 864x480 \\
+    dgenerate kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers \
+        --model-type kandinsky6-video --dtype bfloat16 \
+        --model-sequential-offload --inference-steps 10 --guidance-scales 1 \
+        --image-seeds examples/media/man-fighting-pose.jpg \
+        --video-lengths 5 --video-fps 24 --animation-format mp4 \
+        --output-size 864x480 \
         --prompts "The person slowly lowers their arms and turns toward the camera. Audio: cloth movement, a quiet room."
 
 * `Text-to-video, Lite distilled <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky6/text_to_video/config.dgen>`_
@@ -449,7 +450,9 @@ time axis on the checkpoint table. The reference long side defaults to 864.
 sequential CPU offload. ``--model-cpu-offload`` and ``--model-group-offload``
 are available as well. The video VAE is tiled already, so ``--vae-tiling`` is
 rejected. ``--vae-slicing`` is available. ``--batch-size`` greater than 1 is
-rejected. ``--timesteps`` sets an explicit timestep schedule.
+rejected. ``--timesteps`` sets an explicit timestep schedule when
+``FlowMatchEulerDiscreteScheduler`` is loaded. ``PiflowScheduler`` takes
+neither ``--timesteps`` nor ``--sigmas``.
 
 * `Spectrum <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky6/spectrum/lite-config.dgen>`_
 * `DyPE <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky6/dype/lite-config.dgen>`_
@@ -518,8 +521,7 @@ and
 * ``images:`` is rejected.
 
 Width and height are rounded down to a multiple of 32, with a warning. ``--video-fps`` defaults to 24.
-``--video-lengths`` snaps to ``8k+1`` frames at that rate, the same rule as a
-conditioning clip.
+``--video-lengths`` snaps to the nearest ``8k+1`` frames at that rate.
 
 ``--model-sequential-offload``, ``--model-cpu-offload``, and ``--model-group-offload``
 work the same way they do for image models. ``--torch-compile`` compiles the
@@ -565,9 +567,11 @@ repository still supplies the VAE and text encoders. ``--scheduler`` accepts
 ``FlowMatchEulerDiscreteScheduler`` and its URI arguments.
 
 These options are rejected: ``--ltx-audio-guidance-scales``,
-``--ltx-audio-guidance-rescales``, ``--sigmas``, ``--ltx-ic-lora``,
-``--ltx-latent-upscale``, ``--ltx-stg-scales``, ``--ltx-modality-scales``,
-``--ltx-video-decoder diffusion``, ``--ltx-diffusion-decode-tile``, ``--pipeline-prompt-enhance``,
+``--ltx-audio-guidance-rescales``, ``--ltx-ic-lora``,
+``--ltx-latent-upscale``, ``--ltx-stg-scales``, ``--ltx-audio-stg-scales``,
+``--ltx-stg-blocks``, ``--ltx-modality-scales``, ``--ltx-audio-modality-scales``,
+``--ltx-video-decoder diffusion``, ``--ltx-diffusion-decoder``,
+``--ltx-diffusion-decode-tile``, ``--pipeline-prompt-enhance``, ``--prompt-upsampler``,
 ``--ltx-image-crfs``, ``--ltx-no-cross-timestep``,
 ``--ltx-video-min-seconds``, and ``--ltx-video-max-seconds``.
 
@@ -619,8 +623,8 @@ choose which frames of the video are used. The slice applies to both the main pa
 
 Frame counts:
 
-* Each conditioning clip is cut to a frame count of ``8k+1``, the same rule as the
-  output length. A 54 frame gif gives 49 conditioning frames.
+* Each conditioning clip is cut down to a frame count of ``8k+1``.
+  A 54 frame gif gives 49 conditioning frames.
 * A clip longer than the output is cut to fit. With ``--video-lengths`` set, only the
   frames that can be used are decoded. Without it the whole slice is decoded, so use
   ``--frame-end`` on long files.
@@ -747,8 +751,8 @@ distilled checkpoint with an omitted step count runs its 8-value sigma table.
 * Omitted guidance is ``1`` (unguided). Any explicit guidance value is used as written.
 * Video guidance and audio guidance receive that same number unless
   ``--ltx-audio-guidance-scales`` is set.
-* After the clip runs, the written config records 8 steps and the guidance that
-  was actually used.
+* After the clip runs, the written config records the step count and guidance that
+  were actually used. An omitted step count is recorded as 8.
 
 **Scheduler with dynamic shifting**
 
@@ -765,12 +769,16 @@ distilled checkpoint with an omitted step count runs its 8-value sigma table.
 This path wins over both of the above.
 
 * A CSV list is the schedule. An ``expr:`` expression is evaluated against the
-  distilled table when the scheduler has no dynamic shifting, or against
-  ``scheduler.set_timesteps(--inference-steps)`` when it does.
+  distilled table when the scheduler has no dynamic shifting, or against the
+  evenly spaced schedule from 1 down to ``1 / --inference-steps``, before the
+  pipeline's shift, when it does.
 * The step count becomes the length of the resulting list. ``--inference-steps``
   is overwritten to match, including in the written config.
 * ``--guidance-scales`` is used as written. Video and audio guidance get the same
   value unless ``--ltx-audio-guidance-scales`` is set.
+* With ``--model-type ltx2``, omitted guidance is ``1`` when the scheduler has no
+  dynamic shifting. With dynamic shifting it uses the pipeline's own video ``3``
+  and audio ``7``.
 
 ``--sigmas`` is combinatorial with ``--guidance-scales``, ``--inference-steps``,
 ``--guidance-rescales``, ``--ltx-audio-guidance-scales``,
@@ -782,14 +790,16 @@ This path wins over both of the above.
 
 LTX accepts this. A value you set is sent as video guidance rescale, and as
 audio rescale unless ``--ltx-audio-guidance-rescales`` is set. If you omit it,
-the pipeline keeps its own default (``0.7``). The rescale only applies while
+the pipeline keeps its own default (``0.7`` on LTX-2, ``0`` on LTX-Video). The rescale only applies while
 classifier-free guidance is on (guidance greater than 1).
 
 ``--max-sequence-length``
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-LTX accepts this as Gemma's prompt token budget, from 1 to 1024. If you omit
-it, the pipeline keeps 1024.
+With ``--model-type ltx2`` this is Gemma's prompt token budget, from 1 to 1024.
+If you omit it, the pipeline keeps 1024. With ``--model-type ltx-video`` it is
+T5's budget, from 1 to 512. If you omit it, the pipeline default is used: 128,
+or 256 when the clip has a ``last-frame=``, an opening clip, or a placed condition.
 
 ``--vae-slicing``
 ^^^^^^^^^^^^^^^^^
@@ -807,6 +817,9 @@ and ``--ltx-stg-blocks`` is omitted, block ``28`` is used.
 when omitted. ``--ltx-no-cross-timestep`` selects the LTX-2.0 cross-modality timestep.
 LTX-2.3 and LTX-2.5 leave that timestep on.
 
+When ``--ltx-stg-scales`` and ``--ltx-modality-scales`` are omitted, a full
+checkpoint uses the pipeline defaults (STG ``1`` and modality guidance ``3``),
+and a distilled checkpoint turns both off (STG ``0`` and modality guidance ``1``).
 A full-transformer one-pass call uses video guidance ``3``, audio guidance ``7``,
 STG ``1``, and modality guidance ``3``. The distilled checkpoint stays at guidance ``1``
 and does not use those extra terms.
@@ -845,7 +858,7 @@ Submodels
 ``--unet`` is rejected. ``--vae`` and ``--text-encoders`` work like they do
 for image models, including ``+`` to keep a slot's checkpoint default.
 ``--vae`` accepts ``AutoencoderKLLTX2Video`` (and ``AutoencoderKLLTXVideo``
-for LTX-Video). ``--transformer`` and ``--loras`` do.
+for LTX-Video). ``--transformer`` and ``--loras`` are described below.
 
 ``--quantizer`` quantizes the diffusion transformer, the text encoder, and the text
 connectors. ``--quantizer-map`` can limit that to ``transformer``, ``text_encoder``, or
@@ -1012,7 +1025,7 @@ A still placed on a latent frame is held across the output frames that latent
 frame covers, so the picture stays still there instead of moving through it.
 ``ltx-index=0`` holds the opening. ``ltx-index=-1`` holds the last latent frame,
 the same slot ``last-frame=`` uses. ``ltx-index=4`` on a long clip is the latent frame
-that begins at output frame 33 (``1 + 4*8``).
+that begins at output frame 25 (``1 + 3*8``).
 
 A video or animated image placed at an index starts at that latent frame. Its
 frame count is still cut to ``8k+1`` before it is placed, using the same rule as
@@ -1106,11 +1119,13 @@ for Wan 2.2 MoE.
 ``--video-fps`` defaults to 16 for wan, 30 for wan-animate, and 24 for
 wan-animate-2. ``--video-lengths`` is seconds. Wan snaps that duration to
 ``temporal*k+1`` frames, where ``temporal`` comes from the loaded VAE (4 on Wan
-2.1). Five seconds at 16 fps is 81 frames. Width and height must be divisible
-by the checkpoint's spatial multiple, which is 16 on the published Diffusers
-checkpoints. ``832x480`` and ``1280x720`` are the sizes used in the examples.
+2.1). Five seconds at 16 fps is 81 frames. Width and height are rounded down to
+the checkpoint's spatial multiple, with a warning. It is 16 on the published 1.3B
+and 14B checkpoints and 32 on ``Wan-AI/Wan2.2-TI2V-5B-Diffusers``.
+``832x480`` and ``1280x720`` are the sizes used in the examples.
 
-``--scheduler`` for ``--model-type wan`` is ``FlowMatchEulerDiscreteScheduler``.
+``--scheduler`` for ``--model-type wan`` accepts ``UniPCMultistepScheduler``, which
+the published checkpoints load, and ``FlowMatchEulerDiscreteScheduler``.
 Wan-Animate uses ``UniPCMultistepScheduler``. Wan-Animate-2 also accepts
 ``EulerDiscreteScheduler``, ``DPMSolverMultistepScheduler``, and
 ``FlowMatchEulerDiscreteScheduler``.
@@ -1125,7 +1140,7 @@ the small Wan 2.1 checkpoint.
 
 .. code-block:: bash
 
-    Wan-AI/Wan2.2-T2V-A14B-Diffusers --model-type wan \
+    dgenerate Wan-AI/Wan2.2-T2V-A14B-Diffusers --model-type wan \
         --guidance-scales 4 --wan-low-noise-guidance-scales 3 \
         --video-lengths 5 --video-fps 16 --output-size 832x480 \
         --prompts "a red fox riding a horse down a highway;static, blurry"
@@ -1138,10 +1153,12 @@ for Wan 2.2.
 Image to video
 ~~~~~~~~~~~~~~
 
-One still is the first frame. The checkpoint needs an image encoder.
+One still is the first frame. Load an image-to-video checkpoint.
 ``Wan-AI/Wan2.2-I2V-A14B-Diffusers`` is the Wan 2.2 image-to-video model.
-It only embeds the opening still. ``last-frame=`` still needs a first-last-frame
-checkpoint such as ``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers``.
+It has no image encoder, and it also accepts ``last-frame=``. The Wan 2.1 I2V
+checkpoints embed only the opening still with their image encoder. On Wan 2.1,
+``last-frame=`` needs a first-last-frame checkpoint such as
+``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers``.
 
 .. code-block:: bash
 
@@ -1156,7 +1173,8 @@ First and last frame
 ~~~~~~~~~~~~~~~~~~~~
 
 ``last-frame=`` is first-last-frame (FLF2V). Load a checkpoint such as
-``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers``. Combining ``last-frame=`` with a
+``Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers`` or
+``Wan-AI/Wan2.2-I2V-A14B-Diffusers``. Combining ``last-frame=`` with a
 Wan 2.1 I2V transformer is rejected, because that transformer cannot embed
 the first and last images together. The published FLF2V size is ``1280x720``.
 
@@ -1172,10 +1190,12 @@ Video to video
 A video or animated image in the seed path is video-to-video. ``--video-lengths``
 is rejected. The output follows the input clip. Trim it with ``frame-start=``
 and ``frame-end=`` on the seed, or with ``--frame-start`` and ``--frame-end``.
-``--image-seed-strengths``, or ``strength=`` on the seed, is how strongly the
-result stays with the input. ``--timesteps`` takes an explicit timestep schedule
-in this mode only. Each value is a comma-separated integer list or an ``expr:``
-expression, tried in turn.
+``--image-seed-strengths``, or ``strength=`` on the seed, is how far the
+result may move from the input. A lower value stays closer to it. The default
+is 0.8. ``--timesteps`` takes an explicit timestep schedule in every mode of
+``--model-type wan``. It needs ``--scheduler FlowMatchEulerDiscreteScheduler``, because
+``UniPCMultistepScheduler`` does not take one. Each value is a comma-separated
+integer list or an ``expr:`` expression, tried in turn.
 
 .. code-block:: bash
 
@@ -1262,7 +1282,7 @@ use this option.
     --image-seeds "character.jpg;wan-driving=motion.mp4;frame-end=48" \
         --wan-animate-preprocess
 
-    --wan-animate-mode replace \
+    --wan-animate-mode replace --wan-animate-preprocess \
         --image-seeds "character.jpg;wan-driving=motion.mp4;wan-background=scene.mp4;mask=person.gif"
 
 ``last-frame=``, ``control=``, and ``reference=`` are rejected. Those keywords
@@ -1334,7 +1354,8 @@ offload move a GGUF or SDNQ transformer. Bitsandbytes 8-bit stays on the GPU
 where it was loaded, and bitsandbytes 4-bit stays on the GPU under sequential
 offload. Group offload streams the full-precision modules, such as the VAE and text
 encoder, and places a GGUF, SDNQ, or bitsandbytes transformer on the run
-device instead of streaming its packed weights.
+device instead of streaming its packed weights. On Wan-Animate-2 a quantized
+transformer stays on the run device under all three offload options.
 
 See `examples/wan/gguf <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/wan/gguf>`_
 and `examples/wan/lora/lora-config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/wan/lora/lora-config.dgen>`_.

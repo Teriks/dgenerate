@@ -3,10 +3,18 @@
 
 # Krea 2 Raw with a GGUF transformer and the official Qwen3-VL 4B GGUF as
 # the text encoder. Raw and Turbo share this encoder. The GGUF is the
-# language tower; its mmproj sidecar is not loaded. Image conditioning
-# should use the ComfyUI safetensors encoder, which includes the vision
-# tower: examples/krea2/comfy_quant/text-encoder-config.dgen
+# language tower; its mmproj sidecar is not loaded here. For image
+# conditioning, set "mmproj" to the vision tower GGUF, or use the ComfyUI
+# safetensors encoder, which includes the vision tower:
+# examples/krea2/comfy_quant/text-encoder-config.dgen
 # The file is already quantized. Do not set quantizer.
+
+\set token %HF_TOKEN%
+
+{% if not token.strip() and not '--auth-token' in injected_args %}
+    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
+    \exit
+{% endif %}
 
 krea/Krea-2-Raw
 --model-type krea2

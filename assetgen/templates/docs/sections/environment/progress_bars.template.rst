@@ -1,7 +1,7 @@
 Progress Bars
 =============
 
-Download, hash, upscale, and generation progress bars are drawn when stderr
+Download, hash, upscale, and generation progress bars are drawn even when stderr
 is not a terminal. That includes the Console UI and output redirected to a
 log. The Console UI output pane handles carriage return and cursor-movement
 sequences, so the bars redraw in place.

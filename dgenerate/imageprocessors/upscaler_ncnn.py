@@ -105,29 +105,29 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
 
     The "threads" argument determines the number of cpu threads used, the
     default value is "auto" which uses the maximum amount. You may also pass
-    "half" to use half the cpus logical thread count.
+    "half" to use half the CPU's logical thread count.
 
     The "blocktime" argument determines the blocktime in milliseconds
     for OpenMP parallelization when running on the cpu, this value
-    should be between 0 and 400 milliseconds, if you do not specify
-    the NCNN default for your platform is used. You cannot use this
+    should be between 0 and 400 milliseconds. If you do not specify
+    it, the NCNN default for your platform is used. You cannot use this
     argument when running on the GPU, an argument error will be thrown.
 
     The "winograd" argument determines if the winograd convolution
     optimization is used when running on the CPU. If you do not specify
-    it, the NCNN default for you platform is used. You cannot use this
+    it, the NCNN default for your platform is used. You cannot use this
     argument when running on the GPU, an argument error will be thrown.
 
     The "sgemm" argument determines if the sgemm convolution
     optimization is used when running on the CPU. If you do not specify
-    it, the NCNN default for you platform is used. You cannot use this
+    it, the NCNN default for your platform is used. You cannot use this
     argument when running on the GPU, an argument error will be thrown.
 
     The "tile" argument can be used to specify the tile size for tiled upscaling, it
     must be divisible by 2 and be less than or equal to 400, the default is 400.
     Tile size is limited to a max of 400 due to memory allocator issues in ncnn.
-    You may disable tiling by setting "tile=0" however, you can only do this for
-    images under 400 pixels in both dimensions, if the image is over 400 pixels
+    You may disable tiling by setting "tile=0", however, you can only do this for
+    images no larger than 400 pixels in both dimensions. If the image is over 400 pixels
     in any dimension, and you disabled tiling, a usage error will be thrown.
 
     The "overlap" argument can be used to specify the overlap amount of each
@@ -138,7 +138,8 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
     resizing algorithm for the best quality. This is effectively equivalent to basic image resizing of
     the upscaled output post upscale, just with somewhat reduced memory overhead as it occurs during tiling.
     When this argument is not specified, the scale of the model architecture is used and no resizing occurs.
-    This argument must be greater than or equal to 1.
+    This argument must be greater than or equal to 1. When "tile=0" is specified, the whole output of the
+    model is resized.
 
     The "pre-resize" argument is a boolean value determining if the processing
     should take place before or after the image is resized by dgenerate.
@@ -177,14 +178,19 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
         """
         :param model: NCNN compatible upscaler model on disk, or at a URL
         :param param: NCNN model param file on disk, or at a URL
-        :param factor: upscale factor
         :param use_gpu: use a GPU?
         :param gpu_index: which GPU to use, zero indexed.
         :param threads: Number of CPU threads, or "auto", or "half"
+        :param blocktime: OpenMP blocktime in milliseconds, from 0 to 400, CPU only.
+            ``None`` uses the NCNN default for your platform.
+        :param winograd: use the winograd convolution optimization? CPU only.
+            ``None`` uses the NCNN default for your platform.
+        :param sgemm: use the sgemm convolution optimization? CPU only.
+            ``None`` uses the NCNN default for your platform.
         :param tile: specifies the tile size for tiled upscaling, it must be divisible by 2, and defaults to 400.
             Specifying values over 400 is not supported.
         :param overlap: the overlap amount of each tile in pixels, it must be greater than or equal to 0, and defaults to 8.
-        :param scale: the scale factor to use for the upscaler, it must be greater than 1, and defaults to None (meaning use the model's scale).
+        :param scale: the scale factor to use for the upscaler, it must be greater than or equal to 1, and defaults to None (meaning use the model's scale).
         :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class
         """
@@ -193,19 +199,16 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
 
         if _ncnn_model is None:
             raise _exceptions.ImageProcessorError(
-                'Cannot use ncnn-upscaler without ncnn installed.')
+                'Cannot use upscaler-ncnn without ncnn installed.')
 
         if isinstance(tile, str):
-            tile = tile.lower()
-            if tile != 'auto':
-                raise self.argument_error(
-                    f'Argument "tile" passed unrecognized string: "{tile}", expected "auto".')
-        else:
-            if tile != 0 and tile < 2:
-                raise self.argument_error('Argument "tile" must be greater than 2, or exactly 0.')
+            raise self.argument_error('Argument "tile" must be an integer.')
 
-            if tile % 2 != 0:
-                raise self.argument_error('Argument "tile" must be divisible by 2.')
+        if tile != 0 and tile < 2:
+            raise self.argument_error('Argument "tile" must be greater than 2, or exactly 0.')
+
+        if tile % 2 != 0:
+            raise self.argument_error('Argument "tile" must be divisible by 2.')
 
         if tile > 400:
             raise self.argument_error('Argument "tile" may not be greater than 400.')
@@ -353,7 +356,17 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
                     'upscaler-ncnn cannot handle argument value "tile=0" '
                     'with images larger than 400 pixels.')
 
-            return _output_to_pil(self._model(in_img)[0])
+            output = model(in_img)
+            model_scale = model.broadcast_data.scale
+
+            if self._scale is not None and self._scale != model_scale:
+                output = _upscale_tiler._resize_tensor(
+                    output,
+                    in_img.shape[2] * self._scale,
+                    in_img.shape[3] * self._scale,
+                    self._scale / model_scale)
+
+            return _output_to_pil(output[0])
 
         oom = True
 

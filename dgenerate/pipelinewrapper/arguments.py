@@ -63,7 +63,7 @@ class GenerationArguments(_types.SetFromMixin):
 
     second_model_scheduler_uri: _types.OptionalUri = None
     """
-    SDXL refiner scheduler / Stable Cascade Decoder URI, if not specified, defaults to :py:attr:`GenerationArguments.scheduler_uri`
+    SDXL refiner / Stable Cascade Decoder scheduler URI, if not specified, defaults to :py:attr:`GenerationArguments.scheduler_uri`
     """
 
     prompt_weighter_uri: _types.OptionalUri = None
@@ -237,7 +237,8 @@ class GenerationArguments(_types.SetFromMixin):
 
     reference_images: _types.OptionalImages = None
     """
-    Reference images for Flux.2.
+    Reference images for Flux.2, and for the other model types where a seed image
+    is a condition image. See :py:func:`dgenerate.pipelinewrapper.model_type_image_is_condition`.
 
     Text-to-image passes these as ``image``. They are not an img2img init and
     there is no strength. Klein inpaint passes these as ``image_reference``,
@@ -283,9 +284,10 @@ class GenerationArguments(_types.SetFromMixin):
     inpainting generation with Deep Floyd. When performing txt2img 
     generation :py:attr:`GenerationArguments.images` is used.
     
-    When a tensor is provided, it represents latent space data from a previous Floyd stage.
+    When a tensor is provided, it is the image tensor output of the previous Floyd stage,
+    and it is passed to the pipeline unchanged. Deep Floyd works in pixel space and has no VAE.
     
-    Incoming floyd images will be automatically aligned by 8.
+    Incoming floyd images that are not tensors will be automatically aligned by 8.
     """
 
     width: _types.OptionalInteger = None
@@ -384,8 +386,12 @@ class GenerationArguments(_types.SetFromMixin):
     For Stable Diffusion 3 and Flux this is the T5 encoder. Those models default
     to 256 and 512 respectively, and the allowed range is 1 to 512.
     
-    For LTX this is Gemma. Omitting it leaves the pipeline default of 1024.
+    For LTX-2 this is Gemma. Omitting it leaves the pipeline default of 1024.
     The allowed range is 1 to 1024.
+    
+    For LTX-Video this is the T5 encoder, and the allowed range is 1 to 512.
+    
+    Wan and the flow-image model types accept this too, except Qwen-Image 2.1.
     
     High values result in more resource usage and processing time.
     """
@@ -417,18 +423,23 @@ class GenerationArguments(_types.SetFromMixin):
 
     upscaler_noise_level: _types.OptionalInteger = None
     """
-    Upscaler noise level for the :py:attr:`dgenerate.pipelinewrapper.ModelType.UPSCALER_X4` model type only.
+    Upscaler noise level for the :py:attr:`dgenerate.pipelinewrapper.ModelType.UPSCALER_X4`,
+    :py:attr:`dgenerate.pipelinewrapper.ModelType.IFS`, and
+    :py:attr:`dgenerate.pipelinewrapper.ModelType.IFS_IMG2IMG` model types.
+    
+    Defaults to 20 for ``upscaler-x4``, 250 for ``ifs`` and ``ifs-img2img``, and 0 for ``ifs`` inpainting.
     """
 
     sdxl_high_noise_fraction: _types.OptionalFloat = None
     """
     SDXL high noise fraction. This proportion of timesteps/inference steps are handled by the primary model,
-    while the inverse proportion is handled by the refiner model when an SDXL **model_type** value.
+    while the inverse proportion is handled by the SDXL refiner model.
     
     When the refiner is operating in edit mode the number of total inference steps
     for the refiner will be calculated in a different manner, currently the
-    refiner operates in edit mode during generations involving ControlNets as 
-    well as inpainting. 
+    refiner operates in edit mode during generations involving ControlNets,
+    T2I Adapters, adetailer, or inpainting, and when
+    :py:attr:`.GenerationArguments.sdxl_refiner_edit` is enabled.
     
     In edit mode, the refiner uses img2img with an image seed strength
     to add details to the image instead of cooperative denoising, this image 
@@ -468,15 +479,15 @@ class GenerationArguments(_types.SetFromMixin):
 
     sdxl_refiner_guidance_rescale: _types.OptionalFloat = None
     """
-    Override the guidance rescale value used by the SDXL refiner, which is normally set to the value of
-    :py:attr:`.GenerationArguments.guidance_rescale`.
+    Guidance rescale value for the SDXL refiner. When omitted, the refiner uses its pipeline default.
+    :py:attr:`.GenerationArguments.guidance_rescale` is not passed to the refiner.
     """
 
     sdxl_aesthetic_score: _types.OptionalFloat = None
     """
-    Optional, defaults to 6.0. This argument is used for img2img and inpainting operations only
+    Optional, defaults to 6.0. This argument is used for img2img and inpainting operations only.
     Used to simulate an aesthetic score of the generated image by influencing the positive text condition.
-    Part of SDXL's micro-conditioning as explained in section 2.2 of [https://huggingface.co/papers/2307.01952](https://huggingface.co/papers/2307.01952).
+    Part of SDXL's micro-conditioning as explained in section 2.2 of https://huggingface.co/papers/2307.01952.
     """
 
     sdxl_original_size: _types.OptionalSize = None
@@ -485,7 +496,7 @@ class GenerationArguments(_types.SetFromMixin):
     If :py:attr:`.GenerationArguments.sdxl_original_size` is not the same as :py:attr:`.GenerationArguments.sdxl_target_size` 
     the image will appear to be down- or up-sampled. :py:attr:`.GenerationArguments.sdxl_original_size` defaults to ``(width, height)`` 
     if not specified or the size of any input images provided. Part of SDXL's micro-conditioning as explained in section 2.2 of 
-    [https://huggingface.co/papers/2307.01952](https://huggingface.co/papers/2307.01952).
+    https://huggingface.co/papers/2307.01952.
     """
 
     sdxl_target_size: _types.OptionalSize = None
@@ -493,7 +504,7 @@ class GenerationArguments(_types.SetFromMixin):
     Optional SDXL conditioning parameter.
     For most cases, :py:attr:`.GenerationArguments.sdxl_target_size` should be set to the desired height and width of the generated image. If
     not specified it will default to ``(width, height)`` or the size of any input images provided. Part of SDXL's 
-    micro-conditioning as explained in section 2.2 of [https://huggingface.co/papers/2307.01952](https://huggingface.co/papers/2307.01952).
+    micro-conditioning as explained in section 2.2 of https://huggingface.co/papers/2307.01952.
     """
 
     sdxl_crops_coords_top_left: _types.OptionalCoordinate = None
@@ -502,7 +513,7 @@ class GenerationArguments(_types.SetFromMixin):
     :py:attr:`.GenerationArguments.sdxl_crops_coords_top_left` can be used to generate an image that appears to be "cropped" from the position
     :py:attr:`.GenerationArguments.sdxl_crops_coords_top_left` downwards. Favorable, well-centered images are usually achieved by setting
     :py:attr:`.GenerationArguments.sdxl_crops_coords_top_left` to (0, 0). Part of SDXL's micro-conditioning as explained in section 2.2 of
-    [https://huggingface.co/papers/2307.01952](https://huggingface.co/papers/2307.01952).
+    https://huggingface.co/papers/2307.01952.
     """
 
     sdxl_negative_aesthetic_score: _types.OptionalFloat = None
@@ -519,7 +530,7 @@ class GenerationArguments(_types.SetFromMixin):
     Optional SDXL conditioning parameter.
     To negatively condition the generation process based on a specific image resolution. Part of SDXL's
     micro-conditioning as explained in section 2.2 of
-    [https://huggingface.co/papers/2307.01952](https://huggingface.co/papers/2307.01952). For more
+    https://huggingface.co/papers/2307.01952. For more
     information, refer to this issue thread: https://github.com/huggingface/diffusers/issues/4208.
     """
 
@@ -532,7 +543,7 @@ class GenerationArguments(_types.SetFromMixin):
     Optional SDXL conditioning parameter.
     To negatively condition the generation process based on a target image resolution. It should be as same
     as the :py:attr:`.GenerationArguments.sdxl_target_size` for most cases. Part of SDXL's micro-conditioning as 
-    explained in section 2.2 of [https://huggingface.co/papers/2307.01952](https://huggingface.co/papers/2307.01952).
+    explained in section 2.2 of https://huggingface.co/papers/2307.01952.
     For more information, refer to this issue thread: https://github.com/huggingface/diffusers/issues/4208.
     """
 
@@ -543,42 +554,42 @@ class GenerationArguments(_types.SetFromMixin):
 
     sdxl_refiner_aesthetic_score: _types.OptionalFloat = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_aesthetic_score`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_aesthetic_score`
     """
 
     sdxl_refiner_original_size: _types.OptionalSize = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_original_size`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_original_size`
     """
 
     sdxl_refiner_target_size: _types.OptionalSize = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_target_size`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_target_size`
     """
 
     sdxl_refiner_crops_coords_top_left: _types.OptionalCoordinate = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_crops_coords_top_left`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_crops_coords_top_left`
     """
 
     sdxl_refiner_negative_aesthetic_score: _types.OptionalFloat = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_negative_aesthetic_score`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_negative_aesthetic_score`
     """
 
     sdxl_refiner_negative_original_size: _types.OptionalSize = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_negative_original_size`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_negative_original_size`
     """
 
     sdxl_refiner_negative_target_size: _types.OptionalSize = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_negative_target_size`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_negative_target_size`
     """
 
     sdxl_refiner_negative_crops_coords_top_left: _types.OptionalCoordinate = None
     """
-    Override the refiner value usually taken from :py:attr:`.GenerationArguments.sdxl_negative_crops_coords_top_left`
+    SDXL refiner value, omitted leaves the refiner pipeline default. The refiner does not receive :py:attr:`.GenerationArguments.sdxl_negative_crops_coords_top_left`
     """
 
     guidance_scale: _types.OptionalFloat = None
@@ -594,7 +605,7 @@ class GenerationArguments(_types.SetFromMixin):
 
     sigmas: collections.abc.Sequence[float] | str | None = None
     """
-    Sigma values, this is supported when using a when using 
+    Sigma values, this is supported when using 
     a :py:attr:`GenerationArguments.scheduler_uri` that supports setting sigmas.
     
     Sigma values control the noise schedule in the diffusion process, allowing for 
@@ -630,7 +641,8 @@ class GenerationArguments(_types.SetFromMixin):
     
     This argument can be used to specify The FreeU parameters: s1, s2, b1, and b2 in that order.
     
-    This argument only applies to models that utilize a UNet: SD1.5/2, SDXL, and Kolors
+    This argument only applies to models that utilize a UNet: SD1.5/2, SDXL, Kolors,
+    ``pix2pix``, ``sdxl-pix2pix``, ``upscaler-x2``, and ``upscaler-x4``.
     
     See: https://huggingface.co/docs/diffusers/main/en/using-diffusers/freeu
     
@@ -661,7 +673,7 @@ class GenerationArguments(_types.SetFromMixin):
     """
     Disable window attention when using HiDiffusion for the primary model?
     
-    This disables the MSW-MSA (Multi-Scale Window Multi-Head Self-Attention) component of HiDiffusion.
+    This disables the MSW-MSA (Modified Shifted Window Multi-Head Self-Attention) component of HiDiffusion.
     
     See: https://github.com/megvii-research/HiDiffusion
     
@@ -696,9 +708,10 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
-    SADA is not compatible with HiDiffusion, DeepCache, or TeaCache.
+    SADA is not compatible with HiDiffusion, DeepCache, TeaCache, Spectrum, RegionE,
+    DyPE, or Cache-DiT.
     """
 
     sada_sx: _types.OptionalInteger = None
@@ -718,7 +731,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_sy: _types.OptionalInteger = None  
@@ -738,24 +751,24 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_acc_range: _types.OptionalRange = None
     """
     SADA acceleration range start / end step for the primary model.
     
-    Defines the starting step for SADA acceleration. 
+    Defines the start and end step of SADA acceleration. 
     
     Starting step must be at least 3 as SADA leverages third-order dynamics.
     
-    Defaults to [10,47].
+    Defaults to [10,47] at 50 steps, scaled to the inference step count.
     
     See: https://github.com/Ting-Justin-Jiang/sada-icml
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_lagrange_term: _types.OptionalInteger = None
@@ -775,7 +788,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_lagrange_int: _types.OptionalInteger = None
@@ -795,7 +808,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_lagrange_step: _types.OptionalInteger = None
@@ -805,7 +818,7 @@ class GenerationArguments(_types.SetFromMixin):
     Step value for Lagrangian interpolation. Must be compatible with 
     sada_lagrange_int (lagrange_step % lagrange_int == 0).
     
-    Model-specific defaults:
+    Model-specific defaults at 50 steps, scaled to the inference step count:
     
     - SD/SD2: 24
     - SDXL/Kolors: 24
@@ -815,7 +828,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_max_fix: _types.OptionalInteger = None
@@ -834,7 +847,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada_max_interval: _types.OptionalInteger = None
@@ -849,7 +862,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any SADA parameter implies that SADA is enabled.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     sada: bool = False
@@ -860,7 +873,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     See: https://github.com/Ting-Justin-Jiang/sada-icml
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     """
 
     tea_cache: bool = False
@@ -876,7 +889,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Also see: :py:attr:`GenerationArguments.tea_cache_rel_l1_threshold`
     
-    This is supported for: ``--model-type flux*``.
+    This is supported for: ``--model-type flux, flux-fill, flux-kontext``.
     
     """
 
@@ -887,7 +900,7 @@ class GenerationArguments(_types.SetFromMixin):
     Cache-DiT supports image, video, and audio transformer pipelines such as Flux,
     Wan, Wan-Animate, Wan-Animate-2, Stable Diffusion 3, and Qwen-Image. The
     package's default cache settings are used. This cannot be combined with
-    TeaCache, Spectrum, SADA, RAS, or DyPE.
+    TeaCache, Spectrum, SADA, RegionE, RAS, or DyPE.
 
     See: https://cache-dit.readthedocs.io/en/latest/
     """
@@ -901,11 +914,11 @@ class GenerationArguments(_types.SetFromMixin):
     not add a package dependency.
 
     Flux.1 and Qwen-Image use the upstream architectures. Flux Fill/Kontext,
-    Qwen Edit/Layered, Flux.2, FLUX.3, Z-Image, Wan, and Kandinsky 6 are
-    experimental adapters. FLUX.3 uses the Flux.2 position-id contract.
+    Qwen Edit/Layered, Flux.2, FLUX.3, Krea 2, Z-Image, Wan, HunyuanVideo 1.5,
+    Motif-Video, and Kandinsky 6 are experimental adapters. FLUX.3 uses the Flux.2 position-id contract.
     Kandinsky 6 scales height and width and leaves the time axis alone.
 
-    DyPE cannot be combined with Cache-DiT, TeaCache, Spectrum, or SADA.
+    DyPE cannot be combined with Cache-DiT, TeaCache, Spectrum, SADA, or RegionE.
     Those features reuse or skip denoiser work from an earlier step, which
     would keep positional frequencies from the wrong timestep.
     """
@@ -921,8 +934,9 @@ class GenerationArguments(_types.SetFromMixin):
     dype_base_resolution: _types.OptionalInteger = None
     """
     Reference long-side resolution in pixels used by DyPE to determine when
-    positional scaling begins. Defaults to 1024 for Flux/Flux.2/FLUX.3/Z-Image,
-    1328 for Qwen-Image, 864 for Kandinsky 6, and 832 for Wan. Must be at least 16 pixels.
+    positional scaling begins. Defaults to 1024 for Flux/Flux.2/FLUX.3/Krea 2/Z-Image,
+    1328 for Qwen-Image, 864 for Kandinsky 6, 832 for Wan and Motif-Video, and 640 for
+    HunyuanVideo 1.5. Must be at least 16 pixels.
 
     Supplying any value implies that :py:attr:`GenerationArguments.dype` is enabled.
     """
@@ -959,7 +973,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.tea_cache` is enabled.
     
-    This is supported for: ``--model-type flux*``.
+    This is supported for: ``--model-type flux, flux-fill, flux-kontext``.
     """
 
     spectrum: bool = False
@@ -1043,15 +1057,15 @@ class GenerationArguments(_types.SetFromMixin):
 
     RegionE partitions edited and unchanged regions to skip redundant denoising.
     The implementation is vendored under :mod:`dgenerate.extras.regione`.
-    Omitting inference steps, or leaving the global default of 30, uses 28.
-    Any other step count is rejected.
+    RegionE always runs 28 inference steps. Any other step count is changed to
+    28 with a warning.
     An input image is required.
 
     See: https://github.com/Peyton-Chen/RegionE
 
     This is supported for: ``--model-type flux-kontext`` and ``qwen-image-edit``.
     Inpaint pipeline variants are not supported. Cannot be combined with TeaCache,
-    Cache-DiT, Spectrum, DyPE, SADA, RAS, model CPU offload, or group offload.
+    Cache-DiT, Spectrum, DyPE, SADA, RAS, adetailer, model CPU offload, or group offload.
     """
 
     regione_warmup_step: _types.OptionalInteger = None
@@ -1108,7 +1122,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     See: https://github.com/microsoft/ras
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_index_fusion: _types.OptionalBoolean = None
@@ -1121,7 +1135,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``, (but not for SD3.5 models)
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``, (but not for SD3.5 models)
     """
 
     ras_sample_ratio: _types.OptionalFloat = None
@@ -1133,7 +1147,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_high_ratio: _types.OptionalFloat = None
@@ -1146,7 +1160,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_starvation_scale: _types.OptionalFloat = None
@@ -1160,7 +1174,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_error_reset_steps: _types.OptionalIntegers = None
@@ -1172,7 +1186,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_start_step: _types.OptionalInteger = None
@@ -1186,7 +1200,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_end_step: _types.OptionalInteger = None
@@ -1200,7 +1214,7 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_metric: _types.OptionalString = None
@@ -1213,12 +1227,13 @@ class GenerationArguments(_types.SetFromMixin):
     
     Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_skip_num_step: _types.OptionalInteger = None
     """
-    Skip steps for RAS (Region-Adaptive Sampling). Controls the number of steps to skip between RAS steps.
+    Skip steps for RAS (Region-Adaptive Sampling). Controls how many tokens the skipped
+    token count changes by at each change.
     The actual number of tokens skipped will be rounded down to the nearest multiple of 64 to ensure
     efficient memory access patterns for attention computation. 
     
@@ -1228,29 +1243,25 @@ class GenerationArguments(_types.SetFromMixin):
     Positive values will increase the number of skipped tokens over time, while negative values will
     decrease it. 
     
-    Each value will be tried in turn. 
+    Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    Supplying any values implies :py:attr:`GenerationArguments.ras`.
-    
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     ras_skip_num_step_length: _types.OptionalInteger = None
     """
-    Skip step lengths for RAS (Region-Adaptive Sampling). Controls the length of steps to skip between
-    RAS steps. When set to 0, static dropping is used where the number of skipped tokens remains
+    Skip step lengths for RAS (Region-Adaptive Sampling). Controls how many steps each skipped
+    token count is held for. When set to 0, static dropping is used where the number of skipped tokens remains
     constant throughout the generation process. 
     
     When greater than 0, dynamic dropping is enabled where the number of skipped tokens varies over 
     time based on :py:attr:`GenerationArguments.ras_skip_num_step`. 
     
-    The pattern of skipping will repeat every :py:attr:`GenerationArguments.ras_skip_num_step_length` steps. 
+    The number of skipped tokens changes every :py:attr:`GenerationArguments.ras_skip_num_step_length` steps. 
     
-    Each value will be tried in turn. 
+    Supplying any value implies that :py:attr:`GenerationArguments.ras` is enabled.
     
-    Supplying any values implies :py:attr:`GenerationArguments.ras`.
-    
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3`` and ``sd3-pix2pix``.
     """
 
     pag_scale: _types.OptionalFloat = None
@@ -1298,9 +1309,8 @@ class GenerationArguments(_types.SetFromMixin):
     This value is only supported for certain :py:class:`dgenerate.pipelinewrapper.PipelineWrapper`
     configurations, an error will be produced when it is unsupported.
     
-    Guidance rescale factor proposed by [Common Diffusion Noise Schedules and Sample Steps are
-    Flawed](https://arxiv.org/pdf/2305.08891.pdf) `guidance_scale` is defined as `φ` in equation 16. of
-    [Common Diffusion Noise Schedules and Sample Steps are Flawed](https://arxiv.org/pdf/2305.08891.pdf).
+    Guidance rescale factor proposed by `Common Diffusion Noise Schedules and Sample Steps are
+    Flawed <https://arxiv.org/pdf/2305.08891.pdf>`_. It is defined as ``φ`` in equation 16 of that paper.
     Guidance rescale factor should fix overexposure when using zero terminal SNR.
     """
 
@@ -1321,9 +1331,9 @@ class GenerationArguments(_types.SetFromMixin):
     """
     Audio CFG scale for ``--model-type ltx2``.
 
-    ``None`` copies :py:attr:`.GenerationArguments.guidance_scale` after LTX
-    rewrites the unused default ``5``, except a full scheduler which uses
-    audio ``7`` in that unused-``5`` case.
+    ``None`` copies :py:attr:`.GenerationArguments.guidance_scale` when that is
+    set. When both are omitted, a distilled checkpoint uses ``1`` and a full
+    checkpoint uses ``7``.
     """
 
     ltx_audio_guidance_rescale: _types.OptionalFloat = None
@@ -1569,7 +1579,7 @@ class GenerationArguments(_types.SetFromMixin):
 
     Each item is ``(frames, ltx_index, ltx_strength)``. ``frames`` is one
     image, or a list of frames when the file is a video. The groups were
-    separated by `` ++ `` and each one included ``ltx-index``.
+    separated by ``++`` and each one included ``ltx-index``.
     """
 
     wan_low_noise_guidance_scale: _types.OptionalFloat = None
@@ -1660,7 +1670,7 @@ class GenerationArguments(_types.SetFromMixin):
 
     end_images: _types.OptionalImages = None
     """
-    Last-frame conditioning image for LTX, from the image seed ``end`` argument.
+    Last-frame conditioning image for LTX, from the image seed ``last-frame`` argument.
     """
 
     reference_media_paths: list | None = None
@@ -1682,14 +1692,14 @@ class GenerationArguments(_types.SetFromMixin):
 
     end_video_frames: _types.OptionalImages = None
     """
-    Trailing conditioning clip for LTX, used when the image seed ``end`` argument
+    Trailing conditioning clip for LTX, used when the image seed ``last-frame`` argument
     is a video or animated image. The generated clip leads into these frames.
     """
 
     reference_video_frames: _types.OptionalImages = None
     """
     IC-LoRA reference clip for LTX-2, from the image seed ``control`` argument.
-    The frames are not placed in the output. An IC-LoRA loaded with ``--loras``
+    The frames are not placed in the output. An IC-LoRA loaded with ``--ltx-ic-lora``
     reads them as guidance, for example canny edges, depth, or pose.
     """
 
@@ -1780,7 +1790,7 @@ class GenerationArguments(_types.SetFromMixin):
     """
     Number of layers to be skipped from CLIP while computing the prompt embeddings. A value of 1 means that
     the output of the pre-final layer will be used for computing the prompt embeddings. Only supported for 
-    ``model_type`` values ``sd`` and ``sdxl``, including with ``controlnet_uris`` defined.
+    ``model_type`` values ``sd``, ``sdxl``, and ``sd3``, including with ``controlnet_uris`` defined.
     """
 
     sdxl_refiner_clip_skip: _types.OptionalInteger = None
@@ -1799,10 +1809,10 @@ class GenerationArguments(_types.SetFromMixin):
     
     adetailer_index_filter: _types.OptionalIntegersBag = None
     """
-    A list index values that indicates what YOLO detection indices to keep, 
-    the index values start at zero. Detections are sorted by their top left bounding box 
-    coordinate from left to right, top to bottom, by (confidence descending). The order of 
-    detections in the image is identical to the reading order of words on a page (english). 
+    A list of index values that indicates what YOLO detection indices to keep, 
+    the index values start at zero. Detections are sorted by the top left corner of their
+    bounding box, first from left to right, then from top to bottom, then by confidence
+    (descending).
     Inpainting will only be performed on the specified detection indices, if no indices 
     are specified, then inpainting will be performed on all detections.
     This filter is applied after class-filter.
@@ -1812,15 +1822,16 @@ class GenerationArguments(_types.SetFromMixin):
     """
     Indicates that masks generated by the model itself should be preferred over 
     masks generated from the detection bounding box. If this is ``True``, and the model itself
-    returns mask data, :py:attr:`GenerationArguments.adetailer_mask_shape`, :py:attr:`GenerationArguments.adetailer_mask_padding`, 
-    and :py:attr:`GenerationArguments.adetailer_detector_padding` will all be ignored.
+    returns mask data, :py:attr:`GenerationArguments.adetailer_mask_shape` and
+    :py:attr:`GenerationArguments.adetailer_detector_padding` will be ignored.
+    :py:attr:`GenerationArguments.adetailer_mask_padding` still applies.
     """
 
     adetailer_mask_shape: _types.OptionalName = None
     """
     This indicates what mask shape adetailer should attempt to draw around a detected feature,
-    the default value is "rectangle". You may also specify "circle" to generate an ellipsoid 
-    shaped mask, which might be helpful for achieving better blending.
+    the default value is "rectangle". You may also specify "circle" to generate a circular
+    mask, which might be helpful for achieving better blending.
     """
 
     adetailer_detector_padding: _types.OptionalPadding = None
@@ -1847,8 +1858,8 @@ class GenerationArguments(_types.SetFromMixin):
     This value indicates how much padding to place around the masked 
     area when cropping out the image to be inpainted, this value must be large
     enough to accommodate any feathering on the edge of the mask caused
-    by :py:attr:`.GenerationArguments.mask_blur` or 
-    :py:attr:`.GenerationArguments.mask_dilation for the best result.
+    by :py:attr:`.GenerationArguments.adetailer_mask_blur` or 
+    :py:attr:`.GenerationArguments.adetailer_mask_dilation` for the best result.
     
     Example:
     
@@ -1889,7 +1900,7 @@ class GenerationArguments(_types.SetFromMixin):
     deep_cache: bool = False
     """
     Enable DeepCache acceleration for the main model? DeepCache caches the intermediate 
-    attention layer outputs to speed up the diffusion process. This is beneficial for 
+    UNet block outputs to speed up the diffusion process. This is beneficial for 
     higher inference steps.
     
     This is supported for Stable Diffusion, Stable Diffusion XL,
@@ -1975,15 +1986,16 @@ class GenerationArguments(_types.SetFromMixin):
     """
     Denoising should start at this fraction of total timesteps (0.0 to 1.0).
     
-    This is useful continuing denoising on noisy latents generated with :py:attr:`GenerationArguments.denoising_end`
+    This is useful for continuing denoising on noisy latents generated with :py:attr:`GenerationArguments.denoising_end`
     
     Scheduler Compatibility:
     
     * SD 1.5 models: Only stateless schedulers are supported (``EulerDiscreteScheduler``, 
       ``LMSDiscreteScheduler``, ``EDMEulerScheduler``, ``DPMSolverMultistepScheduler``, 
       ``DDIMScheduler``, ``DDPMScheduler``, ``PNDMScheduler``)
-    * SDXL models: All schedulers supported via native denoising_start/denoising_end
-    * SD3/Flux models: FlowMatchEulerDiscreteScheduler and standard schedulers supported
+    * SDXL and Kolors models: All schedulers supported via native denoising_start/denoising_end
+      (Kolors pipelines without native support use scheduler slicing)
+    * SD3 / Flux.1 / Flux.2 / FLUX.3 / flow-image models: FlowMatchEulerDiscreteScheduler supported
     """
 
     denoising_end: _types.OptionalFloat = None
@@ -1997,8 +2009,9 @@ class GenerationArguments(_types.SetFromMixin):
     * SD 1.5 models: Only stateless schedulers are supported (``EulerDiscreteScheduler``, 
       ``LMSDiscreteScheduler``, ``EDMEulerScheduler``, ``DPMSolverMultistepScheduler``, 
       ``DDIMScheduler``, ``DDPMScheduler``, ``PNDMScheduler``)
-    * SDXL models: All schedulers supported via native denoising_start/denoising_end
-    * SD3/Flux models: FlowMatchEulerDiscreteScheduler and standard schedulers supported
+    * SDXL and Kolors models: All schedulers supported via native denoising_start/denoising_end
+      (Kolors pipelines without native support use scheduler slicing)
+    * SD3 / Flux.1 / Flux.2 / FLUX.3 / flow-image models: FlowMatchEulerDiscreteScheduler supported
     """
 
     @staticmethod
@@ -2027,9 +2040,9 @@ class GenerationArguments(_types.SetFromMixin):
 
     def determine_pipeline_type(self):
         """
-        Determine the :py:attr:`dgenerate.pipelinewrapper.PipelineType` needed to utilize these arguments.
+        Determine the :py:class:`dgenerate.pipelinewrapper.PipelineType` needed to utilize these arguments.
 
-        :return: :py:attr:`dgenerate.pipelinewrapper.PipelineType`
+        :return: :py:class:`dgenerate.pipelinewrapper.PipelineType`
         """
         if self.images is not None and self.mask_images is not None:
             # Inpainting is handled by INPAINT type

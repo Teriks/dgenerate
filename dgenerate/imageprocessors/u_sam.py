@@ -102,10 +102,6 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
         
         You may exclude the `.pt` suffix if desired.
     
-        The "local-files-only" argument specifies that dgenerate should not attempt to
-        download any model files, and to only look for them locally in the cache or
-        otherwise.
-    
         The "points" argument specifies point prompts as a list of coordinates. Each point
         can be specified as either:
         
@@ -122,7 +118,7 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
         Note that for string format, comma is interchangeable and mixable with the character "x",
         as the quotes delimit the bounds of the point or box value.
         
-        lists / tuple literals may not contain space.
+        List and tuple literals may only contain spaces if you quote the entire processor URI.
     
     
         NOWRAP!
@@ -171,7 +167,7 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
     
         Note: You may use python tuple syntax as well as list syntax, additionally
         something such as: (100,100),(100,100) will be interpreted as a tuple of
-        of tuples, and: [100,100],[100,100] a tuple of lists.
+        tuples, and: [100,100],[100,100] as a tuple of lists.
     
         The "font-size" argument determines the size of the label text. If not specified,
         it will be automatically calculated based on the image dimensions.

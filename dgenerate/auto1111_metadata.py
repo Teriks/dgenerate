@@ -19,6 +19,7 @@
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import functools
 import hashlib
 import json
 import pathlib
@@ -218,7 +219,7 @@ def _get_auto1111_sampler(args: _arguments.DgenerateArguments) -> str | None:
 def _config_to_automatic1111_dict(config: str, local_files_only: bool) -> typing.Dict[str, any]:
     """
     Parse a dgenerate config using dgenerate's shell and convert it to
-    a dictionary of Automaticc1111 image metadata parameters.
+    a dictionary of Automatic1111 image metadata parameters.
     """
     parameters = {}
 
@@ -583,14 +584,15 @@ def _add_exif_to_image(
 
 def get_checkpoint_hash_cache() -> str:
     """
-    Get the default model hash cache directory.
+    Get the default model hash cache file path.
 
     Checkpoint hashes are used for Automatic1111 metadata to provide information about
     the models involved in a generation, this information is cached for performance.
 
-    Or the value of the environmental variable ``DGENERATE_CACHE`` joined with ``auto1111_metadata/cache.db``.
+    This is ``~/.cache/dgenerate/auto1111_metadata/cache.db``, or the value of the environmental
+    variable ``DGENERATE_CACHE`` joined with ``auto1111_metadata/cache.db``.
 
-    :return: string (directory path)
+    :return: string (file path)
     """
     user_cache_path = os.environ.get('DGENERATE_CACHE')
 
@@ -604,7 +606,17 @@ def get_checkpoint_hash_cache() -> str:
     return os.path.join(path, 'cache.db')
 
 
-_checkpoint_hash_cache = _filecache.KeyValueStore(get_checkpoint_hash_cache())
+# One instance per database. The store's file lock is only re-entrant within
+# an instance, and callers nest it.
+@functools.lru_cache(maxsize=None)
+def _open_checkpoint_hash_store(db_path: str) -> _filecache.KeyValueStore:
+    return _filecache.KeyValueStore(db_path)
+
+
+def _checkpoint_hash_store() -> _filecache.KeyValueStore:
+    # Looked up on every use because init.dgen can
+    # set DGENERATE_CACHE after this module is imported.
+    return _open_checkpoint_hash_store(get_checkpoint_hash_cache())
 
 
 class _ModelMimetypeException(Exception):
@@ -670,9 +682,9 @@ def _process_model_path(model_title: str, model_path: str, local_files_only):
     if _webcache.is_downloadable_url(model_path):
         model_name = _clean_url(model_path)
 
-        with _checkpoint_hash_cache:
-            if model_path in _checkpoint_hash_cache:
-                return model_name, _checkpoint_hash_cache[model_path]
+        with _checkpoint_hash_store():
+            if model_path in _checkpoint_hash_store():
+                return model_name, _checkpoint_hash_store()[model_path]
 
         # Try to get a cached version of the model
         _messages.debug_log(
@@ -697,8 +709,8 @@ def _process_model_path(model_title: str, model_path: str, local_files_only):
                     model_hash = _calculate_file_hash(cached_path)
                     _messages.debug_log(f"Calculated hash from cached {model_title} model: {model_hash}")
 
-                    with _checkpoint_hash_cache:
-                        _checkpoint_hash_cache[model_path] = model_hash
+                    with _checkpoint_hash_store():
+                        _checkpoint_hash_store()[model_path] = model_hash
 
                 except Exception as e:
 
@@ -729,17 +741,17 @@ def _process_model_path(model_title: str, model_path: str, local_files_only):
             # is very simple
             model_name_no_ext.replace(':', '_')
 
-            with _checkpoint_hash_cache:
-                if model_name in _checkpoint_hash_cache:
-                    return model_name_no_ext, _checkpoint_hash_cache[model_name]
+            with _checkpoint_hash_store():
+                if model_name in _checkpoint_hash_store():
+                    return model_name_no_ext, _checkpoint_hash_store()[model_name]
 
             try:
                 model_hash = _calculate_file_hash(model_path)
                 _messages.debug_log(
                     f"Calculated hash from local {model_title} model file: {model_hash}")
 
-                with _checkpoint_hash_cache:
-                    _checkpoint_hash_cache[model_name] = model_hash
+                with _checkpoint_hash_store():
+                    _checkpoint_hash_store()[model_name] = model_hash
 
             except Exception as e:
                 _messages.debug_log(f"Failed to calculate hash for {model_title} model file: {e}")
@@ -774,8 +786,8 @@ def convert_and_insert_metadata(
 
     This operation will destroy existing EXIF data on JPEGs, and PNGs will have
     their ``parameters`` metadata field set to the Automatic1111 metadata format,
-    which will overwrite anything there. The ``DgenerateConfig`` field in PNGs will
-    be preserved.
+    which will overwrite anything there. The ``DgenerateConfig`` field in PNGs is
+    not kept in the output image.
 
     :param image_path: input image path, this can be a JPEG or PNG file.
     :param output_path: output image path, this can be a JPEG or PNG file,

@@ -80,7 +80,7 @@ _QUANTIZER_MAP_BY_MODEL_TYPE = {
     'wan': ('transformer', 'transformer_2', 'text_encoder', 'image_encoder'),
     'wan-animate': ('transformer', 'text_encoder', 'image_encoder'),
     'wan-animate-2': ('transformer', 'text_encoder', 'image_encoder'),
-    'hyvideo-15': ('transformer', 'text_encoder'),
+    'hyvideo-15': ('transformer', 'text_encoder', 'text_encoder_2'),
     'motif-video': ('transformer', 'text_encoder'),
     'kandinsky5-video': ('transformer', 'text_encoder', 'text_encoder_2'),
     'kandinsky6-video': ('transformer', 'text_encoder', 'text_encoder_2'),

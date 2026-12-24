@@ -973,7 +973,7 @@ def _sd_family_missing_embedded_vae_message(
             'Specify a VAE with --vae.'
         )
         return (
-            f'The checkpoint has no embedded VAE and --local-files-only is set, '
+            f'The checkpoint has no embedded VAE and --offline-mode is set, '
             f'so the default VAE cannot be fetched for --model-type {model_type_name}. '
             f'{hint}'
         )

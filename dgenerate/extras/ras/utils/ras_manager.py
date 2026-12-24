@@ -51,6 +51,7 @@ class ras_manager:
             self._clear_steps_outside_the_run()
             # print("Skip token number list: ", len(self.skip_token_num_list), self.skip_token_num_list)
             return
+        self.skip_token_num_list = []
         for i in range(0, self.num_steps // self.skip_num_step_length + 1):
             for j in range(self.skip_num_step_length):
                 if i * self.skip_num_step_length + j >= self.num_steps:

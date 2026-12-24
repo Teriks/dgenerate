@@ -40,6 +40,7 @@ class LatentsProcessorLoader(_plugin.PluginLoader):
                          description='latents processor',
                          reserved_args=[_Pa('model-type', type=_enums.ModelType, required=True),
                                         _Pa('device', type=str, default='cpu'),
+                                        _Pa('model-offload', type=bool, default=False),
                                         _Pa('local-files-only', type=bool, default=False),
                                         _Pa('auth-token', type=str, default=None)],
                          argument_error_type=_exceptions.LatentsProcessorArgumentError,

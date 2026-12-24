@@ -90,19 +90,20 @@ Tokens, once after the shebang lines. Never inside {{% for %}}, per invocation, 
 or wrapping \\set, \\download, or a generation:
 - HF_TOKEN is only for a gated checkpoint. Public repos get no HF_TOKEN block, \
 even when the closest example has one. Public: SD 1.5, SD 2.1, SDXL (base, \
-refiner, inpainting), FLUX.1-schnell, Kolors, Stable Cascade, the upscalers, \
+refiner, inpainting), LTX-Video, Kolors, Stable Cascade, the upscalers, \
 pix2pix, Tongyi-MAI/Z-Image, Tongyi-MAI/Z-Image-Turbo, \
 Disty0/Z-Image-Turbo-SDNQ-uint4-svd-r32, Qwen/Qwen-Image, \
 black-forest-labs/FLUX.2-klein-4B, \
 kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers, \
 kandinskylab/Kandinsky-6.0-Lite-5s-Diffusers, \
 kandinskylab/Kandinsky-6.0-Pro-distill-5s-Diffusers. \
-Gated: FLUX.1-dev, FLUX.1-Krea-dev, FLUX.1-Fill-dev, FLUX.1-Kontext-dev, \
+Gated: FLUX.1-schnell, FLUX.1-dev, FLUX.1-Krea-dev, FLUX.1-Fill-dev, \
+FLUX.1-Kontext-dev, krea/Krea-2-Raw, krea/Krea-2-Turbo, \
 black-forest-labs/FLUX.2-dev, black-forest-labs/FLUX.2-klein-9B, \
 black-forest-labs/FLUX.2-klein-base-9B, black-forest-labs/FLUX.2-klein-9b-kv, \
 black-forest-labs/flux-3-image-klein, black-forest-labs/flux-3-image-klein-base, \
 black-forest-labs/flux-3-image-klein-comfy, \
-kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers, SD3, SD3.5, LTX-2.5, LTX-Video, \
+kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers, SD3, SD3.5, LTX-2.5, \
 DeepFloyd IF. Once: \\set token %HF_TOKEN% then \
 {{% if not token.strip() and not '--auth-token' in injected_args %}} \
 \\print Set HF_TOKEN environmental variable or pass --auth-token. \
@@ -378,7 +379,7 @@ GGUF: --transformer https://huggingface.co/city96/stable-diffusion-3.5-medium-gg
 INT8: --transformer https://huggingface.co/Teriks/stable-diffusion-3.5-medium-quants/blob/main/transformer-int8_tensorwise-comfy.safetensors.
 - Stable Cascade: stabilityai/stable-cascade-prior, --model-type s-cascade, \
 with --s-cascade-decoder "stabilityai/stable-cascade;dtype=float16". Public.
-- Flux Schnell: black-forest-labs/FLUX.1-schnell, 4 steps, guidance 0, --model-type flux --dtype bfloat16. Public. \
+- Flux Schnell: black-forest-labs/FLUX.1-schnell, 4 steps, guidance 0, --model-type flux --dtype bfloat16. Gated. \
 GGUF: --transformer https://huggingface.co/city96/FLUX.1-schnell-gguf/blob/main/flux1-schnell-Q4_K_S.gguf. \
 FP8: --transformer https://huggingface.co/Kijai/flux-fp8/blob/main/flux1-schnell-fp8-e4m3fn.safetensors.
 - Flux Dev: black-forest-labs/FLUX.1-dev, --model-type flux --dtype bfloat16. Gated. \
@@ -389,10 +390,10 @@ Photographic, aesthetic finetune of Flux Dev. Gated. \
 GGUF: --transformer https://huggingface.co/QuantStack/FLUX.1-Krea-dev-GGUF/blob/main/flux1-krea-dev-Q4_K_S.gguf. \
 FP8: --transformer https://huggingface.co/Comfy-Org/FLUX.1-Krea-dev_ComfyUI/blob/main/split_files/diffusion_models/flux1-krea-dev_fp8_scaled.safetensors. \
 This is not Krea 2.
-- Krea 2: krea/Krea-2-Raw, --model-type krea2 --dtype bfloat16. Public. \
+- Krea 2: krea/Krea-2-Raw, --model-type krea2 --dtype bfloat16. Gated. \
 GGUF: --transformer https://huggingface.co/realrebelai/KREA-2_GGUFs/blob/main/BASE/Krea-2-Base-Q4_K_M.gguf. \
 INT8: --transformer https://huggingface.co/Comfy-Org/Krea-2/blob/main/diffusion_models/krea2_raw_int8_convrot.safetensors. \
-Turbo is krea/Krea-2-Turbo, 8 steps, guidance 0. \
+Turbo is krea/Krea-2-Turbo, 8 steps, guidance 0. Gated. \
 FP8: --transformer https://huggingface.co/Comfy-Org/Krea-2/blob/main/diffusion_models/krea2_turbo_fp8_scaled.safetensors. \
 NVFP4: --transformer https://huggingface.co/Comfy-Org/Krea-2/blob/main/diffusion_models/krea2_turbo_nvfp4.safetensors. \
 A Krea 2 LoRA uses the matching repo on the invocation line and the LoRA on --loras. \
@@ -620,7 +621,7 @@ Other LTX options use the --ltx- prefix. A named duration is that many seconds. 
 The last frame is last-frame= on --image-seeds, at strength 1. strength= is the condition weight. \
 --image-seed-strengths fills groups that omit strength=. A video seed stays on this same repo. \
 With --ltx-ic-lora the plain path is the control clip, not the first frame. Describe the sound. \
-Lightricks/LTX-Video is the older video-only model. Use it only when named, as --model-type ltx-video. \
+Lightricks/LTX-Video is the older video-only model. Use it only when named, as --model-type ltx-video. Public. \
 GGUF: --transformer https://huggingface.co/city96/LTX-Video-gguf/blob/main/ltx-video-2b-v0.9-Q4_K_S.gguf. \
 INT8: --transformer https://huggingface.co/Teriks/LTX-Video-quants/blob/main/transformer-int8_tensorwise-comfy.safetensors. \
 Never write Lightricks/LTX-Video with --model-type ltx2. --model-type ltx2 belongs on \
@@ -818,7 +819,7 @@ _WEIGHT_REQUEST = re.compile(
 _FLUX_REQUEST = re.compile(r'\bflux\b', re.IGNORECASE)
 _COMPEL_REQUEST = re.compile(r'\bcompel\b', re.IGNORECASE)
 _GATED_HF = re.compile(
-    r'flux\.1-dev|\bflux[ -]?dev\b|flux\.1[ .-]*d\b|flux\.1-krea|(?<![\w/])krea(?!/)(?!\s*-?\s*2\b)|'
+    r'flux\.1-dev|\bflux[ -]?dev\b|flux\.1[ .-]*d\b|flux\.1-krea|\bschnell\b|\bkrea|'
     r'flux[ -]?fill|flux\.1-fill|\bkontext\b|'
     r'flux\.2(?!-klein-(?:base-)?4b)|flux-2(?!-klein-(?:base-)?4b)|'
     r'flux2(?!-klein-(?:base-)?4b)|flux 2(?! klein(?: base)? 4b)|'
@@ -827,10 +828,10 @@ _GATED_HF = re.compile(
     r'kandinsky-6\.0-pro-5s|'
     r'kandinsky-?6(?:\.0)?[- ]pro(?![- ]?(?:distill|pretrain))|'
     r'\bsd3\b|\bsd\s*3|stable-diffusion-3|stable diffusion 3|'
-    r'\bltx2\b|\bltx\b|deep\s*floyd',
+    r'\bltx2\b|\bltx\b(?!-video)|deep\s*floyd',
     re.IGNORECASE)
 _PUBLIC_HF = re.compile(
-    r'\bsdxl\b|stable diffusion xl|\bsd\s*1\.?5\b|\bschnell\b|\bkolors\b|'
+    r'\bsdxl\b|stable diffusion xl|\bsd\s*1\.?5\b|\bltx-video\b|\bkolors\b|'
     r'\bcascade\b|\bpix2pix\b|\bupscal',
     re.IGNORECASE)
 _CIVITAI_REQUEST = re.compile(r'\bcivit\s*\.?ai\b|\bcivitai\.(?:com|red)\b', re.IGNORECASE)
@@ -859,19 +860,20 @@ def first_draft_recipes(request: str, editor: str | None = None,
         'Put comments above the model path.',
         'HF_TOKEN is only for a gated checkpoint. A public repo gets no token block, '
         'even when an example for a different repo has one.',
-        'Public, no HF_TOKEN: SD 1.5, SD 2.1, SDXL, FLUX.1-schnell, Kolors, Stable Cascade, '
-        'Krea 2 (krea/Krea-2-Raw, krea2), Wan-AI, upscalers, pix2pix, '
+        'Public, no HF_TOKEN: SD 1.5, SD 2.1, SDXL, LTX-Video, Kolors, Stable Cascade, '
+        'Wan-AI, upscalers, pix2pix, '
         'Hunyuan-DiT (Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers, hydit), '
         'HunyuanImage 2.1 (hunyuanvideo-community/HunyuanImage-2.1-Diffusers, hyimage-21), '
         'Klein 4B (black-forest-labs/FLUX.2-klein-4B), Kandinsky 6 Lite distilled, full Lite, and Pro distilled. '
         'Krea 2 is not FLUX.1-Krea-dev. Hunyuan-DiT is not HunyuanVideo and not HunyuanImage.',
-        'Gated, HF_TOKEN required: FLUX.1-dev, FLUX.1-Krea-dev, FLUX.1-Fill-dev, FLUX.1-Kontext-dev, '
+        'Gated, HF_TOKEN required: FLUX.1-schnell, FLUX.1-dev, FLUX.1-Krea-dev, FLUX.1-Fill-dev, FLUX.1-Kontext-dev, '
         'black-forest-labs/FLUX.2-dev, black-forest-labs/FLUX.2-klein-9B, '
         'black-forest-labs/FLUX.2-klein-base-9B, black-forest-labs/FLUX.2-klein-9b-kv, '
         'black-forest-labs/flux-3-image-klein, black-forest-labs/flux-3-image-klein-base, '
         'black-forest-labs/flux-3-image-klein-comfy, '
-        'kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers, SD3, SD3.5, LTX-2.5, LTX-Video, DeepFloyd IF. '
-        'Klein 9B distilled is gated, not the 4B or base-9B repo. FLUX.3 Klein distilled, base, and the Comfy repo are gated. '
+        'Krea 2 (krea/Krea-2-Raw and krea/Krea-2-Turbo, krea2), '
+        'kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers, SD3, SD3.5, LTX-2.5, DeepFloyd IF. '
+        'Every Klein 9B repo is gated, the Klein 4B repos are not. FLUX.3 Klein distilled, base, and the Comfy repo are gated. '
         'Only full Kandinsky 6 Pro is gated. A Pro GGUF still uses that parent.',
         'For a gated repo the \\print is exactly:',
         r'    \print Set HF_TOKEN environmental variable or pass --auth-token.',
@@ -1303,7 +1305,8 @@ def _memory_spec(kind: str | None, cuda: bool, gib: float, bitsandbytes: bool, s
         return MemorySpec('sequential')
     if kind == 'flux-gguf':
         mapped = quantizer if quantizer and gib > 15 else None
-        return MemorySpec('cpu', quantizer=mapped, quantizer_map=('text_encoder',) if mapped else None)
+        # text_encoder is CLIP-L, text_encoder_2 is T5
+        return MemorySpec('cpu', quantizer=mapped, quantizer_map=('text_encoder_2',) if mapped else None)
     if kind == 'flux2-heavy':
         if quantizer and gib > 24:
             return MemorySpec(quantizer=quantizer)

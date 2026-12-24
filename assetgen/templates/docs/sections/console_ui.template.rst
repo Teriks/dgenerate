@@ -27,7 +27,7 @@ Also supported is the ability to view the latest image as it is produced by ``dg
 
 The image viewer features bounding box and coordinate selection which can be helpful for
 interactive use, as well as loading arbitrary images, and a few other helpful things such as the
-ability to show the current image file in the systems file explorer,
+ability to show the current image file in the system's file explorer,
 all via the right click context menu.
 
 Vulkan is the default preview on Windows and Linux when the
@@ -46,33 +46,35 @@ XWayland. macOS Vulkan, when selected, presents through MoltenVK.
 The Metal, Vulkan, and OpenGL previews play finished animations (GIF, WebP, APNG, and
 MP4, including audio). Move the pointer over the picture to show the timeline
 under it. The picture stays above that bar. The bar has a play button, a scrub
-track, elapsed time, duration, a speaker button, and a volume slider. The
+track, elapsed time, duration, a loop button, a speaker button, and a volume slider. The
 speaker draws sound waves while audio is on, and a red X while muted. Click it
 to mute or unmute. Drag the slider to set the loudness; raising it above zero
 turns mute off. Space pauses and resumes.
 
 Zoom and pan in those previews are hardware accelerated. (Mouse Wheel or
-Ctrl+/Ctrl-), (Alt+LeftClick or Middle Click), respectively.
+Ctrl+/Ctrl-), (Ctrl+LeftClick or Middle Click), respectively. The Metal
+preview pans with Cmd+LeftClick instead of Ctrl+LeftClick.
 
 The console UI always starts in single line entry mode (terminal mode), multiline input mode
-is activated via the insert key and indicated by the presence of line numbers, you must deactivate this mode
-to submit commands via the enter key, however you can use the run button from the run menu (or ``Ctrl+Space``)
-to run code in this mode. You cannot page through command history in this mode, and code will remain in the
+is activated via the insert key (``Command+i`` on macOS) and indicated by the presence of line numbers, you must
+deactivate this mode to submit commands via the enter key, however you can use the run button from the run menu
+(or ``Ctrl+Space``, ``Command+r`` on macOS) to run code in this mode. You cannot page through command history in this mode, and code will remain in the
 console input pane upon running it making the UI function more like a code editor than a terminal.
 
 The console can be opened with a file loaded in multiline input mode
 by using the command: ``dgenerate --console filename.dgen``
 
-``Ctrl+Q`` can be used in input pane for killing and then restarting the background interpreter process.
+``Ctrl+Q`` can be used in the input pane for killing and then restarting the background interpreter process.
 
-``Ctrl+F`` (find) and ``Ctrl+R`` (find/replace) is supported for both the input and output panes.
+``Ctrl+F`` (find) is supported for both the input and output panes, ``Ctrl+R`` (find/replace) is supported
+for the input pane.
 
 All common text editing features that you would expect to find in a basic text editor are present,
 as well as python regex support for find / replace, with group substitution supporting the syntax
 ``\n`` or ``\{n}`` where ``n`` is the match group number.
 
 Scroll back history in the output window is currently limited to 10000 lines however the console
-app itself echos all ``stdout`` and ``stderr`` of the interpreter, so you can save all output to a log
+app itself echoes all ``stdout`` and ``stderr`` of the interpreter, so you can save all output to a log
 file via file redirection if desired when launching the console from the terminal.
 
 This can be configured by setting the environmental variable ``DGENERATE_CONSOLE_MAX_SCROLLBACK=10000``

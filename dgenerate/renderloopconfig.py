@@ -104,6 +104,7 @@ _WAN_NOT_ANIMATE_2_FIELDS = _WAN_ANIMATE_1_ONLY_FIELDS | frozenset({
 
 _WAN_PLAIN_ONLY_FIELDS = frozenset({
     'wan_conditioning_scales',
+    'wan_second_transformer_uri',
 })
 
 
@@ -304,10 +305,15 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
 
     qwen21_resolution: _types.OptionalInteger = None
-    """Target side length for Qwen-Image 2.1 output resolution inference."""
+    """
+    ``--qwen21-resolution``. Target side length for Qwen-Image 2.1 output resolution inference.
+    """
 
     qwen21_use_kv_cache: _types.OptionalBoolean = None
-    """Enable Qwen-Image 2.1's prefix KV cache; omitted keeps it enabled."""
+    """
+    Enable Qwen-Image 2.1's prefix KV cache; omitted keeps it enabled.
+    ``--qwen21-no-kv-cache`` sets this to ``False``.
+    """
 
     qwen_layered_layers: _types.OptionalInteger = None
     """
@@ -333,18 +339,23 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Max number of prompt tokens sent to the text encoder.
     
-    For Stable Diffusion 3 and Flux this is the T5 encoder. Those models default
-    to 256 and 512 respectively, and the allowed range is 1 to 512.
+    For Stable Diffusion 3 and Flux.1 this is the T5 encoder. Those models default
+    to 256 and 512 respectively, and the allowed range is 1 to 512. Stable Diffusion 3
+    does not accept this with ControlNet models.
     
     For ``--model-type ltx2`` this is Gemma. Omitting it leaves the pipeline
     default of 1024. The allowed range is 1 to 1024.
+
+    The allowed range is 1 to 1024 for Qwen-Image (including edit and layered) and
+    Kandinsky 5 Image, and 1 to 512 for LTX-Video, Wan, and the other flow image
+    models that accept it. Qwen-Image 2.1 does not accept it.
     
     High values result in more resource usage and processing time.
     """
 
     second_prompts: _prompt.OptionalPrompts = None
     """
-    Optional list of SD3 / Flux secondary prompts, this corresponds to the ``--second-prompts`` argument
+    Optional list of SDXL, SD3, and Flux.1 secondary prompts, this corresponds to the ``--second-prompts`` argument
     of the dgenerate command line tool.
     """
 
@@ -461,8 +472,8 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Frame rates for video model types. Each value is a factor in the generation
     step product. When omitted this defaults to ``[24]`` for LTX, Motif-Video,
-    and Kandinsky 5 Video; ``[15]`` for HunyuanVideo 1.5; ``[16]`` for Wan; and
-    ``[30]`` for Wan-Animate.
+    Kandinsky 5 Video, Kandinsky 6 Video, MiniMax-H3, and Wan-Animate-2; ``[15]``
+    for HunyuanVideo 1.5; ``[16]`` for Wan; and ``[30]`` for Wan-Animate.
 
     This corresponds to the ``--video-fps`` argument of the dgenerate command line tool.
     """
@@ -508,40 +519,57 @@ class RenderLoopConfig(_types.SetFromMixin):
     ltx_stg_scales: _types.OptionalFloats = None
     """
     Video spatio-temporal guidance scales for LTX-2. ``0`` disables STG.
+    Omitted, full checkpoints default to ``1`` and distilled checkpoints default to ``0``.
     """
 
     ltx_audio_stg_scales: _types.OptionalFloats = None
     """
-    Audio spatio-temporal guidance scales for LTX-2. ``None`` copies ``ltx_stg_scales``.
+    Audio spatio-temporal guidance scales for LTX-2. Can be set on its own without
+    ``ltx_stg_scales``; ``None`` copies ``ltx_stg_scales`` (or the checkpoint default).
     """
 
     ltx_modality_scales: _types.OptionalFloats = None
     """
     Video modality-isolation guidance scales for LTX-2. ``1`` disables it.
+    Omitted, full checkpoints default to ``3`` and distilled checkpoints default to ``1``.
     """
 
     ltx_audio_modality_scales: _types.OptionalFloats = None
     """
-    Audio modality-isolation guidance scales for LTX-2. ``None`` copies ``ltx_modality_scales``.
+    Audio modality-isolation guidance scales for LTX-2. Can be set on its own without
+    ``ltx_modality_scales``; ``None`` copies ``ltx_modality_scales`` (or the checkpoint default).
     """
 
-    ltx_stg_blocks: _types.OptionalIntegers = None
+    ltx_stg_blocks: typing.Optional[collections.abc.Sequence[collections.abc.Sequence[int]]] = None
     """
     Transformer blocks where spatio-temporal guidance skips self-attention.
-    One list for the run. LTX-2.5 uses block ``28``.
+    Each entry is a list of block indices, and each entry is tried in turn.
+    Block ``28`` is used when this is omitted and video or audio STG is enabled.
     """
 
     ltx_use_cross_timestep: _types.OptionalBoolean = None
     """
     ``False`` selects the LTX-2.0 cross-modality timestep. ``None`` leaves it on.
+    ``--ltx-no-cross-timestep`` sets this to ``False``.
     """
 
     ltx_latent_upscale: bool | str = False
-    ltx_latent_upscale_mode: str = 'spatial'
-    ltx_temporal_upscale_rounds: int = 1
     """
     Run the LTX-2 half-resolution pass, latent upscale, and refine inside one generation.
     A URI string selects a latent upsampler other than the main checkpoint's.
+    :py:attr:`RenderLoopConfig.output_size` must be set.
+    """
+
+    ltx_latent_upscale_mode: str = 'spatial'
+    """
+    Latent upscale mode, ``spatial`` or ``temporal``. ``temporal`` needs
+    :py:attr:`RenderLoopConfig.ltx_latent_upscale`.
+    """
+
+    ltx_temporal_upscale_rounds: int = 1
+    """
+    Number of temporal latent upscale rounds, ``1`` or ``2``. ``2`` needs
+    :py:attr:`RenderLoopConfig.ltx_latent_upscale_mode` to be ``temporal``.
     """
 
     ltx_stage_sigmas: typing.Optional[collections.abc.Sequence[collections.abc.Sequence[float] | str]] = None
@@ -566,12 +594,12 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     ltx_stage_lora_uris: _types.OptionalUris = None
     """
-    LoRAs applied only during the refine stage.
+    LoRAs applied only during the refine stage. ``--ltx-stage-loras``.
     """
 
     ltx_video_decoder: _types.OptionalName = None
     """
-    ``diffusion`` uses the LTX-2 diffusion decoder. ``None`` uses the convolutional VAE.
+    ``diffusion`` uses the LTX-2 diffusion decoder. ``conv`` or ``None`` uses the convolutional VAE.
     """
 
     ltx_diffusion_decoder: _types.OptionalString = None
@@ -772,8 +800,9 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     List of clip skip values. Clip skip is the number of layers to be skipped from CLIP while computing the 
     prompt embeddings. A value of 1 means that the output of the pre-final layer will be used for computing 
-    the prompt embeddings. Only supported for ``model_type`` values ``sd`` and ``sdxl``, including with 
-    ``controlnet_uris`` defined.
+    the prompt embeddings. Only supported for ``model_type`` values ``sd``, ``sdxl``, ``sd3``, and
+    ``sd3-pix2pix``, including with ``controlnet_uris`` defined, unless ``prompt_weighter_uri`` names
+    a prompt weighter that handles clip skip for another model type.
     """
 
     sdxl_refiner_clip_skips: _types.OptionalIntegers = None
@@ -803,7 +832,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Optional list of integer upscaler noise levels, this corresponds to the ``--upscaler-noise-levels`` argument
     of the dgenerate command line tool that is used for the :py:attr:`dgenerate.pipelinewrapper.ModelType.UPSCALER_X4`
-    model type only.
+    and Deep Floyd ``ifs*`` model types only.
     """
 
     guidance_rescales: _types.OptionalFloats = None
@@ -821,7 +850,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     s_cascade_decoder_uri: _types.OptionalUri = None
     """
-    Stable Cascade model URI, ``--s-cascade-decoder`` argument of dgenerate command line tool.
+    Stable Cascade decoder model URI, ``--s-cascade-decoder`` argument of dgenerate command line tool.
     """
 
     sdxl_high_noise_fractions: _types.OptionalFloats = None
@@ -833,7 +862,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     second_model_inference_steps: _types.OptionalIntegers = None
     """
-    Optional list of inference steps value overrides for the SDXL refiner, this corresponds 
+    Optional list of inference steps value overrides for the SDXL refiner or Stable Cascade decoder, this corresponds 
     to the ``--second-model-inference-steps`` argument of the dgenerate command line tool.
     """
 
@@ -870,7 +899,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     sdxl_refiner_guidance_rescales: _types.OptionalFloats = None
     """
-    Optional list of guidance rescale value overrides for the SDXL refiner or Stable Cascade decoder, 
+    Optional list of guidance rescale value overrides for the SDXL refiner, 
     this corresponds to the ``--sdxl-refiner-guidance-rescales`` argument of the dgenerate command line tool.
     """
 
@@ -1108,19 +1137,20 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     quantizer_uri: _types.OptionalUri = None
     """
-    Global quantizer URI for main pipline, this corresponds to the ``--quantizer`` argument 
+    Global quantizer URI for main pipeline, this corresponds to the ``--quantizer`` argument 
     of the dgenerate command line tool.
     
     The quantization backend and settings specified by this URI will be used globally 
-    on the the most appropriate models associated with the main diffusion pipeline.
+    on the most appropriate models associated with the main diffusion pipeline.
     """
 
     quantizer_map: _types.OptionalStrings = None
     """
     Collection of pipeline submodule names to which quantization should be applied when
-    :py:attr`RenderLoopConfig.quantizer_uri` is provided. Valid values 
-    include: ``unet``, ``transformer``, ``text_encoder``, ``text_encoder_2``, ``text_encoder_3``. 
-    If ``None``, all supported modules will be quantized.
+    :py:attr:`RenderLoopConfig.quantizer_uri` is provided. Valid values 
+    include: ``unet``, ``transformer``, ``transformer_2``, ``transformer_ref``, ``text_encoder``,
+    ``text_encoder_2``, ``text_encoder_3``, ``image_encoder``, ``controlnet``, ``connectors``.
+    If ``None``, all supported modules except ControlNet models will be quantized.
     """
 
     second_model_quantizer_uri: _types.OptionalUri = None
@@ -1129,16 +1159,17 @@ class RenderLoopConfig(_types.SetFromMixin):
     this corresponds to the ``--second-model-quantizer`` argument of the dgenerate command line tool.
     
     The quantization backend and settings specified by this URI will be used globally 
-    on the the most appropriate models associated with the secondary diffusion pipeline 
+    on the most appropriate models associated with the secondary diffusion pipeline 
     (SDXL Refiner, Stable Cascade Decoder).
     """
 
     second_model_quantizer_map: _types.OptionalStrings = None
     """
     Collection of secondary pipeline submodule names to which quantization should be applied when
-    :py:attr`RenderLoopConfig.second_model_quantizer_uri` is provided. Valid values 
-    include: ``unet``, ``transformer``, ``text_encoder``, ``text_encoder_2``, ``text_encoder_3``. 
-    If ``None``, all supported modules will be quantized.
+    :py:attr:`RenderLoopConfig.second_model_quantizer_uri` is provided. Valid values 
+    include: ``unet``, ``transformer``, ``transformer_2``, ``transformer_ref``, ``text_encoder``,
+    ``text_encoder_2``, ``text_encoder_3``, ``image_encoder``, ``controlnet``, ``connectors``.
+    If ``None``, all supported modules except ControlNet models will be quantized.
     """
 
     scheduler_uri: _types.OptionalUriOrUris = None
@@ -1158,12 +1189,12 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     This can be used with no cost to performance, to potentially improve image quality.
     
-    This argument can be used to specify The FreeU parameters: s1, s2, b1, and b2 in that order.
+    This argument can be used to specify the FreeU parameters: s1, s2, b1, and b2 in that order.
     
     You can specify the FreeU parameters as a list / sequence of tuples that will be
     tried in turn for generation.
     
-    This argument only applies to models that utilize a UNet: SD1.5/2, SDXL, and Kolors
+    This is supported for: ``--model-type sd, pix2pix, sdxl, sdxl-pix2pix, kolors, upscaler-x2, upscaler-x4``.
     
     See: https://huggingface.co/docs/diffusers/main/en/using-diffusers/freeu
     
@@ -1194,7 +1225,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Disable window attention when using HiDiffusion for the primary model?
     
-    This disables the MSW-MSA (Multi-Scale Window Multi-Head Self-Attention) component of HiDiffusion.
+    This disables the MSW-MSA (Modified Shifted Window Multi-Head Self-Attention) component of HiDiffusion.
     
     See: https://github.com/megvii-research/HiDiffusion
     
@@ -1222,7 +1253,10 @@ class RenderLoopConfig(_types.SetFromMixin):
     - SDXL/Kolors: ``sada_max_downsamples=2``, ``sada_sxs=3``, ``sada_sys=3``, ``sada_lagrange_terms=4``, ``sada_lagrange_ints=4``, ``sada_lagrange_steps=24``, ``sada_max_fixes=10240``
     - Flux: ``sada_max_downsamples=0``, ``sada_lagrange_terms=3``, ``sada_lagrange_ints=4``, ``sada_lagrange_steps=20``, ``sada_max_fixes=0``
     
-    SADA is not compatible with HiDiffusion, DeepCache, or TeaCache.
+    The ``sada_lagrange_steps`` values above are for 50 inference steps. When omitted, it is scaled to the
+    inference step count, along with ``sada_acc_ranges``.
+
+    SADA is not compatible with HiDiffusion, DeepCache, TeaCache, Spectrum, RegionE, Cache-DiT, or DyPE.
     """
 
     sada_max_downsamples: _types.OptionalIntegers = None
@@ -1242,7 +1276,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1264,7 +1298,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1286,7 +1320,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1299,13 +1333,13 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Starting step must be at least 3 as SADA leverages third-order dynamics.
     
-    Defaults to [[10,47]].
+    Defaults to ``[[10, 47]]`` at 50 inference steps, and is scaled to other step counts.
     
     See: https://github.com/Ting-Justin-Jiang/sada-icml
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1327,7 +1361,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1337,7 +1371,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     SADA Lagrangian interpolation interval for the primary model.
     
     Interval for Lagrangian interpolation. Must be compatible with 
-    sada_lagrange_step (lagrange_step % lagrange_int == 0).
+    sada_lagrange_steps (lagrange_step % lagrange_int == 0).
     
     Model-specific defaults:
     
@@ -1349,7 +1383,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1359,9 +1393,9 @@ class RenderLoopConfig(_types.SetFromMixin):
     SADA Lagrangian interpolation step for the primary model.
     
     Step value for Lagrangian interpolation. Must be compatible with 
-    sada_lagrange_int (lagrange_step % lagrange_int == 0).
+    sada_lagrange_ints (lagrange_step % lagrange_int == 0).
     
-    Model-specific defaults:
+    Model-specific defaults at 50 inference steps, scaled to other step counts:
     
     - SD/SD2: 24
     - SDXL/Kolors: 24
@@ -1371,7 +1405,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1392,7 +1426,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1409,7 +1443,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_sada_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd, sdxl, kolors, flux*``.
+    This is supported for: ``--model-type sd, sdxl, kolors, flux, flux-fill, flux-kontext``.
     
     Each value supplied will be tried in turn.
     """
@@ -1428,7 +1462,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Also see: :py:attr:`RenderLoopConfig.tea_cache_rel_l1_thresholds`
     
-    This is supported for: ``--model-type flux*``.
+    This is supported for: ``--model-type flux, flux-fill, flux-kontext``.
     """
 
     cache_dit: bool = False
@@ -1437,7 +1471,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     Cache-DiT supports image, video, and audio transformer pipelines such as Flux,
     Wan, Stable Diffusion 3, and Qwen-Image. The package's default cache settings
-    are used. This cannot be combined with TeaCache, Spectrum, SADA, RAS, or DyPE.
+    are used. This cannot be combined with TeaCache, Spectrum, RegionE, SADA, RAS, or DyPE.
 
     See: https://cache-dit.readthedocs.io/en/latest/
     """
@@ -1447,9 +1481,10 @@ class RenderLoopConfig(_types.SetFromMixin):
     Enable DyPE's positional scaling methods for supported transformer pipelines.
 
     Flux.1 and Qwen-Image use the upstream architectures. Flux Fill/Kontext,
-    Qwen Edit/Layered, Flux.2, Z-Image, and Wan use experimental adapters.
+    Qwen Edit/Layered, Flux.2, FLUX.3, Krea 2, Z-Image, Wan, HunyuanVideo 1.5,
+    Motif-Video, and Kandinsky 6 Video use experimental adapters.
 
-    DyPE cannot be combined with Cache-DiT, TeaCache, Spectrum, or SADA.
+    DyPE cannot be combined with Cache-DiT, TeaCache, Spectrum, RegionE, or SADA.
     """
 
     dype_methods: _types.OptionalStrings = None
@@ -1463,7 +1498,8 @@ class RenderLoopConfig(_types.SetFromMixin):
     dype_base_resolutions: _types.OptionalIntegers = None
     """
     Reference long-side resolutions in pixels for DyPE. Defaults to 1024 for
-    Flux/Flux.2/Z-Image, 1328 for Qwen-Image, and 832 for Wan. Values must be
+    Flux/Flux.2/FLUX.3/Krea 2/Z-Image, 1328 for Qwen-Image, 832 for Wan and
+    Motif-Video, 864 for Kandinsky 6 Video, and 640 for HunyuanVideo 1.5. Values must be
     at least 16 pixels. Each value supplied will be tried in turn.
 
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_dype_enabled` is ``True``.
@@ -1502,7 +1538,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_tea_cache_enabled` is ``True``.
 
-    This is supported for: ``--model-type flux*``.
+    This is supported for: ``--model-type flux, flux-fill, flux-kontext``.
     """
 
     spectrum: bool = False
@@ -1551,8 +1587,9 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Leading full denoiser passes before Spectrum may predict a step.
 
-    Each value is tried in turn. Defaults to 2. The paper uses 5 with 50
-    inference steps.
+    Each value is tried in turn. The default follows the inference step count: 5 at
+    50 steps or more, 4 at 9 to 49 steps, and 2 at 5 to 8 steps. At 4 steps or fewer
+    every step is a full pass.
 
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_spectrum_enabled` is ``True``.
     """
@@ -1572,7 +1609,9 @@ class RenderLoopConfig(_types.SetFromMixin):
     Amounts added to the Spectrum skip interval after each full pass.
 
     ``0`` keeps the interval fixed. ``0.75`` is the moderate schedule and ``3``
-    is the aggressive one. Each value is tried in turn. Defaults to 0.75.
+    is the aggressive one. Each value is tried in turn. Defaults to 0.75 at 50
+    inference steps or more, and to 0 below that or when classifier-free guidance
+    is above 1.
 
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_spectrum_enabled` is ``True``.
     """
@@ -1583,8 +1622,8 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     See: https://github.com/Peyton-Chen/RegionE
 
-    Omitting inference steps, or leaving the global default of 30, uses 28.
-    Any other step count is rejected.
+    RegionE always runs 28 inference steps. Omitting inference steps uses 28.
+    Any other step count is changed to 28 with a warning.
     An input image is required. Supported for
     ``--model-type flux-kontext`` and ``qwen-image-edit`` (not inpaint variants).
     """
@@ -1637,7 +1676,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Activate DeepCache for the main model?
     
-    DeepCache caches intermediate attention layer outputs to speed up
+    DeepCache caches intermediate UNet block outputs to speed up
     the diffusion process. This is beneficial for higher inference steps.
                   
     See: https://github.com/horseee/DeepCache
@@ -1739,7 +1778,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     See: https://github.com/microsoft/ras
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_index_fusion: _types.OptionalBoolean = None
@@ -1752,7 +1791,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``, (but not for SD3.5 models)
+    This is supported for: ``--model-type sd3, sd3-pix2pix``, (but not for SD3.5 models)
     """
 
     ras_sample_ratios: _types.OptionalFloats = None
@@ -1766,7 +1805,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_high_ratios: _types.OptionalFloats = None
@@ -1781,7 +1820,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_starvation_scales: _types.OptionalFloats = None
@@ -1797,7 +1836,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_metrics: _types.OptionalStrings = None
@@ -1812,7 +1851,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_error_reset_steps: typing.Optional[collections.abc.Sequence[_types.Integers]] = None
@@ -1826,7 +1865,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_start_steps: _types.OptionalIntegers = None
@@ -1841,7 +1880,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_end_steps: _types.OptionalIntegers = None
@@ -1856,14 +1895,14 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     """
 
     ras_skip_num_steps: _types.OptionalIntegers = None
     """
     Skip steps to try for RAS (Region-Adaptive Sampling).
     
-    This controls the number of steps to skip between RAS steps.
+    This controls how many tokens the skipped token count changes by at each change.
     
     The actual number of tokens skipped will be rounded down to the nearest multiple of 64.
     This ensures efficient memory access patterns for the attention computation.
@@ -1876,7 +1915,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     
     (default: 0)
     """
@@ -1885,21 +1924,21 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Skip step lengths to try for RAS (Region-Adaptive Sampling).
     
-    This controls the length of steps to skip between RAS steps.
+    This controls how many steps each skipped token count is held for.
     Must be greater than or equal to 0.
     
     When set to 0, static dropping is used where the same number of tokens are skipped
     at each step (except for error reset steps and steps before :py:attr:`RenderLoopConfig.ras_start_steps`).
     
     When greater than 0, dynamic dropping is used where the number of skipped tokens
-    varies over time based on :py:attr:`RenderLoopConfig.ras_skip_num_steps`. The pattern repeats every 
-    :py:attr:`RenderLoopConfig.ras_skip_num_step_lengths` steps.
+    varies over time based on :py:attr:`RenderLoopConfig.ras_skip_num_steps`. The number of skipped tokens
+    changes every :py:attr:`RenderLoopConfig.ras_skip_num_step_lengths` steps.
     
     Each value will be tried in turn.
     
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_ras_enabled` is ``True``.
     
-    This is supported for: ``--model-type sd3``.
+    This is supported for: ``--model-type sd3, sd3-pix2pix``.
     
     (default: 0)
     """
@@ -1990,7 +2029,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     dtype: _pipelinewrapper.DataType = _pipelinewrapper.DataType.AUTO
     """
-    Primary model data type specification, IE: integer precision. Default is auto selection.
+    Primary model data type specification, IE: floating point precision. Default is auto selection.
     Lower precision datatypes result in less GPU memory usage.
     This corresponds to the ``--dtype`` argument of the dgenerate command line tool.
     """
@@ -2070,13 +2109,13 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Write Automatic1111 compatible metadata to the metadata of all written images?
     this data is not written to animated files, only PNGs and JPEGs.
-    This corresponds to the ``--output-metadata`` argument of the dgenerate
+    This corresponds to the ``--output-auto1111-metadata`` argument of the dgenerate
     command line tool.
     """
 
     animation_format: _types.Name = 'mp4'
     """
-    Format for any rendered animations, see: :py:func:`dgenerate.mediaoutput.supported_animation_writer_formats()`.
+    Format for any rendered animations, see: :py:func:`dgenerate.mediaoutput.get_supported_animation_writer_formats`.
     This value may also be set to 'frames' to indicate that only individual frames should be output and no animation file coalesced.
     This corresponds to the ``--animation-format`` argument of the dgenerate command line tool.
     """
@@ -2085,9 +2124,12 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Format for any images that are written including animation frames.
     
+    The tensor formats "pt", "pth", and "safetensors" write raw latents instead of images.
+
     Anything other than "png", "jpg", or "jpeg" is not compatible with ``output_metadata=True`` 
-    and a :py:exc:`.RenderLoopConfigError` will be raised upon running the render 
-    loop if  ``output_metadata=True`` and this value is not one of those mentioned formats.
+    or ``output_auto1111_metadata=True``, and a :py:exc:`.RenderLoopConfigError` will be raised 
+    upon running the render loop if either is ``True`` and this value is not one of those 
+    mentioned formats.
     """
 
     no_frames: bool = False
@@ -2095,18 +2137,18 @@ class RenderLoopConfig(_types.SetFromMixin):
     Should individual frames not be output when rendering an animation? defaults to False.
     This corresponds to the ``--no-frames`` argument of the dgenerate command line tool.
     Using this option when :py:attr:`RenderLoopConfig.animation_format` is equal to ``"frames"`` will
-    cause a :py:exc:`RenderLoopConfigError` be raised.
+    cause a :py:exc:`RenderLoopConfigError` to be raised.
     """
 
     frame_start: _types.Integer = 0
     """
-    Start frame inclusive frame slice for any rendered animations.
+    First frame of the frame slice for any rendered animations, zero-indexed and inclusive.
     This corresponds to the ``--frame-start`` argument of the dgenerate command line tool.
     """
 
     frame_end: _types.OptionalInteger = None
     """
-    Optional end frame inclusive frame slice for any rendered animations.
+    Optional last frame of the frame slice for any rendered animations, zero-indexed and inclusive.
     This corresponds to the ``--frame-end`` argument of the dgenerate command line tool.
     """
 
@@ -2186,6 +2228,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     Force model cpu offloading for the main pipeline, this may reduce memory consumption
     and allow large models to run when they would otherwise not fit in your GPUs VRAM. 
     Inference will be slower. Mutually exclusive with :py:attr:`RenderLoopConfig.model_sequential_offload`
+    and :py:attr:`RenderLoopConfig.model_group_offload`
     """
 
     model_sequential_offload: bool = False
@@ -2226,6 +2269,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     this may reduce memory consumption and allow large models to run when they would 
     otherwise not fit in your GPUs VRAM. Inference will be slower. Mutually exclusive 
     with :py:attr:`RenderLoopConfig.second_model_sequential_offload`
+    and :py:attr:`RenderLoopConfig.second_model_group_offload`
     """
 
     second_model_sequential_offload: _types.OptionalBoolean = None
@@ -2249,16 +2293,16 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     A collection of class IDs and/or class names that indicates what YOLO detection classes to keep.
     This filter is applied before index-filter. Detections that don't match any of the 
-    specified classes will be ignored. Integers are treated as ID's, strings are treated
+    specified classes will be ignored. Integers are treated as IDs, strings are treated
     as names.
     """
 
     adetailer_index_filter: _types.OptionalIntegersBag = None
     """
-    A list index values that indicates what YOLO detection indices to keep, 
-    the index values start at zero. Detections are sorted by their top left bounding box 
-    coordinate from left to right, top to bottom, by (confidence descending). The order of 
-    detections in the image is identical to the reading order of words on a page (english). 
+    A list of index values that indicates what YOLO detection indices to keep, 
+    the index values start at zero. Detections are sorted by the top left corner of their
+    bounding box, first from left to right, then from top to bottom, then by confidence
+    (descending).
     Inpainting will only be performed on the specified detection indices, if no indices 
     are specified, then inpainting will be performed on all detections.
     This filter is applied after class-filter.
@@ -2276,9 +2320,9 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Indicates that masks generated by the model itself should be preferred over 
     masks generated from the detection bounding box. If this is ``True``, and the model itself
-    returns mask data, :py:attr:`.RenderLoopConfig.adetailer_mask_shape`, 
-    :py:attr:`.RenderLoopConfig.adetailer_mask_padding`, and :py:attr:`.RenderLoopConfig.adetailer_detector_padding` 
-    will all be ignored.
+    returns mask data, :py:attr:`.RenderLoopConfig.adetailer_mask_shapes` and 
+    :py:attr:`.RenderLoopConfig.adetailer_detector_paddings` will be ignored.
+    :py:attr:`.RenderLoopConfig.adetailer_mask_paddings` still applies.
     """
 
     adetailer_mask_shapes: _types.OptionalNames = None
@@ -2286,8 +2330,8 @@ class RenderLoopConfig(_types.SetFromMixin):
     One or more adetailer mask shapes to try.
     
     This indicates what mask shape adetailer should attempt to draw around a detected feature,
-    the default value is "rectangle". You may also specify "circle" to generate an ellipsoid 
-    shaped mask, which might be helpful for achieving better blending.
+    the default value is "rectangle". You may also specify "circle" to generate a circular
+    mask, which might be helpful for achieving better blending.
     
     Valid values are: ("r", "rect", "rectangle"), or ("c", "circle", "ellipse")
     """
@@ -2396,10 +2440,13 @@ class RenderLoopConfig(_types.SetFromMixin):
     tried in turn (combinatorial).
     Supplying any value implies that :py:meth:`RenderLoopConfig.is_inpaint_crop_enabled` is ``True``.
     
-    Padding can be specified as:
-    - A single integer (e.g., 32) for uniform padding on all sides
-    - "WIDTHxHEIGHT" format (e.g., "10x20") for horizontal and vertical padding  
-    - "LEFTxTOPxRIGHTxBOTTOM" format (e.g., "5x10x5x15") for specific side padding
+    Each value can be:
+
+    - An integer, e.g. ``32``, for uniform padding on all sides
+    - A tuple ``(horizontal, vertical)``, e.g. ``(10, 20)``
+    - A tuple ``(left, top, right, bottom)``, e.g. ``(5, 10, 5, 15)``
+
+    The default is 32 pixels on all sides.
     
     This corresponds to the ``--inpaint-crop-paddings`` argument of the dgenerate command line tool.
     """
@@ -2407,10 +2454,9 @@ class RenderLoopConfig(_types.SetFromMixin):
     inpaint_crop_masked: bool = False
     """
     Use the mask when pasting the generated result back onto the original image for inpaint 
-    cropping.
-    Supplying any value implies that :py:meth:`RenderLoopConfig.is_inpaint_crop_enabled` is ``True``.
-    This means only the masked areas will be replaced. Cannot be used together with 
+    cropping. This means only the masked areas will be replaced. Cannot be used together with 
     :py:attr:`RenderLoopConfig.inpaint_crop_feathers`.
+    ``True`` implies that :py:meth:`RenderLoopConfig.is_inpaint_crop_enabled` is ``True``.
     
     This corresponds to the ``--inpaint-crop-masked`` argument of the dgenerate command line tool.
     """
@@ -2472,7 +2518,7 @@ class RenderLoopConfig(_types.SetFromMixin):
     """
     Denoising should start at this fraction of total timesteps (0.0 to 1.0).
     
-    This is useful continuing denoising on noisy latents generated with :py:attr:`RenderLoopConfig.denoising_end`
+    This is useful for continuing denoising on noisy latents generated with :py:attr:`RenderLoopConfig.denoising_end`
     
     Scheduler Compatibility:
     
@@ -2480,7 +2526,7 @@ class RenderLoopConfig(_types.SetFromMixin):
       ``LMSDiscreteScheduler``, ``EDMEulerScheduler``, ``DPMSolverMultistepScheduler``, 
       ``DDIMScheduler``, ``DDPMScheduler``, ``PNDMScheduler``)
     * SDXL models: All schedulers supported via native denoising_start/denoising_end
-    * SD3, Flux, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image, and Z-Image:
+    * SD3, Flux.1, Flux.2, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image:
       FlowMatchEulerDiscreteScheduler supported
     
     This corresponds to the ``--denoising-start`` argument of the dgenerate command line tool.
@@ -2498,7 +2544,7 @@ class RenderLoopConfig(_types.SetFromMixin):
       ``LMSDiscreteScheduler``, ``EDMEulerScheduler``, ``DPMSolverMultistepScheduler``, 
       ``DDIMScheduler``, ``DDPMScheduler``, ``PNDMScheduler``)
     * SDXL models: All schedulers supported via native denoising_start/denoising_end
-    * SD3, Flux, Qwen-Image, Qwen-Image 2.1, Krea 2, Kandinsky 5 Image, and Z-Image:
+    * SD3, Flux.1, Flux.2, Qwen-Image, Qwen-Image 2.1, Krea 2, HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image:
       FlowMatchEulerDiscreteScheduler supported
     
     This corresponds to the ``--denoising-end`` argument of the dgenerate command line tool.
@@ -2643,7 +2689,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
         if scheduler_help and len(schedulers) > 1:
             raise RenderLoopConfigError(
-                f'You cannot specify "help" or "helpargs" to {a_namer("scheduler")} '
+                f'You cannot specify "help" or "helpargs" to {a_namer("scheduler_uri")} '
                 f'with multiple values involved.'
             )
 
@@ -2925,12 +2971,11 @@ class RenderLoopConfig(_types.SetFromMixin):
                 f'{_textprocessing.oxford_comma(_pipelinewrapper.DYPE_MODEL_TYPES, "and")}.')
 
         if cache_dit_enabled and (
-                _pipelinewrapper.model_type_is_qwen_image_21(self.model_type)
-                or _pipelinewrapper.model_type_is_motif_video(self.model_type)):
-            # cache-dit has no block adapter for these transformers.
+                _pipelinewrapper.get_model_type_string(self.model_type)
+                not in _pipelinewrapper.CACHE_DIT_MODEL_TYPES):
             raise RenderLoopConfigError(
-                f'{a_namer("cache_dit")} is not supported for --model-type '
-                f'{_pipelinewrapper.get_model_type_string(self.model_type)}.')
+                f'{a_namer("cache_dit")} is only supported for {a_namer("model_type")} '
+                f'{_textprocessing.oxford_comma(_pipelinewrapper.CACHE_DIT_MODEL_TYPES, "and")}.')
 
         if dype_enabled and cache_dit_enabled:
             raise RenderLoopConfigError(
@@ -2966,12 +3011,18 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     def _check_second_model_compatibility(self, a_namer: typing.Callable[[str], str]):
         """Check compatibility of second model arguments with the primary model type."""
+        # MiniMax-H3 has no second model. It uses the second model scheduler
+        # argument for its audio scheduler, and accepts no other second model argument.
+        scheduler_is_audio = _pipelinewrapper.model_type_is_minimax_h3(self.model_type)
+
         # Check if second model arguments are valid for the primary model type
         if not (_pipelinewrapper.model_type_is_sdxl_family(self.model_type) or
                 _pipelinewrapper.model_type_is_kolors(self.model_type) or
                 _pipelinewrapper.model_type_is_s_cascade_family(self.model_type)):
             errors = []
             for arg in self._non_null_second_model_arguments():
+                if scheduler_is_audio and arg == 'second_model_scheduler_uri':
+                    continue
                 errors.append(
                     f'Cannot use {a_namer(arg)} with '
                     f'{a_namer("model_type")} '
@@ -2982,7 +3033,7 @@ class RenderLoopConfig(_types.SetFromMixin):
 
         # Check if second model scheduler and text encoder are valid
         if not self.sdxl_refiner_uri and not self.s_cascade_decoder_uri:
-            if self.second_model_scheduler_uri:
+            if self.second_model_scheduler_uri and not scheduler_is_audio:
                 raise RenderLoopConfigError(
                     f'Cannot use {a_namer("second_model_scheduler_uri")} if {a_namer("sdxl_refiner_uri")} '
                     f'or {a_namer("s_cascade_decoder_uri")} is not specified.')
@@ -3069,7 +3120,7 @@ class RenderLoopConfig(_types.SetFromMixin):
                     _textprocessing.BasicMaskShape.ELLIPSE
                 }:
                     raise RenderLoopConfigError(
-                        f'Unknown {"adetailer_mask_shapes"} value: {shape}')
+                        f'Unknown {a_namer("adetailer_mask_shapes")} value: {shape}')
 
     def _check_inpaint_crop_compatibility(self, a_namer: typing.Callable[[str], str]):
         """Check compatibility of inpaint crop arguments."""
@@ -3311,7 +3362,7 @@ class RenderLoopConfig(_types.SetFromMixin):
                 and not _promptweighters.prompt_weighter_exists(self.second_model_prompt_weighter_uri):
             raise RenderLoopConfigError(
                 f'Unknown prompt weighter implementation for secondary model: '
-                f'{_promptweighters.prompt_weighter_name_from_uri(self.prompt_weighter_uri)}, '
+                f'{_promptweighters.prompt_weighter_name_from_uri(self.second_model_prompt_weighter_uri)}, '
                 f'must be one of: {_textprocessing.oxford_comma(_promptweighters.prompt_weighter_names(), "or")}')
 
     def _check_general_compatibility(self, a_namer: typing.Callable[[str], str]):
@@ -3373,7 +3424,8 @@ class RenderLoopConfig(_types.SetFromMixin):
                     not _pipelinewrapper.model_type_is_sdxl(self.model_type) and
                     not _pipelinewrapper.model_type_is_sd3(self.model_type) and
                     not _pipelinewrapper.model_type_is_sd3_pix2pix(self.model_type) and
-                    self.prompt_weighter_uri is None
+                    self.prompt_weighter_uri is None and
+                    not any(getattr(p, 'weighter', None) for p in (self.prompts or []))
             ):
                 # prompt weighter may be able to handle clip skips
                 # when the pipeline cannot, such is the case for StableCascade
@@ -3381,7 +3433,8 @@ class RenderLoopConfig(_types.SetFromMixin):
                     f'you cannot specify {a_namer("clip_skips")} for '
                     f'{a_namer("model_type")} values other than '
                     f'"sd", "sdxl", or "sd3" when a '
-                    f'{a_namer("prompt_weighter_uri")} is not specified.')
+                    f'{a_namer("prompt_weighter_uri")} is not specified, '
+                    f'either as an argument or as "<weighter: ...>" in the prompt.')
 
         # Check tensor output compatibility with batch grid
         if self.batch_grid_size is not None and self.is_output_latents():
@@ -3735,7 +3788,8 @@ class RenderLoopConfig(_types.SetFromMixin):
                     'transformer', 'text_encoder', 'connectors'
                 }
                 allowed = 'transformer, text_encoder, or connectors'
-                if (_pipelinewrapper.model_type_is_kandinsky5_video(self.model_type)
+                if (_pipelinewrapper.model_type_is_hyvideo_15(self.model_type)
+                        or _pipelinewrapper.model_type_is_kandinsky5_video(self.model_type)
                         or _pipelinewrapper.model_type_is_kandinsky6_video(self.model_type)):
                     video_quant_names = {'transformer', 'text_encoder', 'text_encoder_2'}
                     allowed = 'transformer, text_encoder, or text_encoder_2'
@@ -3799,6 +3853,10 @@ class RenderLoopConfig(_types.SetFromMixin):
                     f'{_pipelinewrapper.get_model_type_string(self.model_type)}.')
             raise RenderLoopConfigError(
                 f'{a_namer(name)} cannot be used with video model types.')
+
+        if _pipelinewrapper.model_type_is_kandinsky6_video(self.model_type) and self.lora_uris:
+            raise RenderLoopConfigError(
+                f'{a_namer("lora_uris")} is not supported for --model-type kandinsky6-video.')
 
         if self.vae_tiling:
             raise RenderLoopConfigError(
@@ -3930,14 +3988,14 @@ class RenderLoopConfig(_types.SetFromMixin):
                     and not _pipelinewrapper.model_type_is_flow_image_family(self.model_type) \
                     and not _pipelinewrapper.model_type_is_hydit(self.model_type) \
                     and not _pipelinewrapper.model_type_is_video_family(self.model_type):
-                raise _pipelinewrapper.UnsupportedPipelineConfigError(
+                raise RenderLoopConfigError(
                     f'{a_namer("transformer_uri")} is only supported for '
                     f'{a_namer("model_type")} sd3, sd3-pix2pix, flux, flux-fill, '
                     f'flux-kontext, flux2, flux2-klein-kv, z-image, z-image-omni, '
                     f'qwen-image, qwen-image-edit, qwen-image-layered, qwen-image-21, '
                     f'krea2, kandinsky5-image, hydit, hyimage-21, hyimage-21-refiner, '
-                    f'ltx2, ltx-video, wan, wan-animate, wan-animate-2, hyvideo-15, '
-                    f'motif-video, kandinsky5-video, kandinsky6-video, '
+                    f'minimax-h3-image, ltx2, ltx-video, wan, wan-animate, wan-animate-2, '
+                    f'hyvideo-15, motif-video, kandinsky5-video, kandinsky6-video, '
                     f'minimax-h3-video, and flux3.')
 
     def _check_flux_model_requirements(self, a_namer: typing.Callable[[str], str]):
@@ -4557,6 +4615,27 @@ class RenderLoopConfig(_types.SetFromMixin):
                     f'{a_namer("image_seeds")} configurations other than plain '
                     f'img2img are not supported for Stable Diffusion upscaler models.')
 
+        if (_pipelinewrapper.model_type_is_sd(self.model_type)
+                and parsed.latents and parsed.images and not parsed.mask_images
+                and not self.controlnet_uris and not self.control_lora_uris):
+            raise RenderLoopConfigError(
+                'Raw latents (latents=) cannot be used with plain Stable Diffusion 1.5 / 2.x '
+                'img2img because diffusers StableDiffusionImg2ImgPipeline ignores the latents '
+                'argument. Use latents: for txt2img, or add a mask= for inpainting.')
+
+        if (_pipelinewrapper.model_type_is_hyvideo_15(self.model_type)
+                or _pipelinewrapper.model_type_is_motif_video(self.model_type)
+                or _pipelinewrapper.model_type_is_kandinsky5_video(self.model_type)
+                or _pipelinewrapper.model_type_is_kandinsky6_video(self.model_type)):
+            if parsed.images:
+                mimetype = _mediainput.guess_mimetype(parsed.images[0])
+                if mimetype is not None and (
+                        _mediainput.mimetype_is_video(mimetype)
+                        or _mediainput.mimetype_is_animated_image(mimetype)):
+                    raise RenderLoopConfigError(
+                        f'{_pipelinewrapper.get_model_type_string(self.model_type)} accepts '
+                        f'one still condition image, not a video or animated image: "{parsed.images[0]}".')
+
         if _pipelinewrapper.model_type_is_sdxl_family(self.model_type):
             if self.denoising_start is not None and self.denoising_start != 0.0:
                 if not parsed.images:
@@ -4591,7 +4670,7 @@ class RenderLoopConfig(_types.SetFromMixin):
                                                uri: str,
                                                a_namer: typing.Callable[[str], str]):
         if self.img2img_latents_processors:
-            if not any(_mediainput.is_tensor_file(i) for i in parsed.images):
+            if not parsed.images or not any(_mediainput.is_tensor_file(i) for i in parsed.images):
                 raise RenderLoopConfigError(
                     f'Your {a_namer("image_seeds")} specification "{uri}" does not '
                     f'contain any tensor file (latents) img2img inputs, therefore '
@@ -4617,7 +4696,7 @@ class RenderLoopConfig(_types.SetFromMixin):
                 raise RenderLoopConfigError(
                     f'Your {a_namer("image_seeds")} specification "{uri}" does not '
                     f'contain any raw latents tensor file inputs, therefore '
-                    f'{a_namer("img2img_latents_processors")} cannot be used.'
+                    f'{a_namer("latents_processors")} cannot be used.'
                 )
 
             num_latents = len(parsed.latents) if parsed.latents is not None else 0
@@ -4700,10 +4779,27 @@ class RenderLoopConfig(_types.SetFromMixin):
         num_control_images = len(control_image_paths) if control_image_paths is not None else 0
 
         if self.t2i_adapter_uris:
-            if not parsed.is_single_spec:
+            adapter_with_control = (
+                bool(parsed.adapter_images)
+                and _pipelinewrapper.model_type_is_sdxl_family(self.model_type)
+                and parsed.images is None
+                and parsed.mask_images is None
+                and parsed.floyd_image is None
+                and parsed.reference_images is None
+                and parsed.latents is None
+                and bool(parsed.control_images))
+            if not parsed.is_single_spec and not adapter_with_control:
+                if parsed.images or parsed.mask_images:
+                    raise RenderLoopConfigError(
+                        f'You may not use img2img or inpainting in your {a_namer("image_seeds")} specification '
+                        f'when using {a_namer("t2i_adapter_uris")} as it is not supported.')
+                if parsed.adapter_images and _pipelinewrapper.model_type_is_sdxl_family(self.model_type):
+                    raise RenderLoopConfigError(
+                        f'Your {a_namer("image_seeds")} specification "{uri}" must also supply control= '
+                        f'guidance images when combining IP Adapter images with {a_namer("t2i_adapter_uris")}.')
                 raise RenderLoopConfigError(
-                    f'You may not use img2img or inpainting in your {a_namer("image_seeds")} specification '
-                    f'when using {a_namer("t2i_adapter_uris")} as it is not supported.')
+                    f'Your {a_namer("image_seeds")} specification "{uri}" is not supported with '
+                    f'{a_namer("t2i_adapter_uris")}.')
 
             if num_control_images != len(self.t2i_adapter_uris):
                 raise RenderLoopConfigError(
@@ -4795,10 +4891,12 @@ class RenderLoopConfig(_types.SetFromMixin):
         has_additional_control = parsed.control_images and not parsed.is_single_spec
 
         if has_additional_control and not self.controlnet_uris and not self.control_lora_uris \
+                and not self.t2i_adapter_uris \
                 and not _pipelinewrapper.model_type_is_video_family(self.model_type):
             raise RenderLoopConfigError(
                 f'Cannot use the "control" argument in an image seed without '
-                f'specifying {a_namer("controlnet_uris")} or {a_namer("control_lora_uris")}.'
+                f'specifying {a_namer("controlnet_uris")}, {a_namer("control_lora_uris")}, '
+                f'or {a_namer("t2i_adapter_uris")}.'
             )
 
         if is_control_guidance_spec and parsed.ltx_condition_strength is not None:
@@ -4868,7 +4966,9 @@ class RenderLoopConfig(_types.SetFromMixin):
         """
         try:
             self._check(attribute_namer)
-        except (_pipelinewrapper.InvalidModelUriError, _mediainput.ImageSeedParseError) as e:
+        except (_pipelinewrapper.InvalidModelUriError,
+                _pipelinewrapper.UnsupportedPipelineConfigError,
+                _mediainput.ImageSeedParseError) as e:
             raise RenderLoopConfigError(e) from e
 
     def calculate_generation_steps(self) -> int:

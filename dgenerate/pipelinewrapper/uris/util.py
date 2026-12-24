@@ -66,7 +66,7 @@ def uri_hash_with_parser(parser, exclude: set[str] | None = None):
     passed to :py:func:`dgenerate.memoize.property_hasher`.
 
     :param parser: The URI parser function
-    :param exclude: URI argument names to exclude from hashing
+    :param exclude: Property names of the parsed URI object to exclude from hashing, for example ``weight_name``
     :return: a hash function compatible with :py:func:`dgenerate.memoize.memoize`
     """
 
@@ -94,7 +94,7 @@ def uri_list_hash_with_parser(parser, exclude: set[str] | None = None):
     Create a hash function from a particular URI parser function that hashes a list of URIs.
 
     :param parser: The URI parser function
-    :param exclude: URI argument names to exclude from hashing
+    :param exclude: Property names of the parsed URI object to exclude from hashing, for example ``weight_name``
     :return: a hash function compatible with :py:func:`dgenerate.memoize.memoize`
 
     """
@@ -130,7 +130,9 @@ def get_uri_help(uri_cls: type, wrap_width: int | None = None) -> str | None:
 
     This function introspects the ``help`` method of the URI class, if it exists.
 
-    :return: str
+    :param uri_cls: the URI class
+    :param wrap_width: text wrap width, ``None`` uses the default width for long text
+    :return: the help text, or ``None`` if the class has no ``help`` method
     """
 
     if not hasattr(uri_cls, '__init__'):
@@ -249,8 +251,8 @@ def get_uri_accepted_args_schema(uri_cls: type) -> dict:
     such as ``model_type`` (indicating parent model type for sub-models) etc. are examples
     of such arguments.
 
-    The ``OPTION_ARGS`` static class attribute (dict) can be used to specify a that an arguments
-    values consists of a set of valid options, such as specific strings.
+    The ``OPTION_ARGS`` static class attribute (dict) can be used to specify that an argument's
+    value must be one of a set of valid options, such as specific strings.
 
     The ``FILE_ARGS`` static class attribute (dict) can be used to specify that an argument
     accepts a file or directory, and can contain metadata about the filetypes.
@@ -388,6 +390,7 @@ class UnknownQuantizerName(Exception):
 def get_quantizer_uri_class(uri: str, exception: type[Exception] = UnknownQuantizerName):
     """
     Get the URI parser class needed for a particular quantizer URI
+
     :param uri: The URI
     :param exception: Exception type to raise on unsupported quantization backend.
     :return: Class from :py:mod:`dgenerate.pipelinewrapper.uris`

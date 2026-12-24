@@ -11,9 +11,12 @@ The simplest way to enable inpaint cropping is with the ``--inpaint-crop`` argum
 
     #!/usr/bin/env bash
     
+    # The horse is black in this mask, so the mask is inverted
+
     dgenerate stabilityai/stable-diffusion-xl-base-1.0 \
     --model-type sdxl \
     --image-seeds "examples/media/horse1.jpg;examples/media/horse1-mask.jpg" \
+    --mask-image-processors invert \
     --inpaint-crop \
     --output-size 1024 \
     --prompts "a pink horse from a fantasy world"

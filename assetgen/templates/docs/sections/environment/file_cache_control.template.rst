@@ -11,7 +11,9 @@ Web Cache
 
 dgenerate will cache downloaded non hugging face models, downloaded ``--image-seeds`` files,
 files downloaded by the ``\download`` directive, ``download`` template function, and downloaded
-files used by image processors in the directory ``$DGENERATE_CACHE/web``
+files used by image processors in the directory ``$DGENERATE_CACHE/web``. A model
+argument or a ``\download`` URL that is a Hugging Face ``/blob/`` or ``/resolve/`` link is stored in
+the Hugging Face cache instead, and a download given an output path is written to that path.
 
 Files are cleared from the web cache automatically after an expiry time upon running dgenerate or
 when downloading additional files. The default is ``models;forever,other;hours=12``: model files
@@ -47,21 +49,21 @@ A file that matches no rule is left in the cache. ``other`` is how those files r
 When a file matches more than one of ``models``, ``images``, and ``videos``, the earliest of
 those rules is used.
 
-An interrupted download whose finished file would be kept forever is removed after
-``DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA``. The default is ``hours=12``. The value is one
-interval, such as ``days=2`` or ``days=1;hours=6``, and a rule list is not accepted.
+When ``DGENERATE_WEB_CACHE_EXPIRY_DELTA`` is a rule list, an interrupted download whose finished
+file would be kept forever by a rule is removed after ``DGENERATE_WEB_CACHE_PARTIAL_EXPIRY_DELTA``.
+The default is ``hours=12``. The value is one interval, such as ``days=2`` or ``days=1;hours=6``, and a rule list is not accepted.
 ``forever`` or an empty string keeps that partial. Other interrupted downloads follow the
-rule for their finished file.
+rule for their finished file. When one interval is set for every file, interrupted downloads
+use that interval, and ``forever`` keeps them.
 
 spaCy Model Cache
 -----------------
 
 spaCy models that need to be downloaded by dgenerate for NLP tasks are stored under ``$DGENERATE_CACHE/spacy``.
 
-These models cannot be stored in the python environments ``site-packages`` as is normal for spaCy.
+These models are not stored in the python environment's ``site-packages`` as is normal for spaCy.
 
-spaCy relies on ``pip`` to install these models which are packaged as wheel files, and they cannot be installed
-in degenerate's frozen Windows installer environment created by ``pyinstaller``.
+spaCy relies on ``pip`` to install these models, which are packaged as wheel files.
 
 Instead of being installed by ``pip``, the models are extracted into this directory by dgenerate and loaded
 directly.
@@ -86,7 +88,7 @@ Checkpoint Conversion Cache
 ---------------------------
 
 In order to support quantization on single-file checkpoints from sources such as CivitAI, or
-in the case of quantization with LoRAs involved, dgenerate will load and then save the checkpoint
+in the case of quantization with LoRAs and ``--lora-disk-fuse``, dgenerate will load and then save the checkpoint
 sub-modules into diffusers format to an on disk cache before reloading them with
 quantization pre-processing applied.
 

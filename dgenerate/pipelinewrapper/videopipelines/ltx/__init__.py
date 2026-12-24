@@ -83,6 +83,7 @@ def ltx_family_from_index(index: dict | None) -> str:
     LTX-Video 0.9.
 
     :param index: ``model_index.json`` dict
+    :raise UnsupportedPipelineConfigError: if the repository is not an LTX pipeline
     :return: ``ltx2`` or ``ltx``
     """
     name = str((index or {}).get('_class_name') or '')
@@ -348,9 +349,15 @@ def _call_ltx(wrapper, user_args):
                     _ltx_base_sigmas(pipe, distilled, user_args.inference_steps))
             else:
                 kwargs['sigmas'] = [float(value) for value in user_args.sigmas]
-            # Omitted guidance stays off this call. LTX2Pipeline's own defaults
-            # are video 3 and audio 7. Passing None replaces those defaults, and
-            # the pipeline then fails when it subtracts from guidance_scale.
+            # A full checkpoint leaves omitted guidance off this call.
+            # LTX2Pipeline's own defaults are video 3 and audio 7. Passing None
+            # replaces those defaults, and the pipeline then fails when it
+            # subtracts from guidance_scale. A distilled checkpoint runs
+            # unguided, so it cannot use those defaults.
+            if distilled:
+                guidance, user_audio = _ltx2_apply_automatic_guidance(
+                    guidance, distilled=True, user_args=user_args,
+                    user_audio=user_audio, label='LTX distilled checkpoint')
             if guidance is not None:
                 kwargs['guidance_scale'] = float(guidance)
             if user_audio is not None:
@@ -454,6 +461,19 @@ def _reject_ltx2_only_options(user_args):
             'The earlier LTX pipeline does not support ' + ', '.join(used) + '.')
 
 
+def _keep_zero_audio_scales(kwargs):
+    """
+    Keep an audio scale of 0 apart from the video scale.
+
+    LTX2Pipeline reads each audio scale as ``audio or video``, so a plain 0
+    becomes the video value. A tiny scale has the effect of 0 and is kept. The
+    pipeline defaults for the video scales are all nonzero.
+    """
+    for name in ('guidance_scale', 'guidance_rescale', 'stg_scale', 'modality_scale'):
+        if kwargs.get(f'audio_{name}') == 0 and kwargs.get(name, 1.0) != 0:
+            kwargs[f'audio_{name}'] = 1e-9
+
+
 def _apply_ltx2_options(wrapper, pipe, user_args, kwargs):
     accepted = None
 
@@ -474,12 +494,31 @@ def _apply_ltx2_options(wrapper, pipe, user_args, kwargs):
         if isinstance(user_args.pipeline_prompt_enhance, str):
             require('system_prompt', '--pipeline-prompt-enhance')
             kwargs['system_prompt'] = user_args.pipeline_prompt_enhance
-    if user_args.ltx_stg_scale is not None:
-        require('stg_scale', '--ltx-stg-scales')
-        kwargs['stg_scale'] = float(user_args.ltx_stg_scale)
-        audio_stg = user_args.ltx_stg_scale if user_args.ltx_audio_stg_scale is None else user_args.ltx_audio_stg_scale
-        kwargs['audio_stg_scale'] = float(audio_stg)
-        if float(user_args.ltx_stg_scale) > 0 or float(audio_stg) > 0:
+    distilled = _ltx_is_distilled(pipe)
+
+    def set_scales(name, option, video, audio, distilled_value):
+        # An omitted audio value copies the video value. An omitted video value
+        # keeps the pipeline default, which a distilled checkpoint cannot use.
+        if video is not None:
+            require(f'{name}_scale', f'--ltx-{option}-scales')
+            audio = video if audio is None else audio
+        if audio is not None:
+            require(f'audio_{name}_scale', f'--ltx-audio-{option}-scales')
+        if distilled:
+            video = distilled_value if video is None else video
+            audio = distilled_value if audio is None else audio
+        if video is not None:
+            kwargs[f'{name}_scale'] = float(video)
+        if audio is not None:
+            kwargs[f'audio_{name}_scale'] = float(audio)
+
+    set_scales('stg', 'stg', user_args.ltx_stg_scale, user_args.ltx_audio_stg_scale, 0.0)
+    set_scales('modality', 'modality',
+               user_args.ltx_modality_scale, user_args.ltx_audio_modality_scale, 1.0)
+
+    if user_args.ltx_stg_scale is not None or user_args.ltx_audio_stg_scale is not None:
+        # The pipeline default for an omitted video STG scale is 1.
+        if kwargs.get('stg_scale', 1.0) > 0 or kwargs['audio_stg_scale'] > 0:
             blocks = list(user_args.ltx_stg_blocks or [28])
             require('spatio_temporal_guidance_blocks', '--ltx-stg-blocks')
             kwargs['spatio_temporal_guidance_blocks'] = [int(block) for block in blocks]
@@ -487,13 +526,8 @@ def _apply_ltx2_options(wrapper, pipe, user_args, kwargs):
                 _messages.debug_log('LTX spatio-temporal guidance is using transformer block 28.')
     elif user_args.ltx_stg_blocks:
         raise _pipelines.UnsupportedPipelineConfigError(
-            '--ltx-stg-blocks needs --ltx-stg-scales greater than 0.')
-    if user_args.ltx_modality_scale is not None:
-        require('modality_scale', '--ltx-modality-scales')
-        kwargs['modality_scale'] = float(user_args.ltx_modality_scale)
-        audio_modality = (user_args.ltx_modality_scale if user_args.ltx_audio_modality_scale is None
-                          else user_args.ltx_audio_modality_scale)
-        kwargs['audio_modality_scale'] = float(audio_modality)
+            '--ltx-stg-blocks needs --ltx-stg-scales or --ltx-audio-stg-scales greater than 0.')
+    _keep_zero_audio_scales(kwargs)
     if user_args.ltx_use_cross_timestep is False:
         require('use_cross_timestep', '--ltx-no-cross-timestep')
         kwargs['use_cross_timestep'] = False
@@ -760,10 +794,12 @@ def _ltx_two_stage(wrapper, pipe, held, user_args, kwargs, diffusion):
                    else float(user_args.ltx_stage_audio_guidance_scale))
     stage2['guidance_scale'] = stage_guidance
     stage2['audio_guidance_scale'] = stage_audio
-    for key in (
-            'ltx_stg_scale', 'ltx_audio_stg_scale', 'ltx_modality_scale', 'ltx_audio_modality_scale',
-            'spatio_temporal_guidance_blocks'):
-        stage2.pop(key, None)
+    # The refine pass uses the distilled sigmas, so STG and modality guidance are
+    # off. Omitting them would turn on the pipeline defaults of 1 and 3.
+    stage2.update(
+        stg_scale=0.0, audio_stg_scale=0.0, modality_scale=1.0, audio_modality_scale=1.0)
+    stage2.pop('spatio_temporal_guidance_blocks', None)
+    _keep_zero_audio_scales(stage2)
     stage2['output_type'] = 'latent' if diffusion else 'pil'
 
     original = pipe.scheduler
@@ -1093,19 +1129,18 @@ def _ltx_default_timesteps(pipe, distilled: bool, inference_steps):
 
 
 def _ltx_base_sigmas(pipe, distilled: bool, inference_steps):
+    """
+    The sigmas LTX2Pipeline passes to its scheduler, before the ``mu`` shift.
+
+    The pipeline shifts the sigmas it is given. Shifted values from the
+    scheduler here would be shifted twice, so ``expr: sigmas`` would not
+    reproduce the default schedule.
+    """
     if distilled:
         from diffusers.pipelines.ltx2.utils import DISTILLED_SIGMA_VALUES
         return _ltx_distilled_sigmas(list(DISTILLED_SIGMA_VALUES), inference_steps)
     steps = _sampling.default_inference_steps_value(pipe, inference_steps)
-    try:
-        with _schedules._preserved_scheduler_state(pipe.scheduler) as scheduler:
-            scheduler.set_timesteps(steps)
-            return list(scheduler.sigmas)
-    except Exception as e:
-        raise _pipelines.UnsupportedPipelineConfigError(
-            'Could not read scheduler sigmas for an LTX sigma expression. '
-            'Pass a CSV list with --sigmas instead.'
-        ) from e
+    return numpy.linspace(1.0, 1.0 / steps, steps).tolist()
 
 
 def _ltx_is_distilled(pipe) -> bool:

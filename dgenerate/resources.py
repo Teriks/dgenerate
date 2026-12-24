@@ -41,7 +41,8 @@ __version__ = '6.0.0'
 
 def get_icon_path() -> str:
     """
-    Get a path to dgenerates .ico icon file.
+    Get a path to dgenerate's .ico icon file.
+
     :return: file path
     """
     with importlib.resources.path('dgenerate', 'icon.ico') as path:
@@ -50,7 +51,8 @@ def get_icon_path() -> str:
 
 def get_icon_data() -> bytes:
     """
-    Get dgenerates .ico icon file as an array of bytes.
+    Get dgenerate's .ico icon file as an array of bytes.
+
     :return: bytes
     """
     return importlib.resources.read_binary('dgenerate', 'icon.ico')
@@ -458,7 +460,7 @@ def check_latest_release() -> LatestReleaseInfo | None:
     """
     Get the latest software release for this software.
 
-    :return: :py:class:`ReleaseInfo`
+    :return: :py:class:`LatestReleaseInfo`, or ``None`` if the request fails
     """
 
     url = f'https://api.github.com/repos/{_GITHUB_REPO}/releases/latest'

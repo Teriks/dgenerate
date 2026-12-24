@@ -25,5 +25,4 @@ Qwen/Qwen-Image-2.1
 --pipeline-prompt-enhance
 --gen-seeds 1
 --output-path output
---output-size 1024
 --prompts "Add a small paper sign beside the person that reads 「OPEN」. Leave the person unchanged."

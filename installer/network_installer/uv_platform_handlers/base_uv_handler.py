@@ -335,38 +335,80 @@ class BasePlatformHandler(ABC):
         spec = spec.split(',')[0].split(';')[0].strip()
         return spec or None
 
-    def _preinstall_amd_windows_torch(self, uv_exe: Path, torch_index_url: str) -> bool:
-        """Install AMD multi-arch torch/torchvision before dgenerate (#86)."""
+    def _installed_versions(self, *packages: str) -> dict[str, str]:
+        """Installed versions of ``packages`` in the virtual environment, omitting missing ones."""
+        script = (
+            'import importlib.metadata as m, sys\n'
+            'for name in sys.argv[1:]:\n'
+            '    try:\n'
+            '        print(name, m.version(name))\n'
+            '    except m.PackageNotFoundError:\n'
+            '        pass\n'
+        )
+        result = run_silent(
+            [str(self.get_venv_python()), '-c', script, *packages],
+            capture_output=True, text=True, timeout=120)
+        if result.returncode != 0:
+            return {}
+        return dict(line.split(maxsplit=1) for line in result.stdout.splitlines() if line.strip())
+
+    @staticmethod
+    def _write_overrides(overrides: dict[str, str]) -> str:
+        """Write a file for ``uv pip install --overrides`` and return its path."""
+        with tempfile.NamedTemporaryFile(
+                'w', delete=False, suffix='-torch-overrides.txt', encoding='utf-8') as handle:
+            handle.write(''.join(f'{name}=={version}\n' for name, version in overrides.items()))
+        return handle.name
+
+    def _preinstall_amd_windows_torch(self, uv_exe: Path, torch_index_url: str) -> dict[str, str] | None:
+        """
+        Install AMD multi-arch torch/torchvision before dgenerate (#86).
+
+        AMD publishes Windows wheels later than PyPI does, so the version dgenerate
+        pins may not exist there. In that case the newest AMD build that is older
+        than the pin is installed.
+
+        :return: The versions installed, to use as overrides when dgenerate itself is
+            installed, or ``None`` on failure. Without the overrides, the dgenerate
+            install would replace the AMD build with the pinned PyPI build, which
+            has no GPU support on Windows.
+        """
         analyzer = getattr(self.installer, 'setup_analyzer', None)
         torch_ver = self._pep440_base_version(analyzer.get_torch_version() if analyzer else None)
         tv_ver = self._pep440_base_version(
             analyzer.get_dependency_version('torchvision') if analyzer else None)
 
-        packages = []
-        if torch_ver:
-            packages.append(f'torch[device-all]=={torch_ver}')
-        else:
-            packages.append('torch[device-all]')
-        if tv_ver:
-            packages.append(f'torchvision[device-all]=={tv_ver}')
-        else:
-            packages.append('torchvision[device-all]')
+        def install(operator: str):
+            packages = [
+                f'{name}[device-all]{operator}{version}' if version else f'{name}[device-all]'
+                for name, version in (('torch', torch_ver), ('torchvision', tv_ver))
+            ]
+            cmd = [
+                str(uv_exe), 'pip', 'install', '--python', str(self.get_venv_python()),
+                *packages, '--index-url', torch_index_url, '--index-strategy', 'unsafe-best-match'
+            ]
+            self.log_callback(f"Pre-installing AMD Windows torch: {' '.join(cmd)}")
+            return run_silent(cmd, capture_output=True, text=True, timeout=1800)
 
-        cmd = [
-            str(uv_exe), 'pip', 'install', '--python', str(self.get_venv_python()),
-            *packages, '--index-url', torch_index_url, '--index-strategy', 'unsafe-best-match'
-        ]
-        self.log_callback(f"Pre-installing AMD Windows torch: {' '.join(cmd)}")
-        result = run_silent(cmd, capture_output=True, text=True, timeout=1800)
+        result = install('==')
+        if result.returncode != 0 and (torch_ver or tv_ver):
+            self.log_callback(
+                f"AMD's index could not provide torch {torch_ver}, trying the newest older build")
+            result = install('<=')
         if result.returncode != 0:
             self.log_callback("Failed to pre-install AMD Windows torch from the multi-arch index")
             if result.stderr:
                 self.log_callback(result.stderr)
-            return False
-        self.log_callback("AMD Windows torch[device-all] installed")
-        return True
+            return None
 
-    def _xformers_torch_pin(self, torch_index_url: str | None) -> tuple[str | None, str | None]:
+        installed = self._installed_versions('torch', 'torchvision')
+        if 'torch' not in installed:
+            self.log_callback("Could not read the installed AMD Windows torch version")
+            return None
+        self.log_callback(f"AMD Windows torch[device-all] {installed['torch']} installed")
+        return installed
+
+    def _xformers_torch_pin(self, torch_index_url: str | None) -> tuple[str | None, dict[str, str]]:
         """Cap torch at 2.10 when xformers is selected and the release pin is newer."""
         analyzer = getattr(self.installer, 'setup_analyzer', None)
         locked = analyzer.get_torch_version() if analyzer else None
@@ -379,7 +421,7 @@ class BasePlatformHandler(ABC):
             requires.get('torchaudio'),
         )
         if not overrides:
-            return torch_index_url, None
+            return torch_index_url, {}
 
         capped = overrides['torch']
         self.log_callback(f"xformers is selected, so torch {locked} is capped at {capped}")
@@ -396,14 +438,7 @@ class BasePlatformHandler(ABC):
             self.log_callback(f"Using PyTorch index for torch {capped}: {index}")
             torch_index_url = index
 
-        handle = tempfile.NamedTemporaryFile(
-            'w', delete=False, suffix='-xformers-torch.txt', encoding='utf-8'
-        )
-        try:
-            handle.write(''.join(f'{name}=={version}\n' for name, version in overrides.items()))
-        finally:
-            handle.close()
-        return torch_index_url, handle.name
+        return torch_index_url, overrides
 
     def install_dgenerate(self, uv_exe: Path, source_dir: str, selected_extras: list[str],
                           torch_index_url: str | None = None) -> bool:
@@ -416,6 +451,7 @@ class BasePlatformHandler(ABC):
         :param torch_index_url: Optional PyTorch index URL
         :return: True if successful, False otherwise
         """
+        overrides = {}
         override_path = None
         try:
             # Build the install command with uv pip targeting the virtual environment
@@ -427,7 +463,7 @@ class BasePlatformHandler(ABC):
             # and older, so a newer pin is overridden and the CUDA index is chosen
             # for that older torch.
             if selected_extras and 'xformers' in selected_extras:
-                torch_index_url, override_path = self._xformers_torch_pin(torch_index_url)
+                torch_index_url, overrides = self._xformers_torch_pin(torch_index_url)
 
             # Add extras if specified
             if selected_extras:
@@ -435,16 +471,19 @@ class BasePlatformHandler(ABC):
                 cmd[cmd.index(source_dir)] = f"{source_dir}{extras_str}"
 
             # Windows AMD: install torch[device-all] from AMD's multi-arch index first
-            # so the later dgenerate resolve sees torch as already satisfied (#86).
+            # and pin the dgenerate resolve to the build that was installed (#86).
             if is_amd_windows_multiarch_index(torch_index_url):
-                if not self._preinstall_amd_windows_torch(uv_exe, torch_index_url):
+                amd_versions = self._preinstall_amd_windows_torch(uv_exe, torch_index_url)
+                if amd_versions is None:
                     return False
+                overrides = {**overrides, **amd_versions}
 
             # Add torch index URL if specified
             if torch_index_url:
                 cmd.extend(['--extra-index-url', torch_index_url, '--index-strategy', 'unsafe-best-match'])
 
-            if override_path:
+            if overrides:
+                override_path = self._write_overrides(overrides)
                 cmd.extend(['--overrides', override_path])
 
             self.log_callback(f"Installing dgenerate: {' '.join(cmd)}")

@@ -3,7 +3,7 @@ Windows Install
 
 You can install using the Windows installer provided with each release on the
 `Releases Page <https://github.com/Teriks/dgenerate/releases>`_. Running
-``dgenerate-network-installer.exe`` with no arguments opens the window. The
+``dgenerate-installer-win-@VERSION.exe`` with no arguments opens the window. The
 command line is described under :ref:`network-installer`. You can also install
 manually with pipx, (or pip if you want) as described below.
 
@@ -16,8 +16,8 @@ Use 3.14.10. Do not install 3.14.1.
 
 https://www.python.org/ftp/python/3.14.10/python-3.14.10-amd64.exe
 
-Make sure you select the option "Add to PATH" in the python installer,
-otherwise invoke python directly using it's full path while installing the tool.
+Make sure you select the option "Add python.exe to PATH" in the python installer,
+otherwise invoke python directly using its full path while installing the tool.
 
 The published packages install from Windows wheels. That includes the Rust
 extensions (``tokenizers``, ``safetensors``, ``hf-xet``, ``pydantic-core``) and
@@ -36,6 +36,12 @@ https://gitforwindows.org/
 
 Install dgenerate
 -----------------
+
+For an AMD card, use the network installer. AMD publishes GPU builds of PyTorch for
+Windows on its own index, https://repo.amd.com/rocm/whl-multi-arch/, and the newest one
+can be older than the version dgenerate requires. The installer installs that build and
+keeps it. The pip and pipx commands below install the CPU build of PyTorch
+from PyPI instead, even with that index added.
 
 Using Windows CMD
 
@@ -59,13 +65,13 @@ Install dgenerate:
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
-    # * console_ui_vulkan (default Console UI preview on Windows and Linux (opt-in on macOS with DGENERATE_CONSOLE_UI_VULKAN=1);
-    #   plays video and audio. The network installer selects this extra.
+    # * console_ui_vulkan (default Console UI preview on Windows; plays video and audio.
+    #   The network installer selects this extra.
     #   DGENERATE_CONSOLE_UI_VULKAN=0 keeps the OpenGL viewer)
     #
     # Extras combine inside the brackets, for example
     # dgenerate[ncnn,xllamacpp,console_ui_vulkan]
-    # An install that includes xllamacpp still uses the xllamacpp index below.
+    # An install that includes xllamacpp also needs the GPU wheel command below.
 
     # The commands below use the CUDA 13.2 torch index.
     # CUDA 13.0 through 13.1 use --extra-index-url https://download.pytorch.org/whl/cu130/
@@ -80,29 +86,39 @@ Install dgenerate:
     pipx install dgenerate[ncnn] ^
     --pip-args "--extra-index-url https://download.pytorch.org/whl/cu132/"
 
-    # The GPU and CPU wheels share one version, so the GPU index is --index-url.
+    # The xllamacpp extra installs the CPU wheel from PyPI. The GPU wheels have the
+    # same name and version on other indexes, and pip does not prefer them.
+    # The second command in each pair replaces the CPU wheel with the GPU wheel.
 
     # CUDA 13.2+
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu132/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # CUDA 12.8 through 12.9
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # CUDA 13.0 through 13.1
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu130/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Windows AMD torch uses https://repo.amd.com/rocm/whl-multi-arch/
-    # with the Vulkan xllamacpp index. Intel Arc uses the XPU index.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu
 
     pipx install "dgenerate[xllamacpp]" ^
-    --pip-args "--index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple"
+    --pip-args "--extra-index-url https://download.pytorch.org/whl/cu126/"
+
+    pipx runpip dgenerate install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # If you want a specific version
 
@@ -124,21 +140,29 @@ Install dgenerate:
 
     # CUDA 13.2+
 
-    pip install "dgenerate[xllamacpp]==@VERSION" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==@VERSION" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # CUDA 12.8 through 12.9
 
-    pip install "dgenerate[xllamacpp]==@VERSION" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==@VERSION" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # CUDA 13.0 through 13.1
 
-    pip install "dgenerate[xllamacpp]==@VERSION" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==@VERSION" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Windows AMD torch uses https://repo.amd.com/rocm/whl-multi-arch/
-    # with the Vulkan xllamacpp index. Intel Arc uses the XPU index.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu
 
-    pip install "dgenerate[xllamacpp]==@VERSION" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]==@VERSION" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
 
 It is recommended to install dgenerate with pipx if you are just intending
@@ -162,14 +186,14 @@ a cloned repository like this:
     # * bitsandbytes
     # * triton_windows
     # * console_ui_opengl (OpenGL Console UI preview; plays video and audio)
-    # * console_ui_vulkan (default Console UI preview on Windows and Linux (opt-in on macOS with DGENERATE_CONSOLE_UI_VULKAN=1);
-    #   plays video and audio. The network installer selects this extra.
+    # * console_ui_vulkan (default Console UI preview on Windows; plays video and audio.
+    #   The network installer selects this extra.
     #   DGENERATE_CONSOLE_UI_VULKAN=0 keeps the OpenGL viewer)
     #
     # Extras combine inside the brackets, for example
     # dgenerate[ncnn,xllamacpp,console_ui_vulkan]
     # dev combines with them, for example .[dev,ncnn,xllamacpp]
-    # An install that includes xllamacpp still uses the xllamacpp index below.
+    # An install that includes xllamacpp also needs the GPU wheel command below.
 
     # The commands below use the CUDA 13.2 torch index.
     # CUDA 13.0 through 13.1 use --extra-index-url https://download.pytorch.org/whl/cu130/
@@ -184,21 +208,29 @@ a cloned repository like this:
 
     # CUDA 13.2+
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # CUDA 12.8 through 12.9
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # CUDA 13.0 through 13.1
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
     # Older NVIDIA (Maxwell, Pascal, Volta, or a driver before CUDA 12.8).
-    # Windows AMD torch uses https://repo.amd.com/rocm/whl-multi-arch/
-    # with the Vulkan xllamacpp index. Intel Arc uses the XPU index.
+    # Intel Arc also uses the Vulkan xllamacpp wheel, with the torch index
+    # https://download.pytorch.org/whl/xpu
 
-    pip install --editable ".[dev,xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install --editable ".[dev,xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
 
 Run ``dgenerate`` to generate images:

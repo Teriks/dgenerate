@@ -12,9 +12,11 @@ expects, for example ``canny``. Style LoRAs still use ``--loras`` and are
 applied after the Control LoRA.
 
 Flux.1 loads the LoRA onto the transformer and runs ``FluxControlPipeline``.
-``--quantizer`` on a full-precision Flux checkpoint fuses that LoRA before
-quantization and caches the transformer. A transformer that is already packed
-(GGUF, Comfy, bitsandbytes, or SDNQ) keeps the Control LoRA active as an adapter.
+A full-precision transformer is fused. With ``--quantizer``, the Control LoRA stays
+active as an adapter on the quantized transformer, unless ``--lora-disk-fuse`` is
+given. That fuses the LoRA before quantization and caches the transformer. A
+transformer that is already packed (GGUF, Comfy, bitsandbytes, or SDNQ) always
+keeps the Control LoRA active as an adapter.
 
 SD and SDXL clone the UNet into a ControlNet and fuse a Stability-style control
 LoRA into that clone. The clone is built from full-precision UNet weights, so a
@@ -25,7 +27,7 @@ so leaving it out of the map keeps a full-precision copy in memory.
 
 The URI arguments are ``scale``, ``revision``, ``subfolder``, and ``weight-name``.
 ``scale`` is the LoRA weight, defaulting to 1.0, and it is combined with
-``--control-lora-fuse-scale`` when the weights are fused.
+``--control-lora-fuse-scale``, whether the weights are fused or stay active.
 
 .. code-block:: jinja
 

@@ -50,7 +50,8 @@ class DynamicPromptsUpscaler(_promptupscaler.PromptUpscaler):
     prompt given the possibilities you have provided.
 
     The "seed" argument can be used to specify a seed for
-    the "random" prompt generation.
+    the "random" prompt generation. This argument cannot
+    be used without specifying "random".
 
     The "variations" argument specifies how many variations should
     be produced when "random" is set to true. This argument cannot
@@ -88,7 +89,7 @@ class DynamicPromptsUpscaler(_promptupscaler.PromptUpscaler):
                 'Argument "part" must be one of: "both", "positive", or "negative"')
 
         if not random:
-            if seed:
+            if seed is not None:
                 raise self.argument_error(
                     'Cannot specify "seed" without "random=True".'
                 )
@@ -121,6 +122,7 @@ class DynamicPromptsUpscaler(_promptupscaler.PromptUpscaler):
                 wildcard_manager=wildcard_manager
             )
 
+        self._random = random
         self._seed = seed
         self._variations = variations
         self._part = part
@@ -151,23 +153,26 @@ class DynamicPromptsUpscaler(_promptupscaler.PromptUpscaler):
                 f'dynamicprompts prompt upscaler could '
                 f'not parse prompt: "{prompt}", reason: {e}') from e
 
+        if self._random and len(generated_pos_prompts) == len(generated_neg_prompts):
+            pairs = zip(generated_pos_prompts, generated_neg_prompts)
+        else:
+            pairs = ((pos, neg) for pos in generated_pos_prompts for neg in generated_neg_prompts)
+
         output = []
-        for generated_pos_prompt in generated_pos_prompts:
+        for generated_pos_prompt, generated_neg_prompt in pairs:
+            prompt_obj = _prompt.Prompt(
+                positive=_types.default(generated_pos_prompt, prompt.positive),
+                negative=_types.default(generated_neg_prompt, prompt.negative),
+                delimiter=prompt.delimiter
+            )
 
-            for generated_neg_prompt in generated_neg_prompts:
-                prompt_obj = _prompt.Prompt(
-                    positive=_types.default(generated_pos_prompt, prompt.positive),
-                    negative=_types.default(generated_neg_prompt, prompt.negative),
-                    delimiter=prompt.delimiter
-                )
+            # We need to preserve the embedded diffusion
+            # arguments from the original incoming prompt
+            # that were parsed out by dgenerate
+            prompt_obj.copy_embedded_args_from(prompt)
 
-                # We need to preserve the embedded diffusion
-                # arguments from the original incoming prompt
-                # that were parsed out by dgenerate
-                prompt_obj.copy_embedded_args_from(prompt)
-
-                # append the generated prompt to the expanded
-                # output list of prompts
-                output.append(prompt_obj)
+            # append the generated prompt to the expanded
+            # output list of prompts
+            output.append(prompt_obj)
 
         return output

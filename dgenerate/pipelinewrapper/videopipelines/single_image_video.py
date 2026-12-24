@@ -20,7 +20,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 """
-Hunyuan Video 1.5, Motif-Video, and Kandinsky 5 video.
+Hunyuan Video 1.5, Motif-Video, and Kandinsky 5 and 6 video.
 
 These families share one call path: text-to-video, or image-to-video from a
 single still image.
@@ -150,14 +150,18 @@ def _classify_single_image_video_seed(model_type, parsed):
         raise _pipelines.UnsupportedPipelineConfigError(
             'kandinsky6-video does not accept inpaint masks. '
             'One still image is the first frame.')
-    if parsed is None or not parsed.images:
+    if parsed is None:
+        return 'text-to-video'
+    # Checked before the image count, because these slots can stand alone.
+    if parsed.end_image or parsed.reference_images or parsed.control_images:
+        raise _pipelines.UnsupportedPipelineConfigError(
+            f'{_enums.get_model_type_string(model_type)} accepts only a single image condition. '
+            f'It does not read last-frame=, reference=, or control=.')
+    if not parsed.images:
         return 'text-to-video'
     if parsed.multi_image_mode or len(parsed.images) != 1:
         raise _pipelines.UnsupportedPipelineConfigError(
             f'{_enums.get_model_type_string(model_type)} accepts one still condition image.')
-    if parsed.end_image or parsed.reference_images or parsed.control_images:
-        raise _pipelines.UnsupportedPipelineConfigError(
-            f'{_enums.get_model_type_string(model_type)} accepts only a single image condition.')
     return 'image-to-video'
 
 
@@ -344,7 +348,22 @@ def _enhance_loaded_video_prompt(wrapper, pipe, user_args, references=None) -> N
         wrapper._pipeline = previous
 
 
+def _reject_unread_media(wrapper, user_args):
+    """Raise for conditioning media these pipelines would silently ignore."""
+    for description, attributes in (
+            ('a video clip as the opening media', ('video_frames',)),
+            ('last-frame=', ('end_images', 'end_video_frames')),
+            ('control=', ('reference_video_frames',)),
+            ('reference=', ('vace_reference_images',)),
+            ('mask=', ('mask_video_frames',))):
+        if any(getattr(user_args, name, None) for name in attributes):
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'{_enums.get_model_type_string(wrapper.model_type)} accepts one still image, '
+                f'which is the first frame. It does not read {description}.')
+
+
 def _call_single_image_video(wrapper, user_args):
+    _reject_unread_media(wrapper, user_args)
     mode ='image-to-video' if user_args.images else 'text-to-video'
     pipe, held = _vp._video_pipeline(wrapper, mode, user_args.scheduler_uri)
     family = held.family

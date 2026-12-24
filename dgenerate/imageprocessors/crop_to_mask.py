@@ -41,7 +41,7 @@ class CropToMaskProcessor(_imageprocessor.ImageProcessor):
     
     The "mask-processors" argument allows you to pre-process the "mask" argument with an
     arbitrary image processor chain, for example: invert, gaussian-blur, etc. This
-    arguments value must be quoted (single or double string quotes) if you intend
+    argument's value must be quoted (single or double string quotes) if you intend
     to supply arguments to the processors in the chain. The pixel alignment of this
     processor chain defaults to 1, meaning no forced alignment will occur, you
     can force alignment using the "resize" image processor if desired.

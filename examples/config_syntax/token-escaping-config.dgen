@@ -17,6 +17,10 @@
 # variable expansion occurs in all cases, they behave more like
 # a macro and are designed for defining values in raw form
 
+# \env allows quotes around a value that contains spaces, for
+# example: \env VARIABLE="hello world", backslashes are always
+# literal there, and single quotes prevent variable expansion
+
 # during shell parsing, string characters can be escaped
 # in text tokens as well as special characters for
 # environmental variable access outside of template
@@ -126,7 +130,7 @@
 
 # prints: devscripts.test dgenerate.test docker.test docs.test
 
-\echo d*'.$VARIABLE'
+\echo d*".$VARIABLE"
 
 # You can append special characters using escaping
 

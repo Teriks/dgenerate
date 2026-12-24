@@ -78,16 +78,16 @@ def memory_constraints(expressions: collections.abc.Iterable[str],
                        mode=any,
                        pid: int | None = None) -> bool:
     """
-    Evaluate a user boolean expression involving the processes used memory in bytes,
+    Evaluate a user boolean expression involving a process's used memory in bytes,
     used memory percent, and available system memory in bytes.
 
     Available functions are:
-        * kb(bytes to kilobytes)
-        * mb(bytes to megabytes)
-        * gb(bytes to gigabytes)
-        * kib(bytes to kibibytes)
-        * mib(bytes to mebibytes)
-        * gib(bytes to gibibytes)
+        * kb(kilobytes to bytes)
+        * mb(megabytes to bytes)
+        * gb(gigabytes to bytes)
+        * kib(kibibytes to bytes)
+        * mib(mebibytes to bytes)
+        * gib(gibibytes to bytes)
 
     Available values are:
         * used / u (memory currently used by the process in bytes)
@@ -115,8 +115,8 @@ def memory_constraints(expressions: collections.abc.Iterable[str],
     :param mode: the standard library function 'any' (equating to OR all expressions) or
         the standard library function 'all' (equating to AND all expressions). The default
         is 'any' which ORs all expressions.
-    :param pid: PID of the process from which to acquire the 'used' and 'used_percent' variable
-        values from, defaults to the current process.
+    :param pid: PID of the process from which to acquire the 'used', 'used_percent', and
+        'used_total_percent' variable values, defaults to the current process.
     :return: Boolean result of the expression
     """
 
@@ -379,7 +379,7 @@ def _parse_gpu_device(device: str | torch.device) -> tuple[str, int]:
 
 def get_gpu_total_memory(device: str | torch.device, unit: str = 'b'):
     """
-    Return the total memory processed by a GPU device.
+    Return the total memory of a GPU device.
 
     Non GPU devices always return 0.
 
@@ -402,7 +402,7 @@ def get_gpu_total_memory(device: str | torch.device, unit: str = 'b'):
 
 def get_gpu_allocated_memory(device: str | torch.device, unit: str = 'b'):
     """
-    Return the total memory allocated on a GPU device.
+    Return the total memory allocated on a GPU device by torch in the current process.
 
     Non GPU devices always return 0.
 
@@ -428,6 +428,9 @@ def get_gpu_allocated_memory(device: str | torch.device, unit: str = 'b'):
 def get_gpu_free_memory(device: str | torch.device, unit: str = 'b'):
     """
     Return the amount of free memory available on a GPU device.
+
+    This is total memory minus the memory reserved by torch in the current process.
+    Memory used by other processes is not subtracted.
 
     Non GPU devices always return 0.
 
@@ -456,7 +459,7 @@ def get_gpu_free_memory(device: str | torch.device, unit: str = 'b'):
 
 def get_gpu_reserved_memory(device: str | torch.device, unit: str = 'b'):
     """
-    Return the amount of reserved memory on a GPU device.
+    Return the amount of memory reserved on a GPU device by torch in the current process.
 
     Non GPU devices always return 0.
 
@@ -503,18 +506,18 @@ def bytes_best_human_unit(byte_count: int, delimiter='') -> str:
 
 def memory_use_debug_string(pid=None):
     """
-    Return a debug string using describing the memory consumption of a process and also
+    Return a debug string describing the memory consumption of a process and also
     available system memory.
 
     Example:
-        "Used Memory: 465.25MB, Available Memory: 50.94GB, Used Percent: 0.91%, Total Memory: 68.64GB, Used Total Percent: 0.68%"
+        "Used Memory (CPU Side): 465.25MB, Available Memory: 50.94GB, Used Percent: 0.91%, Total Memory: 68.64GB, Used Total Percent: 0.68%"
 
     Where:
-        * Used Memory = :py:func:`.get_used_memory`
+        * Used Memory (CPU Side) = :py:func:`.get_used_memory`
         * Available Memory = :py:func:`.get_available_memory`
         * Used Percent = :py:func:`.get_used_memory_percent`
         * Total Memory = :py:func:`.get_total_memory`
-        * Used Percent Total = :py:func:`.get_used_total_memory_percent`
+        * Used Total Percent = :py:func:`.get_used_total_memory_percent`
 
 
     :param pid: PID of the process to describe, defaults to the current process.
@@ -573,20 +576,20 @@ def gpu_memory_constraints(expressions: collections.abc.Iterable[str],
     Evaluate a user boolean expression involving a GPU device's memory in bytes,
     used memory percent, and available VRAM memory in bytes.
 
-   If you pass a non GPU device identifier to this method, it will always return ``False``
+    If you pass a non GPU device identifier to this method, it will always return ``False``
 
     Available functions are:
-        * kb(bytes to kilobytes)
-        * mb(bytes to megabytes)
-        * gb(bytes to gigabytes)
-        * kib(bytes to kibibytes)
-        * mib(bytes to mebibytes)
-        * gib(bytes to gibibytes)
+        * kb(kilobytes to bytes)
+        * mb(megabytes to bytes)
+        * gb(gigabytes to bytes)
+        * kib(kibibytes to bytes)
+        * mib(mebibytes to bytes)
+        * gib(gibibytes to bytes)
 
     Available values are:
-        * used / u (memory currently used by the GPU device in bytes)
-        * used_total_percent / utp (memory used by the GPU device, as percent of total VRAM memory, example: 25.4)
-        * available / a (available memory remaining on the GPU device in bytes that can be used)
+        * used / u (memory currently allocated on the GPU device by torch in this process, in bytes)
+        * used_total_percent / utp (the ``used`` value as percent of total VRAM memory, example: 25.4)
+        * available / a (total memory on the GPU device minus memory reserved by torch in this process, in bytes)
         * total / t (total memory on the GPU device in bytes)
 
     Example expressions:
@@ -596,8 +599,7 @@ def gpu_memory_constraints(expressions: collections.abc.Iterable[str],
 
     Expressions may not be longer than 128 characters. However, multiple expressions may be provided.
 
-    :raise ValueError: if extra_vars overwrites a reserved variable name,
-        or if ``device`` is not a ``str`` or ``torch.device`` object.
+    :raise ValueError: if extra_vars overwrites a reserved variable name
 
     :raise MemoryConstraintSyntaxError: on syntax errors or if the return value
         of an expression is not a boolean value.
@@ -740,7 +742,7 @@ class SizedConstrainedObjectCache(_memoize.ObjectCache):
 
         The constraint variable ``cache_size`` equates to the current cache size.
 
-        :param constraints:
+        :param constraints: Memory constraint expressions.
         :param size_var: Memory constraint expression variable name containing the ``new_object_size`` value.
         :param new_object_size: Size of the new object.
         :param mode: Logical and/or function on constraint expressions, ``any`` for or, ``all`` for and.
@@ -774,7 +776,7 @@ class SizedConstrainedObjectCache(_memoize.ObjectCache):
 
         The constraint variable ``cache_size`` equates to the current cache size.
 
-        :param constraints:
+        :param constraints: Memory constraint expressions.
         :param size_var: Memory constraint expression variable name containing the ``new_object_size`` value.
         :param new_object_size: Size of the new object.
         :param device: Device to check

@@ -34,7 +34,7 @@ Here is an example of ``img2img`` usage:
     --inference-steps 30 \
     --guidance-scales 8 \
     --image-seeds "images: examples/media/earth.jpg, examples/media/mountain.png;1024" \
-    --batch-size 4
+    --batch-size 4 \
     --image-seed-strengths 0.9 \
     --vae-tiling  \
     --vae-slicing \
@@ -64,7 +64,7 @@ And an ``inpainting`` example:
     dgenerate sd2-community/stable-diffusion-2-inpainting \
     --inference-steps 30 \
     --guidance-scales 8 \
-    --image-seeds "images: ../../media/dog-on-bench.png, ../../media/beach.jpg;mask=../../media/dog-on-bench-mask.png;resize=1024;aspect=False" \
+    --image-seeds "images: examples/media/dog-on-bench.png, examples/media/beach.jpg;mask=examples/media/dog-on-bench-mask.png;resize=1024;aspect=False" \
     --image-seed-strengths 1 \
     --vae-tiling \
     --vae-slicing \
@@ -75,7 +75,9 @@ And an ``inpainting`` example:
 
 In the case of Stable Cascade, this syntax results in multiple images being passed to Stable Cascade
 as an image/style prompt, and does not result in multiple outputs or batching behavior.
-
 This Stable Cascade functionality is demonstrated in the example config: `examples/stablecascade/img2img/multiple-inputs-config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/stablecascade/img2img/multiple-inputs-config.dgen>`_
+
+Models that use image seeds as reference images, such as ``--model-type flux2`` and ``qwen-image-edit``,
+also use all of the images for one generation when no inpaint mask is given.
 
 

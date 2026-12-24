@@ -33,7 +33,8 @@ DEFAULT_FALLBACK_INFERENCE_STEPS: int = 30
 Fallback step count when ``--inference-steps`` is omitted and no model rule
 applies, or when a pipeline ``__call__`` has no ``num_inference_steps`` default.
 
-Also used in LTX distilled step warnings for message wording only.
+Also the step count a ``--sigmas`` or ``--timesteps`` expression starts from
+when no step count is set.
 """
 
 DEFAULT_FALLBACK_GUIDANCE_SCALE: float = 5.0
@@ -347,43 +348,43 @@ Spatial axis scaling modes exposed by the DyPE adapter.
 
 DEFAULT_RAS_SAMPLE_RATIO: float = 0.5
 """
-Default sample ratio for RAS (Reinforcement Attention System) for Stable Diffusion 3.
+Default sample ratio for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
 Controls the average sample ratio for each RAS step, must be between 0 and 1.
 """
 
 DEFAULT_RAS_HIGH_RATIO: float = 1.0
 """
-Default high ratio for RAS (Reinforcement Attention System) for Stable Diffusion 3.
+Default high ratio for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
 Controls the ratio of high-value tokens to be cached in RAS, must be between 0 and 1.
 """
 
 DEFAULT_RAS_STARVATION_SCALE: float = 0.1
 """
-Default starvation scale for RAS (Reinforcement Attention System) for Stable Diffusion 3.
+Default starvation scale for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
 Controls the starvation scale in RAS patch selection, typically between 0 and 1.
 """
 
 DEFAULT_RAS_ERROR_RESET_STEPS: list = [12,22]
 """
-Default error reset steps for RAS (Reinforcement Attention System) for Stable Diffusion 3.
-Comma-separated string of step numbers for dense sampling steps to reset accumulated error in RAS.
+Default error reset steps for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
+List of step numbers for dense sampling steps to reset accumulated error in RAS.
 """
 
 DEFAULT_RAS_METRIC: str = "std"
 """
-Default RAS metric for RAS (Reinforcement Attention System) for Stable Diffusion 3.
+Default RAS metric for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
 """
 
 DEFAULT_RAS_START_STEP: int = 4
 """
-Default starting step for RAS (Reinforcement Attention System) for Stable Diffusion 3.
+Default starting step for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
 Controls when RAS begins applying its sampling strategy.
 """
 
 DEFAULT_RAS_SKIP_NUM_STEP: int = 0
 """
-Default skip num step for RAS (Reinforcement Attention System) for Stable Diffusion 3.
-Controls the number of steps to skip between RAS steps. The actual number of tokens skipped
+Default skip num step for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
+Controls how many tokens the skipped token count changes by at each change. The actual number of tokens skipped
 will be rounded down to the nearest multiple of 64 to ensure efficient memory access patterns
 for attention computation. When used with skip_num_step_length greater than 0, this value
 determines how the number of skipped tokens changes over time.
@@ -391,17 +392,17 @@ determines how the number of skipped tokens changes over time.
 
 DEFAULT_RAS_SKIP_NUM_STEP_LENGTH: int = 0
 """
-Default skip num step length for RAS (Reinforcement Attention System) for Stable Diffusion 3.
-Controls the length of steps to skip between RAS steps. When set to 0, static dropping is used
+Default skip num step length for RAS (Region-Adaptive Sampling) for Stable Diffusion 3.
+Controls how many steps each skipped token count is held for. When set to 0, static dropping is used
 where the number of skipped tokens remains constant. When greater than 0, dynamic dropping is
-enabled where the number of skipped tokens varies over time based on skip_num_step. The pattern
-of skipping will repeat every skip_num_step_length steps.
+enabled where the number of skipped tokens varies over time based on skip_num_step. The number
+of skipped tokens changes every skip_num_step_length steps.
 """
 
 DEFAULT_DEEP_CACHE_INTERVAL: int = 5
 """
 Default cache interval for DeepCache.
-Controls how frequently the attention layers are cached during the diffusion process.
+Every this many steps the UNet runs in full and its block outputs are cached for the steps between.
 """
 
 DEFAULT_DEEP_CACHE_BRANCH_ID: int = 1
@@ -413,7 +414,7 @@ Controls which branches to apply DeepCache to in the UNet.
 DEFAULT_SDXL_REFINER_DEEP_CACHE_INTERVAL: int = 5
 """
 Default cache interval for DeepCache on SDXL Refiner.
-Controls how frequently the attention layers are cached during the diffusion process.
+Every this many steps the UNet runs in full and its block outputs are cached for the steps between.
 """
 
 DEFAULT_SDXL_REFINER_DEEP_CACHE_BRANCH_ID: int = 1
@@ -460,6 +461,7 @@ DEFAULT_SADA_SD_LAGRANGE_STEP: int = 24
 """
 Lagrangian interpolation step for SD models.
 Step value for Lagrangian interpolation. Must be compatible with lagrange_int.
+This is the value at 50 steps, it is scaled to the inference step count.
 """
 
 DEFAULT_SADA_SD_MAX_FIX: int = 5 * 1024
@@ -503,6 +505,7 @@ DEFAULT_SADA_SDXL_LAGRANGE_STEP: int = 24
 """
 Lagrangian interpolation step for SDXL/Kolors models.
 Step value for Lagrangian interpolation. Must be compatible with lagrange_int.
+This is the value at 50 steps, it is scaled to the inference step count.
 """
 
 DEFAULT_SADA_SDXL_MAX_FIX: int = 10 * 1024
@@ -548,6 +551,7 @@ DEFAULT_SADA_FLUX_LAGRANGE_STEP: int = 20
 """
 Lagrangian interpolation step for Flux models.
 Step value for Lagrangian interpolation. Must be compatible with lagrange_int.
+This is the value at 50 steps, it is scaled to the inference step count.
 Lower than SD/SDXL defaults for Flux architecture.
 """
 
@@ -560,7 +564,8 @@ Set to 0 as Flux uses a different optimization approach.
 DEFAULT_SADA_ACC_RANGE: tuple = (10, 47)
 """
 Acceleration range start / end step for all models.
-Defines the starting step for SADA acceleration. 
+Defines the start and end step of SADA acceleration at 50 steps.
+The range is scaled to the inference step count. 
 
 Start step must be at least 3 as SADA leverages third-order
 dynamics.

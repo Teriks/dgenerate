@@ -121,7 +121,7 @@ class TextualInversionUri:
         return _a.get_raw_help_text('--textual-inversions')
 
     FILE_ARGS = {
-        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -185,7 +185,7 @@ class TextualInversionUri:
                          auth_token: _types.OptionalString = None,
                          local_files_only: bool = False):
         """
-        Load Textual Inversion weights on to a pipeline using on or more URIs
+        Load Textual Inversion weights on to a pipeline using one or more URIs
 
         :param pipeline: :py:class:`diffusers.DiffusionPipeline`
         :param uris: Iterable of :py:class:`TextualInversionUri` or ``str``
@@ -302,7 +302,7 @@ class TextualInversionUri:
 
         :raise InvalidTextualInversionUriError:
 
-        :return: :py:class:`.TextualInversionPath`
+        :return: :py:class:`.TextualInversionUri`
         """
         try:
             r = _textual_inversion_uri_parser.parse(uri)

@@ -22,7 +22,7 @@
 """
 Quantize tensors to the GGUF types dgenerate loads.
 
-``gguf.quantize`` writes Q4_0, Q5_0, Q8_0, and the plain floats. The K-quants
+``gguf.quantize`` writes Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, and the plain floats. The K-quants
 and IQ4 types in that package only dequantize, so those byte layouts are
 written here. Each packer is the inverse of ``gguf``'s own dequantizer.
 """

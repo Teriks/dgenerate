@@ -527,6 +527,12 @@ def offload_module_weights(module,
     Otherwise the loaded tensors are written to the persistent disk cache,
     or under ``offload_dir`` when no cache identity is given.
 
+    :param module: the loaded module
+    :param checkpoint_folder: folder the module was loaded from, or ``None``
+    :param offload_dir: folder for the weights when ``cache_identity`` is ``None``
+    :param execution_device: device each layer is copied to when it runs
+    :param dirty: the weights no longer match the checkpoint, for example
+        after a LoRA was fused
     :param cache_identity: ``(repo, source, loras, fuse_scale)`` for a
         persistent copy. ``source`` identifies the checkpoint that produced
         the tensors, including a replacement ``--transformer`` or ``--vae``.
@@ -722,6 +728,15 @@ def load_video_pipeline_low_ram(pipeline_class,
     merges them into a cached copy before the weights are released. The caller
     attaches adapters after the pipeline exists when fusion was deferred.
 
+    :param pipeline_class: Diffusers pipeline class to load
+    :param pretrained_repo: repository or folder that holds the pipeline
+    :param load_kwargs: ``from_pretrained`` arguments
+    :param index: ``model_index.json`` dict
+    :param estimate: CPU memory the whole pipeline needs, in bytes. Only used
+        in the warning.
+    :param device: device the pipeline runs on
+    :param lora_uris: ``--loras`` URIs, or ``None``
+    :param lora_fuse_scale: global LoRA fuse scale, ``None`` means 1
     :param prepare_module: called with ``(name, module)`` after LoRAs are
         fused and before the weights are released. Used for the Wan VAE cast.
     :param weight_sources: component name to the checkpoint that supplied its

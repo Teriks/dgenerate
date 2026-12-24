@@ -73,7 +73,7 @@ class UNetUri:
     }
 
     FILE_ARGS = {
-        'model': {'mode': 'dir'}
+        'model': {'mode': ['in', 'dir'], 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -95,7 +95,7 @@ class UNetUri:
     @property
     def variant(self) -> _types.OptionalString:
         """
-        Model repo revision
+        Model repo variant
         """
         return self._variant
 
@@ -123,7 +123,7 @@ class UNetUri:
     @property
     def quantizer(self) -> _types.OptionalUri:
         """
-        --quantizer URI override
+        ``--quantizer`` URI override
         """
         return self._quantizer
 
@@ -146,10 +146,13 @@ class UNetUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
         :param dtype: model data type (precision)
+        :param quantizer: ``--quantizer`` URI override
+        :param compile: compile this UNet's repeated blocks
 
-        :raises InvalidUNetUriError: If ``model`` points to a single file,
-            single file loads are not supported. Or if ``dtype`` is passed an
+        :raises InvalidUNetUriError: If ``quantizer`` is specified and ``model`` or ``weight_name``
+            points to a single file (not supported). Or if ``dtype`` is passed an
             invalid data type string.
         """
 
@@ -360,7 +363,7 @@ class UNetUri:
 
         :raise InvalidUNetUriError:
 
-        :return: :py:class:`.TorchUNetPath`
+        :return: :py:class:`.UNetUri`
         """
         try:
             r = _unet_uri_parser.parse(uri)

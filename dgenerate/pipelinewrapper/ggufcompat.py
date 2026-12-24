@@ -59,6 +59,12 @@ _KANDINSKY5_BY_HIDDEN = {
     4096: 'kandinskylab/Kandinsky-5.0-T2V-Pro-sft-5s-Diffusers',
 }
 
+# The T2I and I2I image transformers share this hidden size. Only the I2I
+# transformer has the conditioning channels.
+_KANDINSKY5_IMAGE_HIDDEN = 2560
+_KANDINSKY5_T2I = 'kandinskylab/Kandinsky-5.0-T2I-Lite-sft-Diffusers'
+_KANDINSKY5_I2I = 'kandinskylab/Kandinsky-5.0-I2I-Lite-sft-Diffusers'
+
 _KANDINSKY6_BY_HIDDEN = {
     # Hidden size does not separate a distilled checkpoint from the full one.
     # The published GGUFs are the 50-step Lite and Pro transformers.
@@ -242,16 +248,29 @@ def detect_gguf_layout(shapes: dict[str, tuple[int, ...]]) -> GGUFLayout | None:
             shapes, 'visual_transformer_blocks.0.self_attention.to_query.bias',
             _COMFY_PREFIX + 'visual_transformer_blocks.0.self_attention.to_query.bias')
         hidden = math.prod(bias) if bias is not None else None
-        return GGUFLayout(
-            'kandinsky5',
-            _KANDINSKY5_BY_HIDDEN.get(hidden, _KANDINSKY5_BY_HIDDEN[1792]),
-            comfy=comfy, adapt=True)
+        if hidden == _KANDINSKY5_IMAGE_HIDDEN:
+            repo = _kandinsky5_image_repo(shapes)
+        else:
+            repo = _KANDINSKY5_BY_HIDDEN.get(hidden, _KANDINSKY5_BY_HIDDEN[1792])
+        return GGUFLayout('kandinsky5', repo, comfy=comfy, adapt=True)
 
     wan = _detect_wan_layout(shapes, comfy)
     if wan is not None:
         return wan
 
     return None
+
+
+def _kandinsky5_image_repo(shapes: dict) -> str:
+    """Text to image or editing repo, from the width of the patch embedding."""
+    embed = _lookup_shape(
+        shapes, 'visual_embeddings.in_layer.weight',
+        _COMFY_PREFIX + 'visual_embeddings.in_layer.weight')
+    # 2x2 patches of 16 latent channels. Editing adds 16 conditioning
+    # channels and a mask channel. The weight may be stored flattened.
+    if embed is not None and math.prod(embed) == _KANDINSKY5_IMAGE_HIDDEN * 4 * (16 * 2 + 1):
+        return _KANDINSKY5_I2I
+    return _KANDINSKY5_T2I
 
 
 def _detect_flux3_layout(shapes: dict, comfy: bool) -> GGUFLayout | None:

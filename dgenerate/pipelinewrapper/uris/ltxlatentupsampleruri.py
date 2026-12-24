@@ -99,6 +99,7 @@ class LTXLatentUpsamplerUri:
         :param revision: model revision (branch name)
         :param variant: model variant, for example ``fp16``
         :param subfolder: model subfolder
+        :param weight_name: file name inside a repository or folder
         """
 
         self._model = model

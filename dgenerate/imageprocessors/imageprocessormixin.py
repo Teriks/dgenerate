@@ -34,9 +34,9 @@ class ImageProcessorMixin:
     This object can also be instantiated and used alone.
 
     This object implements resizing functionality identical to an image
-    processor in the absense or disabled state of the image processor.
+    processor in the absence or disabled state of the image processor.
 
-    Which is used for among other things, frame slicing with an image
+    Which is used for, among other things, frame slicing with an image
     processor involved.
     """
 
@@ -56,7 +56,7 @@ class ImageProcessorMixin:
 
     def __init__(self, image_processor: _imageprocessor.ImageProcessor | None = None, *args, **kwargs):
         """
-        :param processor: the processor implementation that will be doing
+        :param image_processor: the processor implementation that will be doing
             the image processing.
 
         :param args: mixin forwarded args

@@ -3,7 +3,7 @@ SDXL ControlNet Union Mode
 
 SDXL can utilize a combined control-net model called ControlNet Union, i.e ``xinsir/controlnet-union-sdxl-1.0``.
 
-This model is a union (combined weights) of different several different controlnet models for SDXL in one
+This model is a union (combined weights) of several different controlnet models for SDXL in one
 file under one HuggingFace repository.
 
 Contained within the safetensors file are ControlNet weights which cover 12 different types of control image input.
@@ -39,9 +39,9 @@ Here is an example making use of ``depth`` and ``openpose``:
 
     # The models used must be exactly the same model specification,
     # or dgenerate will throw a relevant error, the only URI arguments
-    # that can vary are the "mode" and "scale" argument.
+    # that can vary are "mode", "scale", "start", and "end".
 
-    # The "start" and "end" argument can be used with the first specification.
+    # The "start" and "end" arguments can be used with the first specification.
     # Only the "start" and "end" values from the first specification are used
     # and any further specifications are ignored.  These values apply to
     # the ControlNet model globally, (technically it is one model being used)

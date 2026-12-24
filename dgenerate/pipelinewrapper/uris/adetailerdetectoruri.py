@@ -72,7 +72,7 @@ class AdetailerDetectorUri:
     }
 
     FILE_ARGS = {
-        'model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]}
+        'model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]}
     }
 
     # ===
@@ -265,14 +265,14 @@ class AdetailerDetectorUri:
 
         if mask_blur is not None and mask_blur < 0:
             raise _exceptions.InvalidAdetailerDetectorUriError(
-                'adetailer detector mask-blur value must be greater than 0.'
+                'adetailer detector mask-blur value must be greater than or equal to 0.'
             )
 
         self._mask_blur = mask_blur
 
         if mask_dilation is not None and mask_dilation < 0:
             raise _exceptions.InvalidAdetailerDetectorUriError(
-                'adetailer detector mask-dilation value must be greater than 0.'
+                'adetailer detector mask-dilation value must be greater than or equal to 0.'
             )
 
         self._mask_dilation = mask_dilation
@@ -291,7 +291,7 @@ class AdetailerDetectorUri:
 
         if confidence < 0.0:
             raise _exceptions.InvalidAdetailerDetectorUriError(
-                'adetailer detector confidence must be greater than 0.'
+                'adetailer detector confidence must be greater than or equal to 0.'
             )
 
         self._confidence = confidence
@@ -365,7 +365,7 @@ class AdetailerDetectorUri:
                     model_masks = _types.parse_bool(model_masks)
             except ValueError:
                 raise _exceptions.InvalidAdetailerDetectorUriError(
-                    f'adetailer detector model-masks must be a boolean value, received: {confidence}'
+                    f'adetailer detector model-masks must be a boolean value, received: {model_masks}'
                 )
 
             mask_padding = AdetailerDetectorUri._parse_padding(
@@ -418,7 +418,7 @@ class AdetailerDetectorUri:
                             if not isinstance(val, (str, int)):
                                 raise _exceptions.InvalidAdetailerDetectorUriError(
                                     f'adetailer detector class-filter '
-                                    f'cannot except parsed literal type: {type(val).__name__}'
+                                    f'cannot accept parsed literal type: {type(val).__name__}'
                                 )
                             val = [val]
                         class_filter_parsed = list(val)
@@ -437,7 +437,7 @@ class AdetailerDetectorUri:
                         if not isinstance(val, (str, int)):
                             raise _exceptions.InvalidAdetailerDetectorUriError(
                                 f'adetailer detector index-filter '
-                                f'cannot except parsed literal type: {type(val).__name__}'
+                                f'cannot accept parsed literal type: {type(val).__name__}'
                             )
                         val = [int(val)]
                     index_filter_parsed = list(val)

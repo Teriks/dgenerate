@@ -103,7 +103,7 @@ sd2-community/stable-diffusion-2-1 --prompts {{ my_prompt }} --gen-seeds 5
 
 
 # Access to the last prompt is available in a parsed representation
-# via "last_prompt", which can be formatted properly for reuse
+# via "last_prompts", which can be formatted properly for reuse
 # by using the function "format_prompt"
 
 sd2-community/stable-diffusion-2-1 --prompts {{ format_prompt(last(last_prompts)) }}

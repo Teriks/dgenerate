@@ -60,17 +60,19 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
     resizing algorithm for the best quality. This is effectively equivalent to basic image resizing of
     the upscaled output post upscale, just with somewhat reduced memory overhead as it occurs during tiling.
     When this argument is not specified, the scale of the model architecture is used and no resizing occurs.
-    This argument must be greater than or equal to 1.
+    This argument must be greater than or equal to 1. When the image is not tiled, such as when "tile=0" is
+    specified, the whole output of the model is resized.
 
     The "force-tiling" argument can be used to force external image tiling for upscaler model architectures which
-    discourage the use of external tiling (SCUNEt and MixDehazeNet currently), this may mean that the model needs
+    discourage the use of external tiling (currently SCUNet, MixDehazeNet, RetinexFormer, HVI-CIDNet, and
+    SwinIR), this may mean that the model needs
     information about the whole image to achieve a good result. External tiling breaks up the image into tiles
     before feeding it to the model and reassembles the images output by the model, this is not the default behavior
     when a model specifies that tiling is discouraged, tiling is only on by default for models where external tiling is
     fully supported. Only use this if you run into memory issues with models that discourage external tiling, in the
     case that the model discourages its use, using it may result in substandard image output.
 
-    The "dtype" argument can be used to specify the datatype to use to for the model in memory, it can be
+    The "dtype" argument can be used to specify the datatype to use for the model in memory, it can be
     either "float32" or "float16". Using "float16" will result in a smaller memory footprint if supported.
 
     The "pre-resize" argument is a boolean value determining if the processing should take place before or
@@ -86,7 +88,7 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
     }
 
     FILE_ARGS = {
-        'model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]},
+        'model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]},
     }
 
     def __init__(self,
@@ -102,10 +104,10 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
         :param model: chaiNNer compatible upscaler model on disk, or at a URL
         :param tile: specifies the tile size for tiled upscaling, it must be divisible by 2, and defaults to 512.
             Specifying 'auto' indicates that this value should be calculated based off available GPU memory
-            if applicable. Specifying 0 disable tiling entirely.
+            if applicable. Specifying 0 disables tiling entirely.
         :param overlap: the overlap amount of each tile in pixels, it must be greater than or equal to 0, and defaults to 32.
-        :param scale: the scale factor to use for the upscaler, it must be greater than 1, and defaults to None (meaning use the model's scale).
-        :param dtype: the datatype to use to for the model in memory, it may be either "float32" or "float16".
+        :param scale: the scale factor to use for the upscaler, it must be greater than or equal to 1, and defaults to None (meaning use the model's scale).
+        :param dtype: the datatype to use for the model in memory, it may be either "float32" or "float16".
             using float16 will result in a smaller memory footprint if supported.
         :param force_tiling: Force external image tiling for model architectures that discourage it.
         :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
@@ -136,8 +138,8 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
             if tile % 2 != 0:
                 raise self.argument_error('Argument "tile" must be divisible by 2.')
 
-        if tile != 0 and tile < overlap:
-            raise self.argument_error('Argument "tile" must be greater than "overlap".')
+            if tile != 0 and tile < overlap:
+                raise self.argument_error('Argument "tile" must be greater than "overlap".')
 
         if overlap < 0:
             raise self.argument_error('Argument "overlap" must be greater than or equal to 0.')
@@ -285,7 +287,16 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
                 (self._model.tiling == spandrel.ModelTiling.DISCOURAGED and not self._force_tiling):
             # do not externally tile, there is either internal tiling, or the model
             # discourages doing so and the user has not forced it to occur
-            return torchvision.transforms.ToPILImage()(self._model(in_img).squeeze(0))
+            output = self._model(in_img)
+
+            if self._scale is not None and self._scale != self._model.scale:
+                output = _upscale_tiler._resize_tensor(
+                    output,
+                    in_img.shape[2] * self._scale,
+                    in_img.shape[3] * self._scale,
+                    self._scale / self._model.scale)
+
+            return torchvision.transforms.ToPILImage()(output.squeeze(0))
 
         oom = True
 

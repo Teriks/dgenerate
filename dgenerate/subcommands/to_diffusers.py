@@ -22,6 +22,7 @@ import dgenerate
 import dgenerate.subcommands.subcommand as _subcommand
 import dgenerate.pipelinewrapper as _pipelinewrapper
 import dgenerate.batchprocess.util as _b_util
+import dgenerate.exceptions as _d_exceptions
 import dgenerate.memoize as _memoize
 
 
@@ -79,13 +80,16 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
         parser.add_argument('-sbf', '--subfolder',
                             help='Model subfolder, if loading from Hugging Face hub.', required=False, default=None)
         parser.add_argument('-t', '--dtypes',
-                            help='Model dtypes to generate, this generates variants, such as "fp16", you may specify '
-                                 'up to 2 values. Accepted values are: float16, and float32. By default only the 32 bit '
-                                 'variant is saved if you do not specify this argument, if you want both variants you must '
-                                 'specify both dtypes simultaneously.', nargs='*',
+                            help='Model dtypes to generate, you may specify up to 2 values. Accepted values are: '
+                                 'float16, and float32. The float16 weights are saved as the "fp16" variant, load '
+                                 'them with --variant fp16. The float32 weights have no variant name. If you want '
+                                 'both in the output directory you must specify both dtypes simultaneously. If you '
+                                 'do not specify this argument, one set of weights with no variant name is saved, '
+                                 'in the dtype that dgenerate selects for the model with --dtype auto.', nargs='*',
                             default=[None], type=_dtype_type(self))
         parser.add_argument('-olc', '--original-config',
-                            help='Original LDM config (.yaml) file.', required=False, default=None)
+                            help='Original LDM config (.yaml) file, for a single file checkpoint.',
+                            required=False, default=None)
         parser.add_argument('-atk', '--auth-token',
                             help='Optional Hugging Face authentication token value.', required=False, default=None)
         parser.add_argument('-o', '--output',
@@ -110,6 +114,7 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
 
         for dtype in args.dtypes:
             dtype = _pipelinewrapper.get_data_type_enum(dtype) if dtype else None
+            variant = 'fp16' if dtype == dgenerate.DataType.FLOAT16 else None
 
             try:
                 if args.verbose:
@@ -121,8 +126,9 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
                         model_type=_pipelinewrapper.get_model_type_enum(args.model_type),
                         revision=args.revision,
                         subfolder=args.subfolder,
-                        variant='fp16' if dtype == dgenerate.DataType.FLOAT16 else None,
+                        variant=variant,
                         dtype=dtype if dtype is not None else dgenerate.DataType.AUTO,
+                        original_config=args.original_config,
                         auth_token=args.auth_token,
                         missing_submodules_ok=True,
                         local_files_only=self.local_files_only or args.offline_mode
@@ -132,6 +138,7 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
                     _pipelinewrapper.InvalidSchedulerNameError,
                     _pipelinewrapper.UnsupportedPipelineConfigError,
                     dgenerate.ModelNotFoundError,
+                    _d_exceptions.ConfigNotFoundError,
                     dgenerate.NonHFDownloadError) as e:
                 raise self.argument_error(f'Failed to save pretrained model: {e}') from e
             finally:
@@ -142,6 +149,6 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
             label = 'Writing pipeline'
             if dtype is not None:
                 label = f'Writing pipeline ({_pipelinewrapper.get_data_type_string(dtype)})'
-            save_pipeline_with_progress(pipe.pipeline, args.output, desc=label)
+            save_pipeline_with_progress(pipe.pipeline, args.output, variant=variant, desc=label)
 
         return 0

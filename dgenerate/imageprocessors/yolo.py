@@ -81,7 +81,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
     Crop Mode (crops=True):
 
     Returns a crop of one detection from the input image. When ``index-filter`` is set, the
-    first matching detection in reading order is used. Otherwise the largest detection by
+    first matching detection is used, see ``index-filter`` for the order. Otherwise the largest detection by
     area is used. With ``crop-all=True``, the crop box is expanded to cover every matching
     detection instead. With no detections, a centered upper square of the image is returned.
     ``masks`` and ``crops`` cannot be used together.
@@ -105,10 +105,6 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
 
     The "token" argument specifies your HuggingFace authentication token explicitly
     if needed for accessing private repositories.
-
-    The "local-files-only" argument specifies that dgenerate should not attempt to
-    download any model files, and to only look for them locally in the cache or
-    otherwise.
 
     The "font-size" argument determines the size of the label text. If not specified,
     it will be automatically calculated based on the image dimensions.
@@ -156,11 +152,10 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
         # class names
         class-filter=[0, "hand"]
 
-    The "index-filter" argument is a list values or a single value that indicates
+    The "index-filter" argument is a list of values or a single value that indicates
     what YOLO detection indices to keep, the index values start at zero. Detections are
-    sorted by their top left bounding box coordinate from left to right, top to bottom,
-    by (confidence descending). The order of detections in the image is identical to
-    the reading order of words on a page (english). Processing will only be
+    sorted by the top left corner of their bounding box, first from left to right, then
+    from top to bottom, then by confidence (descending). Processing will only be
     performed on the specified detection indices, if no indices are specified, then
     processing will be performed on all detections.
 
@@ -232,7 +227,9 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
         10x20x30x40 (10px Left, 20px Top, 30px Right, 40px Bottom)
 
     The "mask-shape" argument indicates what mask shape should be drawn around a detected feature,
-    the default value is "rectangle". You may also specify "circle" to generate an ellipsoid shaped mask.
+    the default value is "rectangle". You may also specify "circle" to generate a circular mask
+    that fits inside the detection rectangle. "r" and "rect" are short for "rectangle", "c" and "ellipse"
+    mean the same as "circle".
 
     Note: When "model-masks" is True and the model returns mask data, the "detector-padding"
     and "mask-shape" arguments will be ignored as the model's own masks are used directly.
@@ -248,7 +245,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
     }
 
     FILE_ARGS = {
-        'model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]},
+        'model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]},
     }
 
     @staticmethod
@@ -401,7 +398,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
         self._crop_all = crop_all
         self._outpaint = outpaint
         self._detector_padding = detector_padding
-        self._mask_shape = mask_shape
+        self._mask_shape = parsed_shape
         self._pre_resize = pre_resize
 
         # Parse detection filters
@@ -498,7 +495,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
         :param bboxes: list of [x1, y1, x2, y2] bounding boxes
         :param shape: tuple of (width, height) for the image
         :param padding: padding to apply to bounding boxes
-        :param mask_shape: "rectangle" or "circle"
+        :param mask_shape: :py:class:`dgenerate.textprocessing.BasicMaskShape`
         :param index_filter: optional set/list of indices to include
         :return: list of PIL Image masks
         """
@@ -515,9 +512,9 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
             mask = PIL.Image.new("L", shape, 0)
             mask_draw = PIL.ImageDraw.Draw(mask)
 
-            if mask_shape == "rectangle":
+            if mask_shape == _textprocessing.BasicMaskShape.RECTANGLE:
                 mask_draw.rectangle([x1, y1, x2, y2], fill=255)
-            elif mask_shape == "circle":
+            elif mask_shape == _textprocessing.BasicMaskShape.ELLIPSE:
                 # Compute center and radius
                 cx, cy = (x1 + x2) // 2, (y1 + y2) // 2
                 radius = min((x2 - x1) // 2, (y2 - y1) // 2)
@@ -758,7 +755,6 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
             class_ids = boxes.cls.cpu().numpy()
 
             # Sort boxes: first by x (left to right), then by y (top to bottom), then by confidence (descending)
-            # This orders the boxes the same as words on a page (euro languages) deterministically
             sorted_indices = sorted(range(len(bboxes)), key=lambda i: (bboxes[i][0], bboxes[i][1], -confidences[i]))
 
             # Filter by class if class filter is set
@@ -772,13 +768,13 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
                         filtered_indices.append(i)
                 sorted_indices = filtered_indices
 
+            # The index a detection has for "index-filter" and in its label,
+            # the filters below must not renumber it
+            detection_indices = {i: idx for idx, i in enumerate(sorted_indices)}
+
             # Filter by index if index filter is set
             if self._index_filter:
-                filtered_indices = []
-                for idx, i in enumerate(sorted_indices):
-                    if idx in self._index_filter:  # Use idx (position after sorting) not i (original index)
-                        filtered_indices.append(i)
-                sorted_indices = filtered_indices
+                sorted_indices = [i for i in sorted_indices if detection_indices[i] in self._index_filter]
 
             # Filter out very small boxes (likely noise)
             original_count = len(sorted_indices)
@@ -816,7 +812,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
                 else:
                     crop_index = sorted_indices[0]
                 _messages.debug_log(
-                    f'YOLO detection: Returning crop of detection index {sorted_indices.index(crop_index)}.')
+                    f'YOLO detection: Returning crop of detection index {detection_indices[crop_index]}.')
                 return self._crop_detection(image, bboxes[crop_index])
             _messages.debug_log('YOLO detection: No objects detected, returning fallback crop.')
             return self._crop_detection(image)
@@ -907,7 +903,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
                     draw.rectangle([x1, y1, x2, y2], outline=line_color, width=line_width)
 
                 # Store text label information for second pass
-                label = f"{idx}: {class_id}-{class_name} ({confidence:.2f})"
+                label = f"{detection_indices[i]}: {class_id}-{class_name} ({confidence:.2f})"
                 
                 # Get proper text bounding box using textbbox
                 try:

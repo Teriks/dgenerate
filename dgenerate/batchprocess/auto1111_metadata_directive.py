@@ -39,7 +39,7 @@ class Auto1111MetadataDirective(_configrunnerplugin.ConfigRunnerPlugin):
         Alias for: --sub-command auto1111-metadata
 
         This can be used to add metadata to images in the Automatic1111 format, either by using
-        the output from --output-configs, or from the metadata placed on image by --output-metadata.
+        the output from --output-configs, or from the metadata placed on images by --output-metadata.
 
         See: \\auto1111_metadata --help
         """

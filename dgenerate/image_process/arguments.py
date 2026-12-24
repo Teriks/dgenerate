@@ -96,7 +96,7 @@ def _create_arg_parser(prog, description):
 
     actions.append(parser.add_argument(
         'input', nargs='+',
-        help='Input file paths, may be a static images or animated files supported by dgenerate. '
+        help='Input file paths, may be static images or animated files supported by dgenerate. '
              'URLs will be downloaded.'))
 
     actions.append(parser.add_argument(
@@ -117,9 +117,10 @@ def _create_arg_parser(prog, description):
         they do not exist. If you do not specify output files, the output file will be placed next to the 
         input file with the added suffix '_processed_N' unless --output-overwrite is specified, in that case 
         it will be overwritten. If you specify multiple input files and output files, you must specify an output
-        file for every input file, or a directory (indicated with a trailing directory seperator character, 
-        for example "my_dir/" or "my_dir\\" if the directory does not exist yet). Failure to specify an 
-        output file with a URL as an input is considered an error. Supported file extensions for image 
+        file for every input file, or a directory (indicated with a trailing directory separator character, 
+        for example "my_dir/" or "my_dir\\" if the directory does not exist yet). If the input is a URL 
+        and you do not specify an output file, the output is written to the current directory, always with
+        the '_processed_N' suffix. Supported file extensions for image 
         output are equal to those listed under --frame-format."""))
 
     actions.append(parser.add_argument(
@@ -152,7 +153,7 @@ def _create_arg_parser(prog, description):
         type=_arguments._type_device,
         help='Processing device, for example "cuda", "cuda:1". '
              'Or "mps" on MacOS. "xpu" is available for intel '
-             'devices and also supports device indices. (default: cuda, mps on MacOS)'))
+             'devices and also supports device indices. (default: the first available of cuda, xpu, mps, cpu)'))
 
     actions.append(parser.add_argument(
         '-fs', '--frame-start', default=0, type=_arguments._type_frame_start,
@@ -229,7 +230,7 @@ def parse_args(args: collections.abc.Sequence[str] | None = None,
         parsed = typing.cast(ImageProcessArgs, parser.parse_args(args, namespace=ImageProcessArgs()))
         if overrides:
             parsed.set_from(overrides, missing_value_throws=False)
-        parsed.check()
+        parsed.check(config_attribute_name_to_option)
     except ImageProcessHelpException as e:
         if help_raises:
             raise e
@@ -243,11 +244,6 @@ def parse_args(args: collections.abc.Sequence[str] | None = None,
             raise ImageProcessUsageError(e) from e
         return None
 
-    if parsed is not None:
-        try:
-            parsed.check(config_attribute_name_to_option)
-        except _renderloopconfig.ImageProcessRenderLoopConfigError as e:
-            raise ImageProcessUsageError(e) from e
     return parsed
 
 

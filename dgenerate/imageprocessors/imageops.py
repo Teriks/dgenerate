@@ -34,7 +34,7 @@ __doc__ = """This module provides some basic image processing capabilities using
 class MirrorFlipProcessor(_imageprocessor.ImageProcessor):
     """
     Implements the "mirror" and "flip" PIL.ImageOps operations
-    as an image imageprocessor
+    as an image processor.
 
     The "pre-resize" argument determines if the processing occurs before or after dgenerate resizes the image.
     This defaults to False, meaning the image is processed after dgenerate is done resizing it.
@@ -49,12 +49,21 @@ class MirrorFlipProcessor(_imageprocessor.ImageProcessor):
     @staticmethod
     def help(loaded_by_name):
         if loaded_by_name == 'mirror':
-            return 'Mirror the input image horizontally.'
+            return (
+                'Mirror the input image horizontally.\n\n'
+                'The "pre-resize" argument determines if the processing occurs before or after dgenerate '
+                'resizes the image. This defaults to False, meaning the image is processed after '
+                'dgenerate is done resizing it.')
         if loaded_by_name == 'flip':
-            return 'Flip the input image vertically.'
+            return (
+                'Flip the input image vertically.\n\n'
+                'The "pre-resize" argument determines if the processing occurs before or after dgenerate '
+                'resizes the image. This defaults to False, meaning the image is processed after '
+                'dgenerate is done resizing it.')
 
     def __init__(self, pre_resize: bool = False, **kwargs):
         """
+        :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class
         """
         super().__init__(**kwargs)
@@ -107,7 +116,7 @@ class MirrorFlipProcessor(_imageprocessor.ImageProcessor):
 class SimpleColorProcessor(_imageprocessor.ImageProcessor):
     """
     Implements the "grayscale" and "invert" PIL.ImageOps operations
-    as an image imageprocessor.
+    as an image processor.
 
     The "pre-resize" argument determines if the processing occurs before or after dgenerate resizes the image.
     This defaults to False, meaning the image is processed after dgenerate is done resizing it.
@@ -122,12 +131,21 @@ class SimpleColorProcessor(_imageprocessor.ImageProcessor):
     @staticmethod
     def help(loaded_by_name):
         if loaded_by_name == 'grayscale':
-            return 'Convert the input image to grayscale.'
+            return (
+                'Convert the input image to grayscale.\n\n'
+                'The "pre-resize" argument determines if the processing occurs before or after dgenerate '
+                'resizes the image. This defaults to False, meaning the image is processed after '
+                'dgenerate is done resizing it.')
         if loaded_by_name == 'invert':
-            return 'Invert the colors of the input image.'
+            return (
+                'Invert the colors of the input image.\n\n'
+                'The "pre-resize" argument determines if the processing occurs before or after dgenerate '
+                'resizes the image. This defaults to False, meaning the image is processed after '
+                'dgenerate is done resizing it.')
 
     def __init__(self, pre_resize: bool = False, **kwargs):
         """
+        :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class
         """
         super().__init__(**kwargs)
@@ -179,7 +197,7 @@ class PosterizeProcessor(_imageprocessor.ImageProcessor):
     """
     Posterize the input image with PIL.ImageOps.posterize.
 
-    Accepts the argument 'bits', an integer value from 1 to 8.
+    Accepts the argument "bits", an integer value from 1 to 8.
 
     The "pre-resize" argument determines if the processing occurs before or after dgenerate resizes the image.
     This defaults to False, meaning the image is processed after dgenerate is done resizing it.
@@ -194,6 +212,7 @@ class PosterizeProcessor(_imageprocessor.ImageProcessor):
     def __init__(self, bits: int, pre_resize: bool = False, **kwargs):
         """
         :param bits: required argument, integer value from 1 to 8
+        :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class
         """
         super().__init__(**kwargs)
@@ -256,6 +275,7 @@ class SolarizeProcessor(_imageprocessor.ImageProcessor):
     def __init__(self, threshold: int = 128, pre_resize: bool = False, **kwargs):
         """
         :param threshold: integer value from 0 to 255, default is 128
+        :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
         :param kwargs: forwarded to base class
         """
         super().__init__(**kwargs)
@@ -308,11 +328,13 @@ class ResizeProcessor(_imageprocessor.ImageProcessor):
     The "scale" argument is either a single floating point value to scale both dimensions by,
     or a tuple of two floating point values to scale x and y dimensions separately.
     This is mutually exclusive with "size". When specifying a tuple, you
-    may use CSV, for example: "2,1", meaning X*2, Y*1.
+    may use CSV, for example: "2,1", meaning X*2, Y*1. The Y scale is only used when
+    "aspect-correct" is False.
 
     The "align" argument is the new image alignment.
 
     The "aspect-correct" argument is a boolean argument that determines if the resize is aspect correct.
+    This defaults to True, meaning only the requested width is used and the height is calculated from it.
 
     The "algo" argument is the resize filtering algorithm, which can be one of:
     "auto", "nearest", "box", "bilinear", "hamming", "bicubic", "lanczos"
@@ -390,11 +412,11 @@ class ResizeProcessor(_imageprocessor.ImageProcessor):
 
     def impl_pre_resize(self, image: PIL.Image.Image, resize_resolution: _types.OptionalSize):
         """
-        Does nothing, no-op.
+        Resize operation is performed by this method if ``pre_resize`` constructor argument was ``True``.
 
         :param image: the image.
         :param resize_resolution: dimension dgenerate will resize to.
-        :return: The same image.
+        :return: The resized image, or the same image.
         """
         if self._pre_resize:
             return self._process(image)
@@ -402,10 +424,10 @@ class ResizeProcessor(_imageprocessor.ImageProcessor):
 
     def impl_post_resize(self, image: PIL.Image.Image):
         """
-        Perform the resize operation.
+        Resize operation is performed by this method if ``pre_resize`` constructor argument was ``False``.
 
         :param image: The image after being resized by dgenerate.
-        :return: The resized image.
+        :return: The resized image, or the same image.
         """
 
         if not self._pre_resize:
@@ -438,7 +460,8 @@ class LetterboxProcessor(_imageprocessor.ImageProcessor):
     The "box-color" argument specifies the color to use for the letter box background, the default is black.
     This should be specified as a HEX color code. e.g. #FFFFFF or #FFF
 
-    The "inner-size" argument specifies the size of the inner image, in the form: "WIDTHxHEIGHT"
+    The "inner-size" argument specifies the size of the inner image, in the form: "WIDTHxHEIGHT",
+    or with a single integer denoting both width and height.
 
     The "aspect-correct" argument can be used to determine if the aspect ratio
     of the inner image is maintained or not.
@@ -471,11 +494,13 @@ class LetterboxProcessor(_imageprocessor.ImageProcessor):
                  **kwargs):
         """
         :param box_size: Size of the outer letterbox, or padding
-        :param box_is_padding: The ``letterbox_size`` argument should be interpreted as padding?
+        :param box_is_padding: The ``box_size`` argument should be interpreted as padding?
         :param box_color: What color to use for the letter box background, the default is black.
-            This should be specified in as a HEX color code.
+            This should be specified as a HEX color code.
         :param inner_size: The size of the inner image
         :param aspect_correct: Should the size of the inner image be aspect correct?
+        :param pre_resize: process the image before it is resized, or after? default is ``False`` (after).
+        :param kwargs: forwarded to base class
         """
         super().__init__(**kwargs)
 
@@ -583,7 +608,7 @@ class CropProcessor(_imageprocessor.ImageProcessor):
             parts = _textprocessing.parse_dimensions(box)
         except ValueError:
             raise self.argument_error(
-                'Error parsing "box" argument: {box}. Expected format (integers): LEFTxTOPxRIGHTxBOTTOM'
+                f'Error parsing "box" argument: {box}. Expected format (integers): LEFTxTOPxRIGHTxBOTTOM'
             )
 
         if len(parts) != 4:

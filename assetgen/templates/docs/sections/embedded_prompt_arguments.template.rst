@@ -5,6 +5,9 @@ You can embed certain diffusion arguments into your prompt on a per-prompt basis
 
 Meaning those arguments only apply to that prompt.
 
+Embedded arguments are only understood in ``--prompts``. In the secondary prompt arguments, such as
+``--second-prompts`` and ``--second-model-prompts``, they are left in the prompt as plain text.
+
 Notably, the special embedded arguments ``<weighter: ...>`` and ``<upscaler: ...>`` can be used
 to define the ``--prompt-weighter`` and ``--prompt-upscaler`` plugins that act on your prompt.
 
@@ -18,7 +21,7 @@ You may not specify prompt related arguments aside from the aforementioned ``wei
 
 You may not specify arguments related to image inputs either.
 
-All other arguments are fair game, for example ``inference_steps``
+Most other arguments are fair game, for example ``inference-steps``. The full list is below.
 
 .. code-block:: jinja
 

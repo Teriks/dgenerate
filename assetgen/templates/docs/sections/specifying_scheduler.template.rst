@@ -14,8 +14,7 @@ queried using ``--scheduler help`` or ``--second-model-scheduler help``.
 In order to use the query feature it is ideal that you provide all the other arguments
 that you plan on using while making the query, as different combinations of arguments
 will result in different underlying pipeline implementations being created, each of which
-may have different compatible scheduler names listed. The model needs to be loaded in order to
-gather this information.
+may have different compatible scheduler names listed.
 
 For example there is only one compatible scheduler for this upscaler configuration:
 
@@ -32,7 +31,7 @@ For example there is only one compatible scheduler for this upscaler configurati
 
     # Outputs:
     #
-    # Compatible schedulers for "stabilityai/sd-x2-latent-upscaler" are:
+    # Schedulers compatible with: stabilityai/sd-x2-latent-upscaler
     #
     #    "EulerDiscreteScheduler"
 
@@ -52,7 +51,7 @@ Typically however, there will be many compatible schedulers:
 
     # Outputs:
     #
-    # Compatible schedulers for "sd2-community/stable-diffusion-2" are:
+    # Schedulers compatible with: sd2-community/stable-diffusion-2
     #
     #     "DDIMScheduler"
     #     "DDPMScheduler"
@@ -91,7 +90,7 @@ can be overridden via a URI syntax, for every possible scheduler.
 
     # Outputs (shortened for brevity...):
     #
-    # Compatible schedulers for "sd2-community/stable-diffusion-2" are:
+    # Schedulers compatible with: sd2-community/stable-diffusion-2
     #    ...
     #
     #    PNDMScheduler:
@@ -103,8 +102,8 @@ can be overridden via a URI syntax, for every possible scheduler.
     #            trained-betas: list | None = None
     #            skip-prk-steps: bool = False
     #            set-alpha-to-one: bool = False
-    #            prediction-type: str = epsilon
-    #            timestep-spacing: str = leading
+    #            prediction-type: typing.Literal['epsilon', 'v_prediction'] = epsilon
+    #            timestep-spacing: typing.Literal['linspace', 'leading', 'trailing'] = leading
     #            steps-offset: int = 0
     #   ...
 
@@ -131,18 +130,18 @@ In the case of list / array arguments such as ``trained-betas`` you may use pyth
 literal syntax, i.e: ``[1, 2, 3]`` or CSV (tuple) ``1,2,3``.
 
 Take note that the default values displayed by ``helpargs`` may not be how the scheduler
-gets configured internally unless you manually specify scheduler config argument
-with said value, this is due to the default behavior of cloning the models original
+gets configured internally unless you manually specify a scheduler config argument
+with said value, this is due to the default behavior of cloning the model's original
 scheduler configuration into the alternate scheduler that you have specified.
 
 You may notice that every scheduler possesses the argument ``clone-config`` with a default
-value of ``True``.  This indicates that the schedulers config will be cloned from the
+value of ``True``.  This indicates that the scheduler's config will be cloned from the
 scheduler config that the model was originally loaded with.
 
 Usually a diffusion model will be loaded with a pre-configured scheduler that is appropriate
 for the way it was trained. And when you specify an alternate scheduler, the original configuration or
 parts of it that are applicable to the alternate scheduler, are cloned into the new
-schedulers config.
+scheduler's config.
 
 This allows you to have a somewhat sane configuration for the alternate scheduler without
 specifying many argument overrides.
@@ -162,7 +161,7 @@ These scheduler arguments and default values may also be easily viewed in the `C
 Like diffusion parameter arguments, you may specify multiple scheduler URIs and they will be tried in turn,
 this allows you to iterate over alternate schedulers, to produce variations that use different schedulers.
 
-When you specify multiple schedulers in this manner they will be added to the beginning of the
+When you specify a scheduler, its name is added to the beginning of the
 output file name, in the order: ``(scheduler)_(refiner / decoder scheduler)``
 
 .. code-block:: bash

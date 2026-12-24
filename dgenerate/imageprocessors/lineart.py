@@ -37,11 +37,11 @@ class LineArtProcessor(_imageprocessor.ImageProcessor):
     """
     Line art generator, generate line art from an image.
 
-    The "course" argument determines whether to use the course model or the normal model.
+    The "course" argument determines whether to use the coarse model or the normal model.
 
     The "detect-resolution" argument is the resolution the image is resized to internal to the processor before
     detection is run on it. It should be a single dimension for example: "detect-resolution=512" or the X/Y dimensions
-    seperated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
+    separated by an "x" character, like so: "detect-resolution=1024x512". If you do not specify this argument,
     the detector runs on the input image at its full resolution. After processing the image will be resized to
     whatever you have requested dgenerate resize it to via --output-size or --resize/--align in the case of the
     image-process sub-command, if you have not requested any resizing the output will be resized back to the original
@@ -67,7 +67,7 @@ class LineArtProcessor(_imageprocessor.ImageProcessor):
                  pre_resize: bool = False,
                  **kwargs):
         """
-        :param course: determines whether to use the course model or the normal model
+        :param course: determines whether to use the coarse model or the normal model
         :param detect_resolution: the input image is resized to this dimension before being processed,
             providing ``None`` indicates it is not to be resized. If there is no resize requested during
             the processing action via ``resize_resolution`` it will be resized back to its original size.

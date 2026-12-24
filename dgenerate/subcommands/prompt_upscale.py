@@ -109,14 +109,14 @@ class PromptUpscaleSubCommand(_subcommand.SubCommand):
         if output_list is None:
             parser.add_argument(
                 '-of', '--output-format',
-                help='Output format. defaults to "text", can be: "text", "json", "toml", "yaml".',
+                help='Output format. Defaults to "text", can be: "text", "json", "toml", "yaml".',
                 default='text',
                 type=_type_output_format
             )
 
             parser.add_argument(
                 '-o', '--output',
-                help='Output file path. default to printing to stdout.', default=None
+                help='Output file path. Defaults to printing to stdout.', default=None
             )
 
             parser.add_argument(

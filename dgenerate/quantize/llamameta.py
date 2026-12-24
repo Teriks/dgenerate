@@ -54,7 +54,8 @@ def llama_sidecar(config: dict | None, source_dir: str | None, stem: str):
 
     Hyperparameters come from ``config.json``. The tokenizer and chat template
     come from the component folder, or from a sibling ``tokenizer`` folder.
-    A tokenizer that is not BPE is skipped. The chat template is still stored.
+    SentencePiece, Unigram, and BPE vocabularies are stored. Any other tokenizer
+    is skipped. The chat template is still stored.
     """
     text = _text_config(config)
     directories = _tokenizer_directories(source_dir, stem)

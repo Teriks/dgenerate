@@ -21,6 +21,7 @@
 
 import argparse
 import collections.abc
+import re
 import sys
 import typing
 from argparse import Action
@@ -726,8 +727,8 @@ def _type_ras_sample_ratio(val: str) -> float:
         val = float(val)
     except ValueError:
         raise argparse.ArgumentTypeError('Must be a floating point number')
-    if not 0 <= val <= 1:
-        raise argparse.ArgumentTypeError('Must be between 0.0 and 1.0')
+    if not 0 < val <= 1:
+        raise argparse.ArgumentTypeError('Must be greater than 0.0 and at most 1.0')
     return val
 
 
@@ -1210,15 +1211,15 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help="""Specify one or more plugin module folder paths (folder containing __init__.py) or
                     Python .py file paths, or Python module names to load as plugins. Plugin modules can
                     currently implement image processors, config directives, config template functions,
-                    prompt weighters, and sub-commands."""
+                    prompt weighters, prompt upscalers, latents processors, and sub-commands."""
         )
     )
 
     actions.append(
         parser.add_argument(
             '--sub-command', action='store', default=None, metavar="SUB_COMMAND",
-            help="""Specify the name a sub-command to invoke. dgenerate exposes some extra image processing
-                    functionality through the use of sub-commands. Sub commands essentially replace the entire set
+            help="""Specify the name of a sub-command to invoke. dgenerate exposes some extra image processing
+                    functionality through the use of sub-commands. Sub-commands essentially replace the entire set
                     of accepted arguments with those of a sub-command which implements additional functionality.
                     See --sub-command-help for a list of sub-commands and help."""
         )
@@ -1241,7 +1242,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help="""Prevent dgenerate from downloading resources that do not already exist on disk. 
                     Referencing a model on Hugging Face hub that has not been cached because it was not 
                     previously downloaded will result in a failure when using this option, as well as
-                    attempting to download any new content into dgenerates web cache.  This will 
+                    attempting to download any new content into dgenerate's web cache. This will 
                     prevent dgenerate from downloading anything, it will only look for cached 
                     resources when processing URLs or Hugging Face slugs. It will not be able to download 
                     any default models that have been baked into the code as well. This option is fed to 
@@ -1358,13 +1359,13 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     in one rendering step simultaneously on a single GPU.
                     
                     When generating animations with a --batch-size greater than one, a separate animation
-                    (with the filename suffix "animation_N") will be written to for each image in the batch.
+                    (with the filename suffix "animation_N") will be written for each image in the batch.
                     
                     If --batch-grid-size is specified when producing an animation then the image grid is used
                     for the output frames.
                     
                     During animation rendering each image in the batch will still be written to the output directory
-                    along side the produced animation as either suffixed files or image grids depending on the
+                    alongside the produced animation as either suffixed files or image grids depending on the
                     options you choose. (Default: 1)"""
         )
     )
@@ -1436,19 +1437,18 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                         class-filter=0,hand
                         
                         NOWRAP!
-                        * String digits are interpreted as integers:
+                        * Quoted digits are interpreted as a class name:
                         class-filter="0" (interpreted as class name "0", not likely useful)
                         
                         NOWRAP!
                         * List syntax is also supported:
                         class-filter=[0, "hand"]
                         
-                    The "index-filter" (overrides --adetailer-index-filter) argument is a list values or a
+                    The "index-filter" (overrides --adetailer-index-filter) argument is a list of values or a
                     single value that indicates what YOLO detection indices to keep, the index values start
-                    at zero. Detections are sorted by their top left bounding box coordinate from left to right, 
-                    top to bottom, by (confidence descending). The order of detections in the image is identical to
-                    the reading order of words on a page (english). Inpainting will only be performed on the 
-                    specified detection indices, if no indices are specified, then inpainting 
+                    at zero. Detections are sorted by the top left corner of their bounding box, first from left to
+                    right, then from top to bottom, then by confidence (descending). Inpainting will only be
+                    performed on the specified detection indices, if no indices are specified, then inpainting 
                     will be performed on all detections. This filter is applied after class-filter.
                 
                     Example "index-filter" values:
@@ -1492,29 +1492,32 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     The "mask-shape" (overrides --adetailer-mask-shapes) argument indicates 
                     what mask shape adetailer should attempt to draw around a detected feature, 
                     the default value is "rectangle". You may also specify "circle" to generate 
-                    an ellipsoid shaped mask, which might be helpful for achieving better blending.
+                    a circular mask, which might be helpful for achieving better blending.
                     Valid values are: ("r", "rect", "rectangle"), or ("c", "circle", "ellipse").
                 
                     The "mask-blur" (overrides --adetailer-mask-blurs) argument indicates the 
                     level of gaussian blur to apply to the generated inpaint mask, which 
-                    can help with smooth blending in of the inpainted feature
+                    can help with smooth blending in of the inpainted feature.
                     
                     The "model-masks" (overrides --adetailer-model-masks) argument indicates 
                     that masks generated by the model itself should be preferred over masks 
                     generated from the detection bounding box. If this is True, and the 
-                    model itself returns mask data, "mask-shape", "mask-padding", and 
-                    "detector-padding" will all be ignored.
+                    model itself returns mask data, "mask-shape" and "detector-padding" 
+                    will be ignored.
                 
                     The "mask-dilation" (overrides --adetailer-mask-dilations) argument 
                     indicates the amount of dilation applied to the inpaint mask, see: cv2.dilate
                     
+                    The "size" (overrides --adetailer-sizes) argument specifies the target size
+                    for processing detected areas, it must be an integer greater than 1.
+                    
                     The "confidence" argument indicates the confidence value to use with the YOLO 
                     detector model, this value defaults to 0.3 if not specified.
                     
-                    The "prompt" (overrides --prompt positive) argument overrides the positive
+                    The "prompt" (overrides --prompts positive) argument overrides the positive
                     inpainting prompt for detections by this detector.
                     
-                    The "negative-prompt" (overrides --prompt negative) argument overrides the
+                    The "negative-prompt" (overrides --prompts negative) argument overrides the
                     negative inpainting prompt for detections by this detector.
                     
                     The "device" argument indicates a device override for the YOLO detector model, the 
@@ -1536,8 +1539,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             action='store_true',
             help="""Indicates that masks generated by the model itself should be preferred over 
                     masks generated from the detection bounding box. If this is specified, and the model itself
-                    returns mask data, --adetailer-mask-shapes, --adetailer-mask-paddings, 
-                    and --adetailer-detector-paddings will all be ignored."""
+                    returns mask data, --adetailer-mask-shapes and --adetailer-detector-paddings 
+                    will be ignored."""
         ))
 
     actions.append(
@@ -1570,10 +1573,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             default=None,
             metavar='INTEGER',
             dest='adetailer_index_filter',
-            help="""A list index values that indicates what adetailer YOLO detection indices to keep, 
-                    the index values start at zero. Detections are sorted by their top left bounding box 
-                    coordinate from left to right, top to bottom, by (confidence descending). The order of 
-                    detections in the image is identical to the reading order of words on a page (english). 
+            help="""A list of index values that indicates what adetailer YOLO detection indices to keep, 
+                    the index values start at zero. Detections are sorted by the top left corner of their
+                    bounding box, first from left to right, then from top to bottom, then by confidence
+                    (descending).
                     Inpainting will only be performed on the specified detection indices, if no indices 
                     are specified, then inpainting will be performed on all detections.
                     This filter is applied after class-filter.
@@ -1591,7 +1594,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             dest='adetailer_mask_shapes',
             help="""One or more adetailer mask shapes to try. This indicates what mask shape 
                     adetailer should attempt to draw around a detected feature, the default value is 
-                    "rectangle". You may also specify "circle" to generate an ellipsoid shaped mask, 
+                    "rectangle". You may also specify "circle" to generate a circular mask, 
                     which might be helpful for achieving better blending. 
                     
                     Valid values are: ("r", "rect", "rectangle"), or ("c", "circle", "ellipse")
@@ -1704,7 +1707,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             default=None,
             dest='adetailer_crop_control_image',
             help="""Should adetailer crop ControlNet control images to the feature detection area? 
-                    Your input image and control image should be the the same dimension, otherwise 
+                    Your input image and control image should be the same dimensions, otherwise 
                     this argument is ignored with a warning. When this argument is not specified, 
                     the control image provided is simply resized to the same size as the 
                     detection area."""))
@@ -1735,7 +1738,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     For main models which require multiple text encoders, the + symbol may be used
                     to indicate that a default value should be used for a particular text encoder,
-                    for example: --text-encoders + + huggingface/encoder3. Any trailing text
+                    for example: --text-encoders + + "T5EncoderModel;model=huggingface/encoder3". Any trailing text
                     encoders which are not specified are given their default value.
                     
                     The value "null" may be used to indicate that a specific text
@@ -1793,7 +1796,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     quantized .safetensors file. Name the
                     encoder class that matches the file. The configuration is one dgenerate ships,
                     matched from the file's vocabulary, hidden size, and layer count. If none matches,
-                    the text encoder config from the pipeline is used: the --model repository or folder,
+                    the text encoder config from the pipeline is used: the main model's repository or folder,
                     or the repository detected for a single-file checkpoint. A quant does not ship
                     config.json, and a config.json next to the file is not read.
                     Quantized linears stay packed.
@@ -1824,7 +1827,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     of that file: "CLIPTextModel;model=org/repo;subfolder=folder;weight-name=encoder.safetensors".
                     A .gguf text encoder uses the same shape, with no "quantizer".
                     
-                    "mmproj" is the llama.cpp vision-tower GGUF written beside a Qwen2-VL, Qwen3-VL,
+                    "mmproj" is the llama.cpp vision-tower GGUF written beside a Qwen2.5-VL, Qwen3-VL,
                     or Gemma 4 text encoder (--llama, ComfyUI-GGUF, or a published file such as
                     Unsloth mmproj-F16.gguf). It is that file's path or URL, including a blob or
                     resolve link. A file name is not looked up beside the text GGUF or in its repository.
@@ -1863,7 +1866,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the UNet model variant. If "variant" is specified
                     when loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-                    e.g. "pytorch_model.<variant>.safetensors.
+                    e.g. "pytorch_model.<variant>.safetensors".
                     For this argument, "variant" defaults to the value of --variant if it is not specified in the URI.
                     
                     The "subfolder" argument specifies the UNet model subfolder, if specified when loading from a
@@ -1882,9 +1885,11 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     NOWRAP!
                     --unet 'huggingface/unet;quantizer="bnb;bits=8"'
                     
-                    If you wish to load weights directly from a path on disk, you must point this argument at the folder
+                    The "quantizer" argument is not supported for single file loads.
+                    
+                    If you wish to load weights directly from a path on disk, you can point this argument at the folder
                     they exist in, which should also contain the config.json file for the UNet.
-                    For example, a downloaded repository folder from Hugging Face.
+                    For example, a downloaded repository folder from Hugging Face. You can also point it at a single file.
                     
                     "weight-name" selects one file in a repository or that folder. "subfolder" is the
                     directory of the file: "org/repo;subfolder=folder;weight-name=unet.safetensors"."""
@@ -1908,8 +1913,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     This is accepted for Stable Diffusion 3, Flux, Flux.2, Flux.2 Klein KV,
                     FLUX.3, Z-Image, Z-Image Omni, Qwen-Image, Qwen-Image edit,
                     Qwen-Image layered, Qwen-Image 2.1, Krea 2, Kandinsky 5 image and video,
-                    Kandinsky 6 video, MiniMax-H3, Hunyuan-DiT, HunyuanImage 2.1, HunyuanVideo 1.5,
-                    Motif-Video, LTX, Wan, and Wan-Animate.
+                    Kandinsky 6 video, MiniMax-H3, MiniMax-H3 Image, Hunyuan-DiT, HunyuanImage 2.1,
+                    HunyuanVideo 1.5, Motif-Video, LTX, Wan, Wan-Animate, and Wan-Animate-2.
                     ``--model-type ltx2``, ``ltx-video``, ``wan``, ``wan-animate``,
                     ``wan-animate-2``, ``kandinsky6-video``, and ``minimax-h3-video`` accept one
                     replacement diffusion transformer. Wan 2.2 MoE checkpoints can
@@ -1929,14 +1934,14 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     "huggingface/transformer;revision=main"
                     "transformer_folder_on_disk"
                     
-                    Blob links / single file loads are supported for SD3 Transformers.
+                    Blob links / single file loads are supported.
                     
                     The "revision" argument specifies the model revision to use for the Transformer when loading from
                     Hugging Face repository or blob link, (The Git branch / tag, default is "main").
                     
                     The "variant" argument specifies the Transformer model variant. If "variant" is specified
                     when loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-                    e.g. "pytorch_model.<variant>.safetensors.
+                    e.g. "pytorch_model.<variant>.safetensors".
                     For this argument, "variant" defaults to the value of --variant if it is not specified in the URI.
                     
                     The "subfolder" argument specifies the Transformer model subfolder, if specified when loading from a
@@ -1954,8 +1959,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     If you wish to load a weights file directly from disk, the simplest
                     way is: --transformer "transformer.safetensors", or with a dtype "transformer.safetensors;dtype=float16".
-                    All loading arguments except "dtype" and "quantizer" are unused in this case and may produce an
-                    error message if used.
+                    The "quantizer" argument is not supported in this case. All other loading arguments except "dtype"
+                    are unused and may produce an error message if used.
                     
                     A pre-quantized .gguf transformer can be loaded the same way:
                     --transformer "model.gguf", or a Hugging Face blob link ending in .gguf.
@@ -1996,15 +2001,17 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     "AutoencoderKLLTXVideo;model=Lightricks/LTX-Video;subfolder=vae"
                     "AutoencoderKLLTX2Video;model=Lightricks/LTX-2.5-Diffusers;subfolder=vae"
                     
-                    The AutoencoderKL encoder class accepts Hugging Face repository slugs/blob links,
+                    The AutoencoderKL, AutoencoderKLFlux2, AutoencoderKLQwenImage, AutoencoderKLQwenImage21,
+                    AutoencoderKLHunyuanImage, AutoencoderKLWan, AutoencoderKLLTXVideo, and
+                    AutoencoderKLLTX2Video encoder classes accept Hugging Face repository slugs/blob links,
                     .pt, .pth, .bin, .ckpt, and .safetensors files.
                     
-                    Other encoders can only accept Hugging Face repository slugs/blob links, or a path to
+                    Other encoders can only accept Hugging Face repository slugs, or a path to
                     a folder on disk with the model configuration and model file(s).
                     
                     For SD, SD2, and SDXL, when --vae is omitted the checkpoint VAE is used when
                     present; otherwise a matching default Hugging Face VAE is fetched unless
-                    --local-files-only is set. SD 1.x uses stabilityai/sd-vae-ft-mse, SD2 uses
+                    --offline-mode is set. SD 1.x uses stabilityai/sd-vae-ft-mse, SD2 uses
                     the Stable Diffusion 2.1 VAE, and SDXL uses madebyollin/sdxl-vae-fp16-fix.
                     
                     Wan pipelines default the checkpoint VAE to float32 (AutoencoderKLWan is
@@ -2014,8 +2021,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     a raw download, you may provide an http/https link to it and it will be
                     downloaded to dgenerate's web cache.
                     
-                    Aside from the "model" argument, there are four other optional arguments that can be specified,
-                    these are: "revision", "variant", "subfolder", "dtype".
+                    Aside from the "model" argument, there are six other optional arguments that can be specified,
+                    these are: "revision", "variant", "subfolder", "weight-name", "dtype", and "compile".
                     
                     They can be specified as so in any order, they are not positional:
                     
@@ -2027,30 +2034,25 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the VAE model variant. If "variant" is specified
                     when loading from a Hugging Face repository or folder, weights will be loaded from
-                    "variant" filename, e.g. "pytorch_model.<variant>.safetensors. "variant" in the case
+                    "variant" filename, e.g. "pytorch_model.<variant>.safetensors". "variant" in the case
                     of --vae does not default to the value of --variant to prevent failures during
                     common use cases.
                     
                     The "subfolder" argument specifies the VAE model subfolder, if specified when loading from a
                     Hugging Face repository or folder, weights from the specified subfolder.
                     
-                    The "extract" argument specifies that "model" points at a combind single file 
-                    checkpoint containing multiple components such as the UNet and Text Encoders, and 
-                    that we should extract the VAE. When using this argument you can use "subfolder" to
-                    indicate the key in the checkpoint containing the model, this defaults to "vae".
-                    
                     The "dtype" argument specifies the VAE model precision, it defaults to the value of -t/--dtype
                     and should be one of: {_SUPPORTED_DATA_TYPES_PRETTY}.
                     
                     If you wish to load a weights file directly from disk, the simplest
-                    way is: --vae "AutoencoderKL;my_vae.safetensors", or with a dtype "AutoencoderKL;my_vae.safetensors;dtype=float16".
+                    way is: --vae "AutoencoderKL;model=my_vae.safetensors", or with a dtype "AutoencoderKL;model=my_vae.safetensors;dtype=float16".
                     All loading arguments except "dtype" are unused in this case and may produce an error message if used.
                     
                     "weight-name" selects one file in a Hugging Face repository or a folder.
                     "subfolder" is the directory that contains that file:
                     --vae "AutoencoderKL;model=org/repo;subfolder=folder;weight-name=vae.safetensors".
                     A blob link still names one file directly:
-                    --vae "AutoencoderKL;https://huggingface.co/UserName/repository-name/blob/main/vae_model.safetensors".
+                    --vae "AutoencoderKL;model=https://huggingface.co/UserName/repository-name/blob/main/vae_model.safetensors".
                     The "revision" argument may be used with either syntax."""
         )
     )
@@ -2088,7 +2090,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     IC-LoRAs for ``ltx2`` are loaded with --ltx-ic-lora instead.
                     ``hyvideo-15`` accepts HunyuanVideo 1.5 LoRAs, including original module names
                     and Musubi ``lora_unet_`` files. ``motif-video`` accepts Diffusers-format and
-                    Musubi Motif-Video LoRAs.                     ``krea2`` accepts Diffusers-format LoRAs, the
+                    Musubi Motif-Video LoRAs. ``krea2`` accepts Diffusers-format LoRAs, the
                     reference ``diffusion_model.`` and AI-Toolkit layouts, and Musubi
                     ``lora_unet_`` files. ``flux3`` accepts Diffusers-format LoRAs
                     trained on FLUX.3 Klein Base; the same file also loads on the
@@ -2133,7 +2135,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
 
                     If you wish to load a weights file directly from disk, the simplest
                     way is: --loras "my_lora.safetensors", or with a scale "my_lora.safetensors;scale=1.0",
-                    all other loading arguments are unused in this case and may produce an error message if used."""
+                    all other loading arguments aside from "scale" and "component" are unused in this case and may
+                    produce an error message if used."""
         )
     )
 
@@ -2234,11 +2237,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the Image Encoder model variant. If "variant" is specified when
                     loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-                    e.g. "pytorch_model.<variant>.safetensors.
+                    e.g. "pytorch_model.<variant>.safetensors".
                     
                     Similar to --vae, "variant" does not default to the value of --variant in order to prevent
-                    errors with common use cases. If you specify multiple IP Adapters, they must all
-                    have the same "variant" value or you will receive a usage error.
+                    errors with common use cases.
                     
                     The "subfolder" argument specifies the Image Encoder model subfolder, if specified when loading from a
                     Hugging Face repository or folder, weights from the specified subfolder.
@@ -2327,7 +2329,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     If you wish to load a weights file directly from disk, the simplest way is: 
                     --textual-inversions "my_ti_model.safetensors", all other loading arguments
-                    are unused in this case and may produce an error message if used."""
+                    aside from "token" are unused in this case and may produce an error message if used."""
         )
     )
 
@@ -2410,7 +2412,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     downloaded to dgenerate's web cache.
                     
                     Optional arguments can be provided after the ControlNet model specification,
-                    these are: "scale", "start", "end", "mode", "revision", "variant", "subfolder", and "dtype".
+                    these are: "scale", "start", "end", "mode", "revision", "variant", "subfolder", "weight-name",
+                    "dtype", "quantizer", and "compile".
                     
                     They can be specified as so in any order, they are not positional:
                     
@@ -2463,7 +2466,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the ControlNet model variant, if "variant" is specified
                     when loading from a Hugging Face repository or folder, weights will be loaded from "variant" 
-                    filename, e.g. "pytorch_model.<variant>.safetensors. "variant" defaults to automatic selection.
+                    filename, e.g. "pytorch_model.<variant>.safetensors". "variant" defaults to automatic selection.
                     "variant" in the case of --control-nets does not default to the value of --variant to prevent
                     failures during common use cases.
                     
@@ -2475,7 +2478,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     If you wish to load a weights file directly from disk, the simplest way is: 
                     --control-nets "my_controlnet.safetensors" or --control-nets "my_controlnet.safetensors;scale=1.0;dtype=float16",
-                    all other loading arguments aside from "scale", "start", "end", and "dtype" are unused in this case and may produce
+                    all other loading arguments aside from "scale", "start", "end", "mode", "dtype", and "compile" are unused in this case and may produce
                     an error message if used.
                     
                     "weight-name" selects one file in a Hugging Face repository or a folder.
@@ -2501,7 +2504,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     downloaded to dgenerate's web cache.
                     
                     Optional arguments can be provided after the T2IAdapter model specification,
-                    these are: "scale", "revision", "variant", "subfolder", and "dtype".
+                    these are: "scale", "revision", "variant", "subfolder", "weight-name", and "dtype".
                     
                     They can be specified as so in any order, they are not positional:
                     
@@ -2516,11 +2519,11 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the T2IAdapter model variant, if "variant" is specified when
                     loading from a Hugging Face repository or folder, weights will be loaded from "variant" filename,
-                    e.g. "pytorch_model.<variant>.safetensors. "variant"  defaults to automatic selection.
+                    e.g. "pytorch_model.<variant>.safetensors". "variant" defaults to automatic selection.
                     "variant" in the case of --t2i-adapters does not default to the value of --variant to
                     prevent failures during common use cases.
                     
-                    The "subfolder" argument specifies the ControlNet model subfolder, if specified
+                    The "subfolder" argument specifies the T2IAdapter model subfolder, if specified
                     when loading from a Hugging Face repository or folder, weights from the specified subfolder.
                     
                     The "dtype" argument specifies the T2IAdapter model precision, it defaults to the value of -t/--dtype
@@ -2602,7 +2605,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             NOWRAP!
             * bool 
             * int8, int7, int6, int5, int4, int3, int2
-            * uint8, uint7, uint6, uint5, uint4, uint3, uint2, uint1, 
+            * uint8, uint7, uint6, uint5, uint4, uint3, uint2, uint1
             * float8_e4m3fn, float8_e4m3fnuz, float8_e5m2, float8_e5m2fnuz
             """
         )
@@ -2746,7 +2749,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                      
                      This can be used with no cost to performance, to potentially improve image quality.
                      
-                     This argument can be used to specify The FreeU parameters: s1, s2, b1, and b2 in that order.
+                     This argument can be used to specify the FreeU parameters: s1, s2, b1, and b2 in that order.
                      
                      It accepts CSV, for example: --freeu-params "0.9,0.2,1.1,1.2"
                      
@@ -2787,7 +2790,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             action='store_true', default=False, dest='hi_diffusion_no_win_attn',
             help=f"""Disable window attention when using HiDiffusion for the primary model?
             
-                     This disables the MSW-MSA (Multi-Scale Window Multi-Head Self-Attention) component of HiDiffusion.
+                     This disables the MSW-MSA (Modified Shifted Window Multi-Head Self-Attention) component of HiDiffusion.
                      
                      NOWRAP!
                      See: https://github.com/megvii-research/HiDiffusion
@@ -2854,7 +2857,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             
             This is supported for --model-type {_textprocessing.oxford_comma(_pipelinewrapper.SADA_MODEL_TYPES, "and")}.
             
-            SADA is not compatible with HiDiffusion, DeepCache, or TeaCache.
+            SADA is not compatible with HiDiffusion, DeepCache, TeaCache, Spectrum,
+            DyPE, Cache-DiT, or RegionE.
             """
         )
     )
@@ -2947,7 +2951,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-sdar',
             '--sada-acc-ranges',
-            metavar='INTEGER',
+            metavar='START,END',
             nargs='+', dest='sada_acc_ranges', type=_type_sada_acc_ranges,
             help=f"""SADA acceleration range start / end steps for the primary model.
             
@@ -2958,7 +2962,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             On a 50-step run this is "10,47" (steps 10 through 46). A shorter run
             keeps the same head and tail. Omitted until --inference-steps is known.
             
-            Supply ranges as comma seperated values, for example: --sada-acc-ranges "10,47" "12,40"
+            Supply ranges as comma separated values, for example: --sada-acc-ranges "10,47" "12,40"
             
             Supplying any SADA parameter implies that SADA is enabled.
             
@@ -2979,6 +2983,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             
             Number of terms to use in Lagrangian interpolation. 
             Set to 0 to disable Lagrangian interpolation.
+            A nonzero value also requires --sada-lagrange-ints and --sada-lagrange-steps.
             
             Model-specific defaults:
             
@@ -3116,7 +3121,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             action='store_true', default=False, dest='deep_cache',
             help=f"""Activate DeepCache for the main model?
 
-                  DeepCache caches intermediate attention layer outputs to speed up
+                  DeepCache caches intermediate UNet block outputs to speed up
                   the diffusion process. Recommended for higher inference steps.
                   
                   NOWRAP!
@@ -3134,9 +3139,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             nargs='+', dest='deep_cache_intervals', type=_type_deep_cache_interval,
             help=f"""Cache interval for DeepCache for the main model.
             
-            Controls how frequently the attention layers are cached during
-            the diffusion process. Lower values cache more frequently, potentially
-            resulting in more speedup but using more memory.
+            Controls how often the cache is refreshed during the diffusion
+            process. A full pass runs once every this many steps, and the steps
+            in between reuse the cache. Higher values are faster but can reduce
+            image quality.
             
             This value must be greater than zero.
             
@@ -3192,9 +3198,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             nargs='+', dest='sdxl_refiner_deep_cache_intervals', type=_type_deep_cache_interval,
             help="""Cache interval for DeepCache for the SDXL Refiner.
             
-            Controls how frequently the attention layers are cached during
-            the diffusion process. Lower values cache more frequently, potentially
-            resulting in more speedup but using more memory.
+            Controls how often the cache is refreshed during the diffusion
+            process. A full pass runs once every this many steps, and the steps
+            in between reuse the cache. Higher values are faster but can reduce
+            image quality.
             
             This value must be greater than zero.
             
@@ -3236,7 +3243,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             action='store_true', default=False, dest='tea_cache',
             help=f"""Activate TeaCache for the primary model?
     
-                     This is supported for Flux, TeaCache uses a novel caching mechanism 
+                     This is supported for Flux. TeaCache uses a novel caching mechanism 
                      in the forward pass of the flux transformer to reduce the amount of
                      computation needed to generate an image, this can speed up inference
                      with small amounts of quality loss.
@@ -3259,7 +3266,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help=f"""Enable Cache-DiT's default training-free cache acceleration for supported Diffusers DiT pipelines.
 
                      Cache-DiT's default cache settings are used.
-                     This option cannot be combined with --tea-cache, --spectrum, --sada, --ras, or --dype.
+                     This option cannot be combined with --tea-cache, --spectrum, --sada, --ras, --dype, or --regione.
 
                      This is supported for: --model-type {_textprocessing.oxford_comma(_pipelinewrapper.CACHE_DIT_MODEL_TYPES, "and")}.
 
@@ -3277,7 +3284,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help=f"""Enable DyPE's positional scaling methods for supported transformer pipelines.
 
                      Flux.1 and Qwen-Image use the upstream architectures. Flux Fill/Kontext,
-                     Qwen Edit/Layered, Flux.2, FLUX.3, Z-Image, Wan, and Kandinsky 6
+                     Qwen Edit/Layered, Flux.2, FLUX.3, Z-Image, Krea 2, Wan,
+                     HunyuanVideo 1.5, Motif-Video, and Kandinsky 6
                      are experimental adapters. FLUX.3 uses the Flux.2 position-id
                      contract. Kandinsky 6 scales height and width and leaves the
                      time axis on the checkpoint table.
@@ -3287,7 +3295,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                      --dype-mscales to control YARN's attention magnitude scale, and
                      --dype-axis-scalings to control scaling of non-square images.
                      This option cannot be combined with --cache-dit, --tea-cache,
-                     --spectrum, or --sada, because those features reuse or skip
+                     --spectrum, --sada, or --regione, because those features reuse or skip
                      denoiser work from an earlier step.
 
                      This is supported for: --model-type {_textprocessing.oxford_comma(_pipelinewrapper.DYPE_MODEL_TYPES, "and")}.
@@ -3323,12 +3331,14 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             type=_type_positive_int, default=None, dest='dype_base_resolutions',
             help="""Reference long-side resolution in pixels for DyPE's positional scaling.
 
-                     Defaults to 1024 for Flux/Flux.2/FLUX.3/Z-Image, 1328 for Qwen-Image,
-                     864 for Kandinsky 6, and 832 for Wan. Values are tried in turn,
-                     must be at least 16 pixels. Supplying this option implies --dype.
+                     Defaults to 1024 for Flux/Flux.2/FLUX.3/Z-Image/Krea 2, 1328 for Qwen-Image,
+                     864 for Kandinsky 6, 832 for Wan and Motif-Video, and 640 for
+                     HunyuanVideo 1.5. Values are tried in turn and must be at least
+                     16 pixels. Supplying this option implies --dype.
 
                      This option is supported for Flux.1, Flux Fill/Kontext, Qwen-Image,
-                     Qwen Edit/Layered, Flux.2, FLUX.3, Z-Image, Wan, and Kandinsky 6.
+                     Qwen Edit/Layered, Flux.2, FLUX.3, Z-Image, Krea 2, Wan,
+                     HunyuanVideo 1.5, Motif-Video, and Kandinsky 6.
 
                      NOWRAP!
                      See: https://github.com/guyyariv/DyPE
@@ -3566,14 +3576,15 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help=f"""Enable RegionE region-aware acceleration for instruction editing?
 
             RegionE skips redundant denoising on unchanged image regions.
-            Omitting --inference-steps uses 28. Any other step count is rejected.
+            Omitting --inference-steps uses 28. Any other step count is changed
+            to 28 with a warning.
             Provide --image-seeds.
 
             NOWRAP!
             See: https://github.com/Peyton-Chen/RegionE
 
             This is supported for: --model-type {_textprocessing.oxford_comma(_pipelinewrapper.REGIONE_MODEL_TYPES, "and")}.
-            Not supported with inpaint masks, TeaCache, Cache-DiT,
+            Not supported with inpaint masks, adetailer, TeaCache, Cache-DiT,
             Spectrum, DyPE, SADA, RAS, model CPU offload, or group offload.
             """
         )
@@ -3687,7 +3698,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-rif', '--ras-index-fusion',
             action='store_true', dest='ras_index_fusion', default=None,
-            help=f"""Enable index fusion in RAS (Reinforcement Attention System) for the primary model?
+            help=f"""Enable index fusion in RAS (Region-Adaptive Sampling) for the primary model?
 
             This can improve attention computation in RAS for SD3 models.
             
@@ -3705,9 +3716,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help=f"""Average sample ratios for each RAS step.
 
             For instance, setting this to 0.5 on a sequence of 4096 tokens will result in
-            the noise of averagely 2048 tokens to be updated during each RAS step.
+            the noise of 2048 tokens on average being updated during each RAS step.
 
-            Must be between 0.0 and 1.0 (non-inclusive)
+            Must be greater than 0.0 and at most 1.0
             
             Each value will be tried in turn.
             
@@ -3728,7 +3739,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
 
             Based on the metric selected, the ratio of the high value chosen to be cached.
 
-            Must be between 0.0 and 1.0 (non-inclusive) to balance the sample
+            Must be between 0.0 and 1.0 (inclusive) to balance the sample
             ratio between the main subject and the background.
             
             Each value will be tried in turn.
@@ -3754,7 +3765,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
 
             Larger scaling factor will result in more uniform sampling.
 
-            Must be between 0.0 and 1.0 (non-inclusive)
+            Must be between 0.0 and 1.0 (inclusive)
             
             Each value will be tried in turn.
             
@@ -3857,7 +3868,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             nargs='+', dest='ras_skip_num_steps', type=_type_ras_skip_num_step,
             help=f"""Skip steps for RAS (Region-Adaptive Sampling).
 
-            This controls the number of steps to skip between RAS steps.
+            This controls how many tokens the skipped token count changes by at each change.
             
             The actual number of tokens skipped will be rounded down to the nearest multiple of 64
             to ensure efficient memory access patterns for attention computation.
@@ -3883,14 +3894,14 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             nargs='+', dest='ras_skip_num_step_lengths', type=_type_ras_skip_num_step_length,
             help=f"""Skip step lengths for RAS (Region-Adaptive Sampling).
 
-            This controls the length of steps to skip between RAS steps.
+            This controls how many steps each skipped token count is held for.
             Must be greater than or equal to 0.
             
             When set to 0, static dropping is used where the number of skipped tokens remains
             constant throughout the generation process.
             
             When greater than 0, dynamic dropping is enabled where the number of skipped tokens
-            varies over time based on --ras-skip-num-steps. The pattern of skipping will repeat
+            varies over time based on --ras-skip-num-steps. The number of skipped tokens changes
             every --ras-skip-num-step-lengths steps.
             
             Each value will be tried in turn.
@@ -4001,7 +4012,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         _model_offload_group.add_argument(
             '-mqo', '--model-sequential-offload', action='store_true', default=False,
             help="""Force sequential model offloading for the main pipeline, this may drastically reduce memory consumption
-                    and allow large models to run when they would otherwise not fit in your GPUs VRAM.
+                    and allow large models to run when they would otherwise not fit in your GPU's VRAM.
                     Inference will be much slower. Mutually exclusive with --model-cpu-offload and --model-group-offload"""
         )
     )
@@ -4010,7 +4021,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         _model_offload_group.add_argument(
             '-mco', '--model-cpu-offload', action='store_true', default=False,
             help="""Force model cpu offloading for the main pipeline, this may reduce memory consumption
-                    and allow large models to run when they would otherwise not fit in your GPUs VRAM.
+                    and allow large models to run when they would otherwise not fit in your GPU's VRAM.
                     Inference will be slower. Mutually exclusive with --model-sequential-offload and --model-group-offload"""
         )
     )
@@ -4073,7 +4084,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             action='store_true', default=None,
             help="""Force sequential model offloading for the SDXL Refiner or Stable Cascade Decoder pipeline, 
                     this may drastically reduce memory consumption and allow large models to run when they would 
-                    otherwise not fit in your GPUs VRAM. Inference will be much slower. 
+                    otherwise not fit in your GPU's VRAM. Inference will be much slower. 
                     Mutually exclusive with --second-model-cpu-offload and --second-model-group-offload"""
         )
     )
@@ -4085,7 +4096,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             action='store_true', default=None,
             help="""Force model cpu offloading for the SDXL Refiner or Stable Cascade Decoder pipeline,
                     this may reduce memory consumption and allow large models to run when they would 
-                    otherwise not fit in your GPUs VRAM. Inference will be slower. Mutually 
+                    otherwise not fit in your GPU's VRAM. Inference will be slower. Mutually 
                     exclusive with --second-model-sequential-offload and --second-model-group-offload"""
         )
     )
@@ -4111,7 +4122,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     folder containing model files.
                     
                     Optional arguments can be provided after the decoder model specification,
-                    these are: "revision", "variant", "subfolder", and "dtype".
+                    these are: "revision", "variant", "subfolder", "weight-name", and "dtype".
                     
                     They can be specified as so in any order, they are not positional:
                     
@@ -4123,7 +4134,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the decoder model variant and defaults to the value of
                     --variant. When "variant" is specified when loading from a Hugging Face repository or folder,
-                    weights will be loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors.
+                    weights will be loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors".
                     
                     The "subfolder" argument specifies the decoder model subfolder, if specified
                     when loading from a Hugging Face repository or folder, weights from the specified subfolder.
@@ -4132,7 +4143,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     the value of -t/--dtype and should be one of: {_SUPPORTED_DATA_TYPES_PRETTY}.
                     
                     If you wish to load a weights file directly from disk, the simplest way is: 
-                    --sdxl-refiner "my_decoder.safetensors" or --sdxl-refiner "my_decoder.safetensors;dtype=float16",
+                    --s-cascade-decoder "my_decoder.safetensors" or --s-cascade-decoder "my_decoder.safetensors;dtype=float16",
                     all other loading arguments aside from "dtype" are unused in this case and may produce
                     an error message if used.
                     
@@ -4155,7 +4166,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     folder containing model files.
                     
                     Optional arguments can be provided after the SDXL refiner model specification,
-                    these are: "revision", "variant", "subfolder", and "dtype".
+                    these are: "revision", "variant", "subfolder", "weight-name", and "dtype".
                     
                     They can be specified as so in any order, they are not positional:
                     
@@ -4167,7 +4178,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     The "variant" argument specifies the SDXL refiner model variant and defaults to the value of
                     --variant. When "variant" is specified when loading from a Hugging Face repository or folder,
-                    weights will be loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors.
+                    weights will be loaded from "variant" filename, e.g. "pytorch_model.<variant>.safetensors".
                     
                     The "subfolder" argument specifies the SDXL refiner model subfolder, if specified
                     when loading from a Hugging Face repository or folder, weights from the specified subfolder.
@@ -4232,7 +4243,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '-xlc',
             '--sdxl-crops-coords-top-left', metavar="COORD", action='store', nargs='+', default=[],
             type=_type_image_coordinate,
-            help="""One or more Stable Diffusion XL (sdxl) "negative-crops-coords-top-left" micro-conditioning
+            help="""One or more Stable Diffusion XL (sdxl) "crops-coords-top-left" micro-conditioning
                     parameters in the format "0,0". --sdxl-crops-coords-top-left can be used to generate an image that
                     appears to be "cropped" from the position --sdxl-crops-coords-top-left downwards. Favorable,
                     well-centered images are usually achieved by setting --sdxl-crops-coords-top-left to "0,0".
@@ -4292,8 +4303,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-xlnt',
             '--sdxl-negative-target-sizes', metavar="SIZE", action='store', nargs='+', default=[], type=_type_size,
-            help="""One or more Stable Diffusion XL (sdxl) "negative-original-sizes" micro-conditioning parameters.
-                    To negatively condition the generation process based on a target image resolution. It should be as same
+            help="""One or more Stable Diffusion XL (sdxl) "negative-target-sizes" micro-conditioning parameters.
+                    Negatively condition the generation process based on a target image resolution. It should be the same
                     as the "--sdxl-target-sizes" for most cases. Part of SDXL's micro-conditioning as explained in section 2.2 of
                     [https://huggingface.co/papers/2307.01952]. For more information, refer to this issue thread:
                     https://github.com/huggingface/diffusers/issues/4208."""
@@ -4306,7 +4317,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '--sdxl-negative-crops-coords-top-left', metavar="COORD", action='store', nargs='+', default=[],
             type=_type_image_coordinate,
             help="""One or more Stable Diffusion XL (sdxl) "negative-crops-coords-top-left" micro-conditioning
-                    parameters in the format "0,0". Negatively condition the generation process based on a specific
+                    parameters in the format "0,0". Negatively condition the generation process based on specific
                     crop coordinates. Part of SDXL's micro-conditioning as explained in section 2.2 of
                     [https://huggingface.co/papers/2307.01952]. For more information, refer
                     to this issue thread: https://github.com/huggingface/diffusers/issues/4208."""
@@ -4334,7 +4345,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-xlro',
             '--sdxl-refiner-original-sizes', metavar="SIZE", action='store', nargs='+', default=[], type=_type_size,
-            help="See: --sdxl-refiner-original-sizes, applied to SDXL refiner pass."
+            help="See: --sdxl-original-sizes, applied to SDXL refiner pass."
         )
     )
 
@@ -4342,7 +4353,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-xlrt',
             '--sdxl-refiner-target-sizes', metavar="SIZE", action='store', nargs='+', default=[], type=_type_size,
-            help="See: --sdxl-refiner-target-sizes, applied to SDXL refiner pass."
+            help="See: --sdxl-target-sizes, applied to SDXL refiner pass."
         )
     )
 
@@ -4403,7 +4414,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             type=_type_guidance_scale,
             help="""One or more guidance rescale values for the SDXL refiner when in use.
                     Override the guidance rescale value used by the SDXL refiner,
-                    which defaults to the value taken from --guidance-rescales."""
+                    which defaults to 0.0. The value of --guidance-rescales is not
+                    used for the refiner."""
         )
     )
 
@@ -4448,8 +4460,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help="""Image output size, for txt2img generation this is the exact output size.
                     The dimensions specified for this value must be aligned by 8 or you will receive an error message.
                     Models that require a larger alignment round the size down and print a warning:
-                    16 for Stable Diffusion 3, Flux.2, FLUX.3, Z-Image, and Qwen-Image, 128 for Stable Cascade,
-                    and the VAE alignment for video models.
+                    16 for Stable Diffusion 3, Flux.2, FLUX.3, Z-Image, Qwen-Image, Krea 2, Kandinsky 5 Image,
+                    and Hunyuan-DiT, 32 for Qwen-Image 2.1, HunyuanImage 2.1, and MiniMax-H3 Image,
+                    128 for Stable Cascade, and the VAE alignment for video models.
                     If an --image-seeds URI is used its Seed, Mask, and/or Control component image sources will be
                     resized to this dimension with aspect ratio maintained before being used for generation by default,
                     except in the case of Stable Cascade where the images are used as a style prompt (not a noised seed),
@@ -4464,11 +4477,13 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     Two dimensions are width then height, separated by "x", for example 512x768. 
                     
                     This value defaults to 512x512 for Stable Diffusion when no --image-seeds are
-                    specified (IE txt2img mode), 1024x1024 for Stable Cascade and Stable Diffusion 3/XL or
-                    Flux model types, and 64x64 for --model-type if (Deep Floyd stage 1).
+                    specified (IE txt2img mode), 1024x1024 for Stable Cascade, Stable Diffusion 3/XL,
+                    Kolors, Hunyuan-DiT, Flux, and other flow image model types, 2048x2048 for
+                    HunyuanImage 2.1 and MiniMax-H3 Image, and 64x64 for --model-type if
+                    (Deep Floyd stage 1).
                     
                     Deep Floyd stage 1 images passed to superscaler models (--model-type ifs*) 
-                    that are specified  with the 'floyd' keyword argument in an --image-seeds definition are
+                    that are specified with the 'floyd' keyword argument in an --image-seeds definition are
                     never resized or processed in any way."""
         )
     )
@@ -4486,7 +4501,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help="""This option disables aspect correct resizing of images provided to --image-seeds globally.
                     Seed, Mask, and Control guidance images will be resized to the closest dimension specified by --output-size
                     that is aligned by 8 pixels with no consideration of the source aspect ratio. This can be
-                    overriden at the --image-seeds level with the image seed keyword argument 'aspect=true/false'."""
+                    overridden at the --image-seeds level with the image seed keyword argument 'aspect=true/false'."""
         )
     )
 
@@ -4527,7 +4542,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
     actions.append(
         parser.add_argument(
             '-ox', '--output-overwrite', action='store_true', default=False,
-            help="""Enable overwrites of files in the output directory that already exists.
+            help="""Enable overwrites of files in the output directory that already exist.
                     The default behavior is not to do this, and instead append a filename suffix:
                     "_duplicate_(number)" when it is detected that the generated file name already exists."""
         )
@@ -4537,7 +4552,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-oc', '--output-configs', action='store_true', default=False,
             help="""Write a configuration text file for every output image or animation.
-                    The text file can be used reproduce that particular output image or animation by piping
+                    The text file can be used to reproduce that particular output image or animation by piping
                     it to dgenerate STDIN or by using the --file option, for example "dgenerate < config.dgen" 
                     or "dgenerate --file config.dgen". These files will be written to --output-path and are
                     affected by --output-prefix and --output-overwrite as well. The files will be named
@@ -4555,7 +4570,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help="""Write the information produced by --output-configs to the image metadata of each image.
                     Metadata will not be written to animated files. For PNGs, the data is written to a
                     PNG metadata property named "DgenerateConfig" and can be read using ImageMagick like so: 
-                    "magick identify -format "%%[Property:DgenerateConfig] generated_file.png". For JPEGs,
+                    magick identify -format "%%[Property:DgenerateConfig]" generated_file.png. For JPEGs,
                     the data is written to the EXIF UserComment on the image. Only PNGs and JPEGs are
                     supported for metadata writing, see: --image-format"""
         )
@@ -4585,7 +4600,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                  meaning that you cannot adjust token weights as you may be able to do in software such as 
                  ComfyUI, Automatic1111, CivitAI etc. And in some cases the length of your prompt is limited. 
                  Prompt weighters support these special token weighting syntaxes and long prompts, 
-                 currently there are two implementations "compel" and "sd-embed". See: --prompt-weighter-help 
+                 currently there are three implementations "compel", "sd-embed", and "llm4gen". See: --prompt-weighter-help 
                  for a list of implementation names. You may also use --prompt-weighter-help "name" to 
                  see comprehensive documentation for a specific prompt weighter implementation."""
         )
@@ -4595,10 +4610,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         parser.add_argument(
             '-pw2', '--second-model-prompt-weighter',
             metavar='PROMPT_WEIGHTER_URI',
-            dest='second_model_prompt_weighter',
+            dest='second_model_prompt_weighter_uri',
             action='store',
             default=None, type=_type_prompt_weighter,
-            help='--prompt-weighter URI value that that applies to to --sdxl-refiner or --s-cascade-decoder.'
+            help='--prompt-weighter URI value that applies to --sdxl-refiner or --s-cascade-decoder.'
         )
     )
 
@@ -4621,8 +4636,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             type=_type_latents_processor,
             help="""Specify one or more latents processor URIs for processing raw input latents before pipeline execution.
                     These processors are applied to latents provided through --image-seeds when using latents syntax
-                    such as "latents: file.pt", "img2img.png;latents=file.pt", or directly "file.pt" (raw latents 
-                    used as noise initialization). The processors are applied in sequence before the latents 
+                    such as "latents: file.pt" or "img2img.png;latents=file.pt". The processors are applied in sequence before the latents 
                     are passed to the diffusion pipeline.
                     
                     You may specify multiple processor URIs and they will be chained together sequentially.
@@ -4723,13 +4737,13 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '--prompt-upscalers',
             metavar='PROMPT_UPSCALER_URI', dest='prompt_upscaler_uri', action='store', nargs='+',
             default=None, type=_type_prompt_upscaler,
-            help="""Specify a prompt upscaler implementation by URI, for example: --prompt-weighter dynamicprompts.
+            help="""Specify a prompt upscaler implementation by URI, for example: --prompt-upscaler dynamicprompts.
                     Prompt upscaler plugins can perform pure text processing and expansion on incoming prompt text, 
                     possibly resulting in more generation steps (variations) if the prompt upscaler returns multiple 
                     prompts per input prompt.
                     
                     NOWRAP!
-                    For example: --prompt-upscaler "dynamicprompts;scale=1.5"
+                    For example: --prompt-upscaler "dynamicprompts;random=true"
                     
                     You may specify multiple upscaler URIs and they will be chained together sequentially.
                     """
@@ -4801,7 +4815,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             type=_type_main_prompts,
             help="""One or more prompts to try, an image group is generated for each prompt,
                     prompt data is split by ; (semi-colon). The first value is the positive
-                    text influence, things you want to see. The Second value is negative
+                    text influence, things you want to see. The second value is negative
                     influence IE. things you don't want to see. A semicolon that belongs
                     in the text is written \\;.
                     
@@ -4855,7 +4869,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '-sp2',
             '--second-model-second-prompts', nargs='+', action='store', metavar="PROMPT", default=None,
             type=_type_secondary_prompts,
-            help="""One or more prompts to try with the SDXL refiner models secondary
+            help="""One or more prompts to try with the SDXL refiner model's secondary
                     text encoder (Stable Cascade Decoder is not supported), by default the 
                     SDXL refiner model gets the primary prompt passed to its second text encoder, 
                     this argument overrides that with a prompt of your choosing. The negative prompt 
@@ -4977,7 +4991,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help="""One or more clip skip values to try. Clip skip is the number of layers to be skipped from CLIP
                     while computing the prompt embeddings, it must be a value greater than or equal to zero. A value of 1 means
                     that the output of the pre-final layer will be used for computing the prompt embeddings. This is only
-                    supported for --model-type values "sd", "sdxl", and "sd3"."""
+                    supported for --model-type values "sd", "sdxl", "sd3", and "sd3-pix2pix", unless
+                    a --prompt-weighter is specified."""
         )
     )
 
@@ -4987,7 +5002,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
         seed_options.add_argument(
             '-se', '--seeds', nargs='+', action='store', metavar="SEED", type=_type_seeds,
             help="""One or more seeds to try, define fixed seeds to achieve deterministic output.
-                    This argument may not be used when --gse/--gen-seeds is used.
+                    This argument may not be used when -gse/--gen-seeds is used.
                     (default: [randint(0, 99999999999999)])"""
         )
     )
@@ -5065,9 +5080,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     image seed string using a semicolon as the separating character, like so: 
                     
                     NOWRAP!
-                    "my-seed-image.png;my-image-mask.png", white areas of the mask indicate where
+                    "my-seed-image.png;my-image-mask.png"
                     
-                    generated content is to be placed in your seed image.
+                    White areas of the mask indicate where generated content is to be placed in your seed image.
                     
                     Output dimensions specific to the image seed can be specified by placing the dimension
                     at the end of the string following a semicolon like so: 
@@ -5109,7 +5124,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     containing the raw un-decoded latents from a previous generation, latents can
                     be generated with --image-format pt, pth, or safetensors. Latents may be passed 
                     for img2img input only. Latents will first be decoded back into pixel space 
-                    (into a normal image) by the receiving models VAE. Except in the case of
+                    (into a normal image) by the receiving model's VAE, except in the case of
                     --model-type upscaler-x2, which can handle the denoised latents directly.
                     
                     Latent img2img input is not supported for --model-type s-cascade as Stable Cascade
@@ -5129,12 +5144,12 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     size. The prompt names them
                     Picture 1, Picture 2, and so on. The checkpoint
                     samples 6 steps with distilled guidance, so omit
-                    --inference-steps, --guidance-scales, a negative prompt, and
-                    --scheduler. The default size is 2048. A smaller request is
+                    --inference-steps, --guidance-scales, and a negative prompt.
+                    The default size is 2048. A smaller request is
                     generated on a larger canvas and resized back. Latents
                     interchange is not supported: the six steps and their output
-                    heads are fixed, so omit --output-latents, latents:,
-                    --denoising-start, and --denoising-end.
+                    heads are fixed, so omit --image-format pt, pth, and safetensors,
+                    latents:, --denoising-start, and --denoising-end.
 
                     For --model-type kandinsky6-video, one still image is the first
                     frame of the clip. A mask, a second image, or a control image
@@ -5196,10 +5211,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     the "last-frame" image seed argument. With two chains, the first runs on the opening media
                     and the second on "last-frame", for example: (--seed-image-processors grayscale +) processes
                     only the opening media. Prefer --last-frame-image-processors when only the last-frame
-                    clip should be processed.
-
-                    To obtain more information about what image
-                    processors are available and how to use them, see: --image-processor-help."""
+                    clip should be processed."""
         )
     )
 
@@ -5218,7 +5230,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     see: --image-processor-help.
                     
                     If you have multiple masks specified for batching, for example
-                    --image-seeds ("images: img2img-1.png, img2img-2.png; mask-1.png, mask-2.png"), you may use
+                    --image-seeds "images: img2img-1.png, img2img-2.png; mask-1.png, mask-2.png"), you may use
                     the delimiter "+" to separate image processor chains, so that a certain chain affects a certain
                     mask image, the plus symbol may also be used to represent a null processor.
                     
@@ -5227,9 +5239,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     or (--mask-image-processors affect-mask-1 +).
                     
                     The amount of processors / processor chains must not
-                    exceed the amount of input mask images, or you will receive a syntax error message. To obtain
-                    more information about what image processors are available and how to use them,
-                    see: --image-processor-help."""
+                    exceed the amount of input mask images, or you will receive a syntax error message."""
         )
     )
 
@@ -5402,7 +5412,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     output before it is saved. 
                     
                     NOWRAP!
-                    For example: --post-processors "upcaler;model=4x_ESRGAN.pth".
+                    For example: --post-processors "upscaler;model=4x_ESRGAN.pth".
                     
                     To obtain more information about what processors are available and how to use them,
                     see: --image-processor-help."""
@@ -5416,8 +5426,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             help=f"""One or more image strength values to try when using --image-seeds for
                     img2img or inpaint mode. Closer to 0 means high usage of the seed image (less noise convolution),
                     1 effectively means no usage (high noise convolution). Low values will produce something closer
-                    or more relevant to the input image, high values will give the AI more creative freedom. This
-                    value must be greater than 0 and less than or equal to 1. Each value is tried in turn.
+                    or more relevant to the input image, high values will give the AI more creative freedom.
+                    This value must be between 0 and 1 inclusive. Each value is tried in turn.
                     An image seed keyword strength= overrides this option for that seed.
                     Omitted, img2img, inpaint, and Wan video-to-video use 0.8.
 
@@ -5523,7 +5533,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '-gs', '--guidance-scales', action='store', nargs='+',
             default=None,
             metavar="FLOAT", type=_type_guidance_scale,
-            help="""One or more guidance scale values to try. Guidance scale effects how much your
+            help="""One or more guidance scale values to try. Guidance scale affects how much your
                     text prompt is considered. Low values draw more data from images unrelated
                     to text prompt.
                     
@@ -5635,7 +5645,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     NOWRAP!
                     [Common Diffusion Noise Schedules and Sample Steps are Flawed](https://arxiv.org/pdf/2305.08891.pdf) 
                     
-                    "guidance_scale" is defined as "φ" in equation 16. of 
+                    The guidance rescale factor is "φ" in equation 16. of 
                     
                     NOWRAP!
                     [Common Diffusion Noise Schedules and Sample Steps are Flawed](https://arxiv.org/pdf/2305.08891.pdf). 
@@ -5661,9 +5671,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             default=None,
             type=_type_inference_steps, metavar="INTEGER",
             help="""One or more inference steps values to try. The amount of inference (de-noising) steps
-                    effects image clarity to a degree, higher values bring the image closer to what
+                    affects image clarity to a degree, higher values bring the image closer to what
                     the AI is targeting for the content of the image. Values between 30-40
-                    produce good results, higher values may improve image quality and or
+                    produce good results, higher values may improve image quality and/or
                     change image content.
 
                     Omitting this lets the pipeline choose. RegionE uses 28.
@@ -5672,7 +5682,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     distilled and 28 otherwise. HunyuanImage 2.1 uses 50, or 4 for the
                     refiner.
                     Kandinsky 5 Image uses 50. FLUX.3 uses 16 on the distilled
-                    checkpoint and 50 on the base checkpoint.                     Kandinsky 6 video
+                    checkpoint and 50 on the base checkpoint. Kandinsky 6 video
                     uses 10 when the loaded scheduler is PiflowScheduler and 50
                     otherwise. MiniMax-H3 uses 30. That count includes the terminal
                     sigma, so the model runs one evaluation fewer.
@@ -5683,8 +5693,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     
                     For --model-type ltx2, omitting this uses the pipeline default
                     (30 on full LTX2Pipeline when neither --timesteps nor --sigmas
-                    is set). A distilled checkpoint uses its sigma table length
-                    regardless of this option. --timesteps and --sigmas overwrite
+                    is set). A distilled checkpoint uses its sigma table length,
+                    and a value you set resamples that table to that many steps.
+                    --timesteps and --sigmas overwrite
                     the step count to the length of the resulting list.
                     
                     For --model-type wan, wan-animate, and wan-animate-2, omitted
@@ -5711,8 +5722,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
 
                     Wan snaps to temporal*k+1 at --video-fps. The temporal
                     factor comes from the loaded VAE (4 on Wan 2.1). Cannot be
-                    used with Wan video-to-video or --model-type wan-animate,
-                    where the output follows the input clip.
+                    used with Wan video-to-video or --model-type wan-animate
+                    and wan-animate-2, where the output follows the input clip.
 
                     Kandinsky 6 snaps the same way and is trained for 5 seconds
                     at 24 fps (121 frames). The clip includes audio. There is no
@@ -5777,9 +5788,9 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     keeping this higher than --guidance-scales (for example video
                     3 and audio 7 on a full scheduler).
 
-                    Omit this option and audio copies the video guidance that will
-                    be sent, except the unused default 5 on a full scheduler, which
-                    uses audio 7.
+                    Omit this option and audio copies --guidance-scales when that is
+                    set. When both are omitted, a full checkpoint uses audio 7 and a
+                    distilled checkpoint uses 1.
 
                     NOWRAP!
                     (default: copy video guidance)"""
@@ -5810,11 +5821,12 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             dest='ltx_stg_scales', metavar="FLOAT", type=_type_guidance_scale,
             help="""One or more video spatio-temporal guidance scales for
                     --model-type ltx2. Each value will be tried in turn.
-                    0 disables STG. LTX-2.5 full-transformer runs use 1, on
-                    transformer block 28 (--ltx-stg-blocks).
+                    0 disables STG. LTX-2 full-transformer runs use 1 on
+                    transformer block 28 (--ltx-stg-blocks); distilled
+                    checkpoints default to 0 (off).
 
                     NOWRAP!
-                    (default: pipeline default, STG off)"""
+                    (default: 1 for full checkpoints, 0 for distilled)"""
         )
     )
 
@@ -5824,8 +5836,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '--ltx-audio-stg-scales', action='store', nargs='+', default=None,
             dest='ltx_audio_stg_scales', metavar="FLOAT", type=_type_guidance_scale,
             help="""Audio spatio-temporal guidance scales for --model-type ltx2.
-                    Each value will be tried in turn. Omit this option and
-                    audio copies --ltx-stg-scales.
+                    Each value will be tried in turn. Can be given on its own
+                    without --ltx-stg-scales. Omit this option and audio copies
+                    --ltx-stg-scales (or the checkpoint default when that is also
+                    omitted).
 
                     NOWRAP!
                     (default: copy --ltx-stg-scales)"""
@@ -5839,10 +5853,11 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             dest='ltx_modality_scales', metavar="FLOAT", type=_type_guidance_scale,
             help="""Video modality-isolation guidance scales for --model-type ltx2.
                     Each value will be tried in turn. 1 disables it.
-                    LTX-2.5 full-transformer runs use 3.
+                    LTX-2 full-transformer runs use 3; distilled checkpoints
+                    default to 1 (off).
 
                     NOWRAP!
-                    (default: pipeline default, modality guidance off)"""
+                    (default: 3 for full checkpoints, 1 for distilled)"""
         )
     )
 
@@ -5852,8 +5867,10 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '--ltx-audio-modality-scales', action='store', nargs='+', default=None,
             dest='ltx_audio_modality_scales', metavar="FLOAT", type=_type_guidance_scale,
             help="""Audio modality-isolation guidance scales for --model-type ltx2.
-                    Each value will be tried in turn. Omit this option and
-                    audio copies --ltx-modality-scales.
+                    Each value will be tried in turn. Can be given on its own
+                    without --ltx-modality-scales. Omit this option and audio
+                    copies --ltx-modality-scales (or the checkpoint default when
+                    that is also omitted).
 
                     NOWRAP!
                     (default: copy --ltx-modality-scales)"""
@@ -5867,8 +5884,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             dest='ltx_stg_blocks', metavar="BLOCKS", type=_type_stg_blocks,
             help="""Transformer block indices for spatio-temporal guidance.
                     One comma-separated list, for example 28. Several lists are
-                    tried in turn. When --ltx-stg-scales is greater than 0 and this
-                    is omitted, block 28 is used.
+                    tried in turn. When video or audio STG is greater than 0 and
+                    this is omitted, block 28 is used.
 
                     NOWRAP!
                     (default: 28 when STG is on)"""
@@ -5891,7 +5908,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '--ltx-latent-upscale', action='store', nargs='?', const=True, default=False,
             dest='ltx_latent_upscale', metavar="URI",
             help="""Run LTX-2 as one two-stage generation, the way --sdxl-refiner
-                    runs after the base pass. --output-size is the finished clip,
+                    runs after the base pass. --output-size is required. It is the finished clip,
                     and both sides are rounded down to a multiple of 64. The first pass denoises
                     at half of that size, the checkpoint latent upsampler doubles
                     the video latents, and a short second pass refines them at the
@@ -6386,7 +6403,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             dest='wan_segment_frame_lengths', metavar="INTEGER",
             type=_type_segment_frames,
             help="""Wan-Animate segment lengths. Each value must be 4N+1.
-                    The default is 77."""
+                    The default is 77 for wan-animate and 81 for wan-animate-2."""
         )
     )
 
@@ -6477,7 +6494,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
             '-ds', '--denoising-start', action='store', default=None, metavar="FLOAT",
             dest='denoising_start', type=_type_denoising_fraction,
             help="""Fraction of total timesteps at which denoising should start (0.0 to 1.0). 
-                    This allows you to skip the early noising steps and start denoising from 
+                    This allows you to skip the early denoising steps and start denoising from 
                     a specific point in the noise schedule. Useful for cooperative denoising 
                     workflows where one model handles the initial denoising and another model 
                     refines the result.
@@ -6489,7 +6506,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     NOWRAP!
                     * EulerDiscreteScheduler
                     * LMSDiscreteScheduler
-                    * EDMEulerScheduler, 
+                    * EDMEulerScheduler
                     * DPMSolverMultistepScheduler
                     * DDIMScheduler
                     * DDPMScheduler
@@ -6498,7 +6515,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
                     
                     For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2,
-                    Kandinsky 5 Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported.
+                    HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported.
                     --model-type minimax-h3-image does not support --denoising-start.
                     Its six steps each have their own output head.
                     
@@ -6506,7 +6523,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     Example: --denoising-start 0.8
                     
                     A value of 0.8 means denoising will start at 80 percent through the total timesteps, 
-                    effectively skipping the first 20 percent of the normal denoising process."""
+                    effectively skipping the first 80 percent of the normal denoising process."""
         )
     )
 
@@ -6518,7 +6535,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     This allows you to stop denoising early, leaving the output in a partially 
                     noisy state. Useful for generating noisy latents that can be saved with 
                     --image-format pt/pth/safetensors and passed to another model or generation 
-                    stage using the "latents: ..." or "img2img.png;latents= ..." syntax of 
+                    stage using the "latents: ..." or "img2img.png;latents=..." syntax of 
                     --image-seeds.
                     
                     Scheduler Compatibility:
@@ -6528,7 +6545,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     NOWRAP!
                     * EulerDiscreteScheduler
                     * LMSDiscreteScheduler
-                    * EDMEulerScheduler, 
+                    * EDMEulerScheduler
                     * DPMSolverMultistepScheduler
                     * DDIMScheduler
                     * DDPMScheduler
@@ -6537,7 +6554,7 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     For SDXL models, all schedulers are supported via native denoising_start/denoising_end.
                     
                     For SD3, Flux, Flux.2, FLUX.3, Qwen-Image, Qwen-Image 2.1, Krea 2,
-                    Kandinsky 5 Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported.
+                    HunyuanImage 2.1, Kandinsky 5 Image, and Z-Image, FlowMatchEulerDiscreteScheduler is supported.
                     --model-type minimax-h3-image does not support --denoising-end.
                     Its six steps each have their own output head.
                     
@@ -6970,9 +6987,9 @@ def parse_offline_mode(
 
     :param args: command line arguments
 
-    :raise DgenerateUsageError: If no argument value was provided.
+    :raise DgenerateUsageError: On argument error.
 
-    :return: (value | ``None``, unknown_args_list)
+    :return: (value, unknown_args_list)
     """
 
     try:
@@ -7061,12 +7078,25 @@ def parse_device(
     :return: (value | ``None``, unknown_args_list)
     """
 
+    args = list(sys.argv[1:] if args is None else args)
+
+    # This parser only knows -d, so it would read -dci as -d with the value "ci".
+    # Mark other dgenerate options that start with -d as unknown long options.
+    marker = '--not-device:'
+
+    def is_other_option(arg):
+        name = arg.split('=', 1)[0]
+        return name.startswith('-d') and name != '-d' and is_valid_option(name)
+
     try:
         parser = argparse.ArgumentParser(exit_on_error=False, allow_abbrev=False, add_help=False)
         parser.add_argument('-d', '--device', type=_type_device, default=None)
-        parsed, unknown = parser.parse_known_args(args)
+        parsed, unknown = parser.parse_known_args(
+            [marker + arg if is_other_option(arg) else arg for arg in args])
     except argparse.ArgumentError as e:
         raise DgenerateUsageError(e) from e
+
+    unknown = [arg.removeprefix(marker) for arg in unknown]
 
     if parsed.device is not None and throw_unknown:
         _check_unknown_args(unknown, log_error)
@@ -7093,14 +7123,19 @@ def parse_verbose(
     :return: (value, unknown_args_list)
     """
 
-    parser = argparse.ArgumentParser(exit_on_error=False, allow_abbrev=False, add_help=False)
-    parser.add_argument('-v', '--verbose', action='store_true')
-    parsed, unknown = parser.parse_known_args(args)
+    args = list(sys.argv[1:] if args is None else args)
 
-    if parsed.verbose and throw_unknown:
+    # Whole tokens are matched here because an argparse parser that only
+    # knows -v would read -var as -v and -ar.
+    end = args.index('--') if '--' in args else len(args)
+    unknown = [arg for arg in args[:end] if not re.fullmatch('-v+|--verbose', arg)]
+    verbose = len(unknown) != end
+    unknown += args[end:]
+
+    if verbose and throw_unknown:
         _check_unknown_args(unknown, log_error)
 
-    return parsed.verbose, unknown
+    return verbose, unknown
 
 
 def parse_known_args(args: collections.abc.Sequence[str] | None = None,

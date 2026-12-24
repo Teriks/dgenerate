@@ -179,7 +179,7 @@ def quote(
 
     The "double" argument allows you to change the outer quote character to double quotes.
 
-    The "quotes" argument determines whether to ddd quotes. If False, only add the
+    The "quotes" argument determines whether to add quotes. If False, only add the
     proper escape sequences and no surrounding quotes. This can be useful for templating
     extra string content into an existing string.
     """
@@ -189,7 +189,12 @@ def quote(
             double=double,
             quotes=quotes
         )
-    return ' '.join(_textprocessing.shell_quote(str(s)) for s in strings)
+    return ' '.join(
+        _textprocessing.shell_quote(
+            str(s),
+            double=double,
+            quotes=quotes
+        ) for s in strings)
 
 
 def unquote(
@@ -297,13 +302,13 @@ def download(url: str,
     and return the file path to the downloaded file.
 
     NOWRAP!
-    \\set my_variable {{ download('https://modelhost.com/model.safetensors' }}
+    \\set my_variable {{ download('https://modelhost.com/model.safetensors') }}
 
     NOWRAP!
     \\set my_variable {{ download('https://modelhost.com/model.safetensors', output='model.safetensors') }}
 
     NOWRAP!
-    \\set my_variable {{ download('https://modelhost.com/model.safetensors', output='directory/' }}
+    \\set my_variable {{ download('https://modelhost.com/model.safetensors', output='directory/') }}
 
     NOWRAP!
     \\setp my_variable download('https://modelhost.com/model.safetensors')
@@ -325,7 +330,7 @@ def download(url: str,
     An error will be raised by default if a text mimetype is encountered,
     this can be overridden with "text=True"
 
-    Be weary that if you have a long-running loop in your config using
+    Be wary that if you have a long-running loop in your config using
     a top level jinja template, which refers to your template variable,
     cache expiry may invalidate the file stored in your variable.
 
@@ -628,6 +633,7 @@ def scale_size(
 
     "scale" may be:
 
+    NOWRAP!
     * a single number applied to both width and height
     * a (scale_width, scale_height) sequence for independent axes
     * a "WxH" string of scale factors such as "2x1.5"
@@ -637,11 +643,14 @@ def scale_size(
     Returns a WIDTHxHEIGHT string unless "format_size" is False, in which
     case a tuple of integers is returned.
 
-    Examples: scale_size("512x512", 2) -> "1024x1024",
-    scale_size((512, 768), 1.5) -> "768x1152",
-    scale_size("512x768", (2, 1)) -> "1024x768",
-    scale_size("512x768", "2x1.5") -> "1024x1152",
-    scale_size("photo.png", 2) -> scaled dimensions of photo.png,
+    Examples:
+
+    NOWRAP!
+    scale_size("512x512", 2) -> "1024x1024"
+    scale_size((512, 768), 1.5) -> "768x1152"
+    scale_size("512x768", (2, 1)) -> "1024x768"
+    scale_size("512x768", "2x1.5") -> "1024x1152"
+    scale_size("photo.png", 2) -> scaled dimensions of photo.png
     \\setp out_size scale_size("input.png", (2, 1))
     """
     scale_w, scale_h = _parse_scale_factors(scale)
@@ -747,7 +756,8 @@ def have_feature(feature_name: str) -> bool:
             f'Feature "{feature_name}" is not a known feature flag, '
             f'acceptable values are: {_textprocessing.oxford_comma(known_flags, "or")}')
 
-    return importlib.util.find_spec(feature_name) is not None
+    # the import name of the flash-attn package is flash_attn
+    return importlib.util.find_spec(feature_name.replace('-', '_')) is not None
 
 
 def platform() -> str:

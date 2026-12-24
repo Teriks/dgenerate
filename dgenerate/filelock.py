@@ -41,7 +41,7 @@ def suffix_path_maker(filenames: str | collections.abc.Iterable[str], suffix: st
 
     :param filenames: Original filename, or a list of filenames
     :param suffix: Suffix to append if needed, a trailing number will be appended
-    :return:
+    :return: a pathmaker callback for :py:func:`.touch_avoid_duplicate`
     """
 
     if isinstance(filenames, str):
@@ -80,14 +80,14 @@ def touch_avoid_duplicate(directory: str,
 
     :param path_maker: Callback that generates paths until a non-existent path is found,
         first argument is the base filename and the second is attempt number. On the first attempt
-        to create the files both arguments will be none, in which case the callback should return
+        to create the files both arguments will be ``None``, in which case the callback should return
         a single filename or iterable of filenames to touch with duplicate avoidance. Calls to the callback
         thereafter will have non None values for both arguments and the callback should take the passed
         base filename and apply a suffix using the attempt number.
 
     :param lock_name: Name of the lock file to be used as a mutex
 
-    :return: Unique path that has been touched (created but empty), or a tuple of paths
+    :return: Unique path that has been touched (created but empty), or a list of paths
         if the path maker requested duplicate checks on multiple files
     """
     with temp_file_lock(os.path.join(directory, lock_name)):

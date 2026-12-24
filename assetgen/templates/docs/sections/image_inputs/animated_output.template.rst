@@ -16,8 +16,8 @@ and no intermediate frames, though using this option with ``--animation-format f
 is considered an error.
 
 If the animation is not 1:1 aspect ratio, the width will be fixed to the width of the
-requested output size, and the height calculated to match the aspect ratio of the animation.
-Unless ``--no-aspect`` or the ``--image-seeds`` keyword argument ``aspect=false`` are specified,
+requested output size, and the height calculated to match the aspect ratio of the animation,
+unless ``--no-aspect`` or the ``--image-seeds`` keyword argument ``aspect=false`` are specified,
 in which case the video will be resized to the requested dimension exactly.
 
 If you do not set an output size, the size of the input animation will be used.
@@ -53,12 +53,12 @@ And also: `Specifying T2I Adapters`_
 As well as the information about ``--image-seeds`` from dgenerate's ``--help``
 output.
 
-IP Adapter images can also be animated inputs see: `Specifying IP Adapters`_
+IP Adapter images can also be animated inputs, see: `Specifying IP Adapters`_
 
 In general, every image component of an ``--image-seeds`` specification may be an
 animated file, animated files may be mixed with static images. The animated input with the
 shortest length determines the number of output frames, and any static image components
 are duplicated over that amount of frames.
 
-``--model-type ltx2`` and ``ltx-video`` write a whole clip in one generation step.
+Video model types such as ``--model-type ltx2`` and ``wan`` write a whole clip in one generation step.
 See :ref:`video-generation`.

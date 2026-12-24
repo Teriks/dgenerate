@@ -39,6 +39,7 @@ from ultralytics.models.sam.build import sam_model_map as _sam_model_map_u
 
 import dgenerate.hfhub as _hfhub
 import dgenerate.imageprocessors.constants as _constants
+import dgenerate.imageprocessors.util as _util
 import dgenerate.messages as _messages
 import dgenerate.textprocessing as _textprocessing
 import dgenerate.types as _types
@@ -166,11 +167,10 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
             # class names
             class-filter=[0, "hand"]
 
-        The "index-filter" argument is a list values or a single value that indicates
+        The "index-filter" argument is a list of values or a single value that indicates
         what YOLO detection indices to keep, the index values start at zero. Detections are
-        sorted by their top left bounding box coordinate from left to right, top to bottom,
-        by (confidence descending). The order of detections in the image is identical to
-        the reading order of words on a page (english). Processing will only be
+        sorted by the top left corner of their bounding box, first from left to right, then
+        from top to bottom, then by confidence (descending). Processing will only be
         performed on the specified detection indices, if no indices are specified, then
         processing will be performed on all detections.
 
@@ -229,7 +229,7 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
     }
 
     FILE_ARGS = {
-        'yolo-model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.cpkt', '*.bin'])]},
+        'yolo-model': {'mode': 'in', 'filetypes': [('Models', ['*.safetensors', '*.pt', '*.pth', '*.ckpt', '*.bin'])]},
     }
 
     @staticmethod
@@ -322,21 +322,12 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
         self._confidence = confidence
         self._detector_padding = detector_padding
 
-        # Process class filter
-        self._class_filter = None
-        if class_filter is not None:
-            if isinstance(class_filter, (int, str)):
-                self._class_filter = {class_filter}
-            else:
-                self._class_filter = set(class_filter)
-
-        # Process index filter
-        self._index_filter = None
-        if index_filter is not None:
-            if isinstance(index_filter, int):
-                self._index_filter = {index_filter}
-            else:
-                self._index_filter = set(index_filter)
+        # Parse detection filters
+        self._class_filter, self._index_filter = _util.yolo_filters_parse(
+            class_filter,
+            index_filter,
+            self.argument_error
+        )
 
         # Store SAM model parameters
         if not sam_asset.endswith('.pt'):
@@ -605,13 +596,13 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
                         filtered_indices.append(i)
                 sorted_indices = filtered_indices
 
+            # The index a detection has for "index-filter" and in its label,
+            # the filters below must not renumber it
+            detection_indices = {i: idx for idx, i in enumerate(sorted_indices)}
+
             # Filter by index if index filter is set
             if self._index_filter:
-                filtered_indices = []
-                for idx, i in enumerate(sorted_indices):
-                    if idx in self._index_filter:  # Use idx (position after sorting) not i (original index)
-                        filtered_indices.append(i)
-                sorted_indices = filtered_indices
+                sorted_indices = [i for i in sorted_indices if detection_indices[i] in self._index_filter]
 
             # Filter out very small boxes (likely noise)
             original_count = len(sorted_indices)
@@ -762,7 +753,7 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
                     yolo_idx = sorted_indices[prompt_idx]
                     confidence = confidences[yolo_idx]
                     class_name = class_names[prompt_idx]
-                    label = f"{prompt_idx}: {class_name} ({confidence:.2f})"
+                    label = f"{detection_indices[yolo_idx]}: {class_name} ({confidence:.2f})"
                 else:
                     label = f"{prompt_idx}: detection"
                 

@@ -95,7 +95,7 @@ def expand_escape_code(code: str) -> str:
     """
     Expand a single escape code character.
 
-    For example: ``expand_escape_code('n')`` will return ``'\n'``.
+    For example: ``expand_escape_code('n')`` will return ``'\\n'``.
 
     :param code: The escape character code.
     :return: Expanded character.
@@ -173,7 +173,7 @@ def tokenized_split(string: str,
     splitting within single or double-quoted strings. Empty fields may be used.
     ``separator`` may be more than one character.
 
-    Quotes can be always be escaped with a backslash to avoid the creation of a
+    Quotes can always be escaped with a backslash to avoid the creation of a
     string type token. The backslash will remain in the output if ``escapes_in_unquoted``
     or ``escapes_in_quoted`` are ``False`` and the escape occurs in the relevant context.
 
@@ -221,14 +221,14 @@ def tokenized_split(string: str,
     :param text_expander: User post process text token expansion hook ``text_expander(text_token) -> str | list[str]``.
 
         should return a list of new tokens (indicates globbing) or a single token string (indicates no globbing).
-    :param remove_stray_separators: Remove consecutive seperator characters with no inner content at the end of the string?
+    :param remove_stray_separators: Remove consecutive separator characters with no inner content at the end of the string?
         In effect, do not create entries for empty separators at the end of a string.
-    :param escapable_separator: The seperator character may be escaped with a backslash where it would otherwise cause a split?
+    :param escapable_separator: The separator character may be escaped with a backslash where it would otherwise cause a split?
 
     :param allow_unterminated_strings: Allows the lex to end on an unterminated string without a syntax error being produced.
-        It is necessary to perform lookahead N to determine if a seperator is quoted by a string or not, this allows your input
+        It is necessary to perform lookahead N to determine if a separator is quoted by a string or not, this allows your input
         to end with an unterminated string and still split correctly, complete strings proceeding the unterminated string which
-        contain the seperator character will not be split on the seperator because the seperator is considered quoted in a string token.
+        contain the separator character will not be split on the separator because the separator is considered quoted in a string token.
 
     :param first_string_halts: The first completed string token halts lexing immediately, this is mainly used by the lexer internally
         for recursion in cases where a lookahead for string termination is required, but may be useful for some external parsing tasks.
@@ -768,11 +768,12 @@ def unquote(string: str,
 
     :param strict: Disallow intermixed tokens?
 
-    :param escapes_in_unquoted: Render escape sequences in strings that are unquoted?
-    :param escapes_in_quoted: Render escape sequences in strings that are quoted?
     :param single_quotes_raw: Never evaluate escape sequences in single-quoted strings?
-    :param double_quotes_raw: Never evaluate escape sequences in double-quoted strings? T
+    :param double_quotes_raw: Never evaluate escape sequences in double-quoted strings?
     :param string: the string
+
+    :raises UnquoteSyntaxError: on parsing errors
+
     :return: The un-quoted string
     """
     try:
@@ -807,6 +808,7 @@ def shell_expandvars(string: str) -> str:
     Unknown variables expand to an empty string.
 
     Supported formats:
+
     - Unix-style: $VAR or ${VAR}
     - Windows-style: %VAR%
 
@@ -883,13 +885,13 @@ def shell_parse(
     and is unique to dgenerate.
 
     Only stand-alone string arguments undergo POSIX like quote removal and escape
-    code evaluation. The characters: $, %, \\, ', and ", are always resolved in double-quote
+    code evaluation. The characters: $, %, \\, ', and ", are always resolved in single and double-quote
     strings when they are escaped with \\, meaning that the backslash used to escape them will
-    be removed. In single quoted strings they are not resolved, i.e. the backslash will remain
-    in the string. This process occurs only for string tokens surrounded by white space.
+    be removed. Environmental variables are not expanded in single quoted strings.
+    This process occurs only for string tokens surrounded by white space.
 
     Strings that are intermixed with other tokens, for example: plugin;argument="test"
-    are not processed at all, the intermixed tokens are lexed as into a single token
+    are not processed at all, the intermixed tokens are lexed into a single token
     with no quote removal or escape code expansion. This allows for internal
     parsing on complex arguments such as URI values to occur without the loss
     of quoting and escaping information. dgenerate URIs implement custom
@@ -901,7 +903,7 @@ def shell_parse(
         shell_parse('command *.png')
 
         # recursive glob
-        shell_parse('command dir/**/*.png')
+        shell_parse('command dir/**/*.png', glob_recursive=True)
 
         # home directory
         shell_parse('command ~')
@@ -934,7 +936,7 @@ def shell_parse(
     :param expand_vars: Expand unix style ``$`` and windows style ``%`` environmental variables?
     :param expand_glob: Expand ``*`` glob expressions including recursive globs?
     :param expand_vars_func: This function is used to expand shell variables in a string,
-        analogous to `os.path.expandvars`
+        analogous to ``os.path.expandvars``
     :param glob_hidden: Should globs include hidden directories?
     :param glob_recursive: Should globs be recursive?
     :return: shell arguments
@@ -1022,6 +1024,15 @@ def shell_parse(
 _concept_uri_parse_cache = dict()
 
 
+def _concept_uri_parse_key(args: dict[str, typing.Any]) -> str:
+    # The settings are used instead of the parser's id, since
+    # the id of a deleted parser can be reused by another one.
+    parser = args['self']
+    return repr((parser.concept_name, parser.delimiter, *(
+        sorted(value) if isinstance(value, set) else value
+        for value in (parser.known_args, parser.args_lists, parser.args_raw)), args['uri']))
+
+
 class ConceptUriParser:
     """
     Parser for dgenerate concept paths with arguments, IE: ``concept;arg1="a";arg2="b"``
@@ -1078,6 +1089,9 @@ class ConceptUriParser:
 
         :param concept_name: Concept name, used in error messages
         :param known_args: valid arguments for the parser, must be unique
+        :param args_lists: names of arguments that can accept a comma separated list, must be unique
+        :param args_raw: names of arguments that skip extended processing, must be unique
+        :param delimiter: URI argument delimiter
         """
 
         check = set()
@@ -1095,7 +1109,7 @@ class ConceptUriParser:
                 check.add(arg)
             self.args_lists = check
         else:
-            self.args_lists = None
+            self.args_lists = args_lists or None
 
         if args_raw is not None and not isinstance(args_raw, bool):
             check = set()
@@ -1105,7 +1119,7 @@ class ConceptUriParser:
                 check.add(arg)
             self.args_raw = check
         else:
-            self.args_raw = None
+            self.args_raw = args_raw or None
 
         self.concept_name = concept_name
         self.delimiter = delimiter
@@ -1119,7 +1133,7 @@ class ConceptUriParser:
         :raise ConceptUriParseError: on parsing errors
         :raise ValueError: if uri is ``None``
 
-        :return: :py:class:`.ConceptPath`
+        :return: :py:class:`.ConceptUri`
         """
         val = self._parse(uri).copy()
 
@@ -1128,7 +1142,7 @@ class ConceptUriParser:
 
         return val
 
-    @_memoize.memoize(cache=_concept_uri_parse_cache)
+    @_memoize.memoize(cache=_concept_uri_parse_cache, hasher=_concept_uri_parse_key)
     def _parse(self, uri: _types.Uri) -> ConceptUri:
 
         args = dict()
@@ -1410,7 +1424,7 @@ def wrap_paragraphs(text: str,
     The ``NOWRAP!`` directive line will not exist in the output text.
 
     :param text: Text containing paragraphs
-    :param width: Wrap with in characters
+    :param width: Wrap width in characters
     :param break_long_words: break on long words? default ``False``
     :param break_on_hyphens: break on hyphens? default ``False``
     :param clean_lines: Right strip lines?
@@ -1458,7 +1472,7 @@ def wrap(text: str,
     """
     Wrap text.
 
-    :param text: The prompt text
+    :param text: The text to wrap
     :param width: The wrap width
     :param initial_indent: initial indent string
     :param subsequent_indent: subsequent indent string
@@ -1521,7 +1535,7 @@ def parse_version(string: str) -> _types.Version:
 
 def parse_dimensions(string):
     """
-    Parse a dimensions tuple from a string, integers seperated by the character 'x'
+    Parse a dimensions tuple from a string, integers separated by the character 'x'
 
     :param string: the string
 
@@ -1537,7 +1551,7 @@ def parse_dimensions(string):
 
 def parse_image_size(string):
     """
-    Parse an image size tuple from a string, 2 integers seperated by the character 'x', or a single
+    Parse an image size tuple from a string, 2 integers separated by the character 'x', or a single
     integer specifying both dimensions.
 
 
@@ -1575,16 +1589,17 @@ def parse_basic_mask_shape(string: str) -> BasicMaskShape:
     """
     Parse a basic mask shape from a string.
 
-    ``r`` -> ``RECTANGLE``
-    ``rect`` -> ``RECTANGLE``
-    ``rectangle`` -> ``RECTANGLE``
-    ``c`` -> ``ELLIPSE``
-    ``circle`` -> ``ELLIPSE``
-    ``ellipse`` -> ``ELLIPSE``
+    * ``r`` -> ``RECTANGLE``
+    * ``rect`` -> ``RECTANGLE``
+    * ``rectangle`` -> ``RECTANGLE``
+    * ``c`` -> ``ELLIPSE``
+    * ``circle`` -> ``ELLIPSE``
+    * ``ellipse`` -> ``ELLIPSE``
 
 
     :param string: mask shape
-    :return: :py:enum:`BasicMaskShape`
+    :raises ValueError: if the mask shape is unknown
+    :return: :py:class:`BasicMaskShape`
     """
     l_string = string.lower()
 
@@ -1645,7 +1660,7 @@ def parse_timedelta(string: str | None) -> datetime.timedelta:
 
     .. code-block:: python
 
-        parse_time_delta('days=1; seconds=30')
+        parse_timedelta('days=1; seconds=30')
 
     :raise TimeDeltaParseError: on parse errors
 
@@ -1842,8 +1857,7 @@ def format_image_seed_uri(seed_images: str | collections.abc.Iterable[str] | Non
     Formats a ``--image-seeds`` URI to its shortest possible string form.
 
     :raise ValueError: if ``mask_images`` is specified without ``seed_images`` or ``control_images``.
-                       if ``frame_start`` or ``frame_end`` are negative values.
-                       if ``frame_start`` is greater than ``frame_end``.
+                       if ``resize`` is not a valid size.
                        if ``adapter_images`` are used with ``floyd_image``.
                        if ``latents`` are used with ``floyd_image``.
                        if both ``control_images`` and ``floyd_image`` are specified.
@@ -1871,7 +1885,7 @@ def format_image_seed_uri(seed_images: str | collections.abc.Iterable[str] | Non
     :param latents: Raw latent tensor path(s) (.pt, .pth, .safetensors files)
     :param audio_latents: One MiniMax-H3 audio-noise tensor, written as ``audio-latents=``
     :param floyd_image: Path to a Floyd image
-    :param resize: Optional resize dimension (WxH string)
+    :param resize: Optional resize dimension (WxH string or ``(width, height)`` tuple)
     :param align: Pixel alignment, written as ``align=`` when set
     :param aspect: Preserve aspect ratio?
     :param frame_start: Optional frame start index
@@ -1886,7 +1900,8 @@ def format_image_seed_uri(seed_images: str | collections.abc.Iterable[str] | Non
         condition weight. On img2img it overrides ``--image-seed-strengths`` for
         that seed. It does not apply to ``last-frame=``.
     :param ltx_extra_conditions: Further LTX conditions, each ``(image, ltx_index)`` or
-        ``(image, ltx_index, ltx_strength)``. Joined to the primary URI with `` ++ ``.
+        ``(image, ltx_index, ltx_strength)``. Joined to the primary URI with
+        ``++``, with a space on each side.
     :return: The generated ``--image-seeds`` URI string
     """
 

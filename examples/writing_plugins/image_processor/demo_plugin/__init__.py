@@ -43,13 +43,13 @@ class FooBarImageProcessor(dgenerate.imageprocessors.ImageProcessor):
     # The type hint typing.Optional[...] is supported to indicate that an argument is optional,
     # when a value is passed to an optional argument that value will be validated against the
     # specified optional type, if you do not provide a default None value in the constructor
-    # (which you should), dgenerate will pass None for you. The type hints (list, dict, set) are
+    # (which you should), dgenerate will pass None for you. The type hints (list, dict, set)
     # are supported as type hints, and they will be parsed into their respective types when
     # defined in the URI with their python literal syntax, this is also supported for optionals
 
     # The type hint typing.Union[...] may also be used with multiple types present
 
-    # You can also | operator to declare union type hints
+    # You can also use the | operator to declare union type hints
     def __init__(self,
                  my_argument: str,
                  my_argument_2: bool = False,

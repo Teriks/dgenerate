@@ -61,7 +61,7 @@ def get_tiled_scale_steps(width: int, height: int, tile_x: int, tile_y: int, ove
     Determine the number of progress tile steps required.
 
     :param width: image width
-    :param height: image width
+    :param height: image height
     :param tile_x: tile size x
     :param tile_y: tile size y
     :param overlap: tile overlap

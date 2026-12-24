@@ -39,7 +39,7 @@ import dgenerate.memory as _memory
 _Attention = typing.List[typing.Tuple[str, float]]
 
 _reAttention = re.compile(
-    r'\\\\\(|\\\\\)|\\\\\[|\\\\\]|\\\\\\\\|\||\(|\[|:([+-]?[\.\d]+)\)|\)|\]|[^\[\\\(\)\[\]:]+|:'
+    r'\\\(|\\\)|\\\[|\\\]|\\\\|\\|\(|\[|:([+-]?[\.\d]+)\)|\)|\]|[^\\\(\)\[\]:]+|:'
 )
 
 _reBreak = re.compile(r'\s*\bBREAK\b\s*', re.M)
@@ -55,7 +55,8 @@ def _parse_sdwui_attention_from_prompt(text: str) -> _Attention:
 
     def multiply_range(start_position: int, multiplier: float) -> None:
         for p in range(start_position, len(res)):
-            res[p] = (res[p][0], res[p][1] * multiplier)
+            if res[p] != ('BREAK', -1):
+                res[p] = (res[p][0], res[p][1] * multiplier)
 
     match_iterator = _reAttention.finditer(text)
 
@@ -80,7 +81,8 @@ def _parse_sdwui_attention_from_prompt(text: str) -> _Attention:
             for i, part in enumerate(parts):
                 if i > 0:
                     res.append(('BREAK', -1))
-                res.append((part, 1.0))
+                if part:
+                    res.append((part, 1.0))
 
     for pos in round_brackets:
         multiply_range(pos, round_bracket_multiplier)
@@ -93,7 +95,7 @@ def _parse_sdwui_attention_from_prompt(text: str) -> _Attention:
 
     i = 0
     while i + 1 < len(res):
-        if res[i][1] == res[i + 1][1]:
+        if res[i][1] == res[i + 1][1] and res[i] != ('BREAK', -1):
             res[i] = (res[i][0] + res[i + 1][0], res[i][1])
             del res[i + 1]
         else:
@@ -102,17 +104,59 @@ def _parse_sdwui_attention_from_prompt(text: str) -> _Attention:
     return res
 
 
-def _attention_to_compel_prompt(attention: _Attention) -> str:
+def _format_compel_weight(weight: float) -> str:
+    # Compel numeric attention accepts non-negative floats. Keep four
+    # decimal places so [word] (1/1.1) and nested brackets stay accurate.
+    weight = max(0.0, weight)
+    formatted = f'{weight:.4f}'.rstrip('0').rstrip('.')
+    return formatted if '.' in formatted else f'{formatted}.0'
+
+
+def _escape_compel_text(text: str) -> str:
+    return text.replace('(', r'\(').replace(')', r'\)')
+
+
+def _chunk_to_compel(chunk: _Attention) -> str:
     tokens: typing.List[str] = []
-    for text, weight in attention:
-        weight = round(weight, 2)
-        if weight == 1.0:
-            tokens.append(text)
+    for idx, (text, weight) in enumerate(chunk):
+        if not text:
+            continue
+        escaped = _escape_compel_text(text)
+        if abs(weight - 1.0) < 1e-6:
+            tokens.append(escaped)
         else:
-            pad = '-' if weight < 1.0 else '+'
-            sign = pad * round(abs(weight - 1.0) / 0.1)
-            tokens.append(f'({text}){sign}')
+            formatted = _format_compel_weight(weight)
+            # Compel attaches a number to the closing parenthesis with no
+            # space; separate it from a following digit or dot.
+            suffix = ''
+            if idx + 1 < len(chunk):
+                next_text = chunk[idx + 1][0]
+                if next_text and (next_text[0].isdigit() or next_text[0] == '.'):
+                    suffix = ' '
+            tokens.append(f'({escaped}){formatted}{suffix}')
     return ''.join(tokens)
+
+
+def _attention_to_compel_prompt(attention: _Attention) -> str:
+    chunks: typing.List[_Attention] = [[]]
+    for text, weight in attention:
+        if text == 'BREAK' and weight == -1:
+            chunks.append([])
+        else:
+            chunks[-1].append((text, weight))
+
+    rendered = [_chunk_to_compel(c) for c in chunks]
+    if len(rendered) == 1:
+        return rendered[0]
+
+    non_empty = [c for c in rendered if c.strip()]
+    if len(non_empty) == 0:
+        return ''
+    if len(non_empty) == 1:
+        return non_empty[0]
+
+    quoted = ', '.join('"' + c.replace('"', r'\"') + '"' for c in non_empty)
+    return f'({quoted}).and()'
 
 
 def _translate_sdwui_to_compel(text: str) -> str:
@@ -122,8 +166,8 @@ def _translate_sdwui_to_compel(text: str) -> str:
 
 class CompelPromptWeighter(_promptweighter.PromptWeighter):
     """
-    Implements prompt weighting syntax for Stable Diffusion 1/2 and Stable Diffusion XL
-    using compel. The default syntax is "compel" which is analogous to the syntax
+    Implements prompt weighting syntax for Stable Diffusion 1/2, Stable Diffusion XL,
+    Stable Cascade, and Flux using compel. The default syntax is "compel" which is analogous to the syntax
     used by InvokeAI.
 
     Specifying the syntax "sdwui" will translate your prompt from Stable Diffusion Web UI
@@ -157,8 +201,8 @@ class CompelPromptWeighter(_promptweighter.PromptWeighter):
     implementation. However, --second-model-second-prompts is not supported and will be ignored
     with a warning message.
     
-    For Flux models, the main prompt is processed by the T5 text encoder, while the secondary prompt
-    (style prompt) is processed by the CLIP text encoder to generate pooled embeddings.
+    For Flux models, ``--prompts`` is processed by the CLIP text encoder and ``--second-prompts``
+    is processed by the T5 text encoder, matching diffusers and the ``sd-embed`` prompt weighter.
     """
 
     NAMES = ['compel']
@@ -392,13 +436,14 @@ class CompelPromptWeighter(_promptweighter.PromptWeighter):
             # Use the modern CompelForFlux wrapper
             compel_flux = _compel_c.CompelForFlux(pipeline, clip_skip=clip_skip)
             
-            # Generate embeddings using the convenience wrapper
-            # Handle secondary prompts (positive_2/negative_2) as style prompts
+            # CompelForFlux sends main_prompt to T5 (text_encoder_2) and
+            # style_prompt to CLIP (text_encoder). Diffusers and --second-prompts
+            # assign prompt to CLIP and prompt_2 to T5.
             result = compel_flux(
-                main_prompt=positive,
-                style_prompt=positive_2 if positive_2 else None,
-                negative_prompt=negative if supports_negative else None,
-                negative_style_prompt=negative_2 if (supports_negative and negative_2) else None
+                main_prompt=positive_2 if positive_2 else positive,
+                style_prompt=positive,
+                negative_prompt=(negative_2 if negative_2 else negative) if supports_negative else None,
+                negative_style_prompt=negative if supports_negative else None
             )
             
             pos_conditioning = result.embeds

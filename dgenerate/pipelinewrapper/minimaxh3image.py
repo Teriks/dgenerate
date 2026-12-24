@@ -240,7 +240,7 @@ def prepare_call(pipeline_args, user_args, prompt):
             'minimax-h3-image generates one image per call. Omit --batch-size, or pass 1.')
     if user_args.output_latents:
         raise _pipelines.UnsupportedPipelineConfigError(
-            'minimax-h3-image returns the decoded image. Omit --output-latents.')
+            'minimax-h3-image returns the decoded image. Do not use a tensor --image-format.')
     positive = prompt.positive if prompt.positive else ''
     if not positive.strip():
         raise _pipelines.UnsupportedPipelineConfigError(

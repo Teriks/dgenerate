@@ -4,7 +4,7 @@
 # LTX-2.5 full (dev) INT8 ConvRot transformer with an NVFP4 Gemma 4 text
 # encoder. The class is Gemma4UnifiedForConditionalGeneration. The encoder
 # file is already quantized. Do not set quantizer. NVFP4 matmuls need
-# Blackwell; other devices decode the weights for the matmul. The parent
+# Blackwell or MPS; other devices decode the weights for the matmul. The parent
 # repository still supplies the connectors.
 
 # The published scheduler only resamples the distilled 8-value table to

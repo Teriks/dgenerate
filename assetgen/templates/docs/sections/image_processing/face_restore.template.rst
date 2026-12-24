@@ -7,8 +7,9 @@ into the image. It requires the ``facexlib`` package (included in a normal
 dgenerate install).
 
 Restoration weights are Spandrel ``FaceSR`` models. GFPGAN (v1.2 through v1.4),
-CodeFormer (with the ``spandrel_extra_arches`` extra), and RestoreFormer are
-supported. Pass a local path or HTTP/HTTPS URL to the ``model`` argument.
+CodeFormer (through the ``spandrel_extra_arches`` package, also included in a
+normal dgenerate install), and RestoreFormer are supported. Pass a local path or
+HTTP/HTTPS URL to the ``model`` argument.
 
 Use ``face-restore`` in ``--post-processors`` or any ``--*-image-processors``
 option, or run it on files with ``--sub-command image-process`` or the

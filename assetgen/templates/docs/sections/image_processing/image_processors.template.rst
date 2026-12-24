@@ -6,7 +6,7 @@ through the use of the arguments ``--seed-image-processors``, ``--mask-image-pro
 ``--control-image-processors``, ``--last-frame-image-processors``, ``--reference-image-processors``,
 ``--adapter-image-processors``, ``--wan-pose-image-processors``, ``--wan-face-image-processors``,
 ``--wan-driving-image-processors``, and ``--wan-background-image-processors``. In addition, dgenerate's output can be post processed with the
-used of the ``--post-processors`` argument, which is useful for using the ``upscaler`` processor.
+use of the ``--post-processors`` argument, which is useful for using the ``upscaler`` processor.
 An important note about ``--post-processors`` is that post processing occurs before any image grid
 rendering is performed when ``--batch-grid-size`` is specified with a ``--batch-size`` greater than one,
 meaning that the output images are processed with your processor before being put into a grid.
@@ -38,7 +38,7 @@ in the `Writing Plugins`_ section.
 Image processor arguments
 -------------------------
 
-All processors posses the arguments: ``output-file`` and  ``output-overwrite``.
+All processors possess the arguments: ``output-file``, ``output-overwrite``, and ``auth-token``.
 
 The ``output-file`` argument can be used to write the processed image to a specific file, if multiple
 processing steps occur such as when rendering an animation or multiple generation steps, a numbered suffix
@@ -46,8 +46,11 @@ will be appended to this filename. Note that an output file will only be produce
 processor actually modifies an input image in some way. This can be useful for debugging an image that
 is being fed into diffusion or a ControlNet.
 
-The ``output-overwrite`` is a boolean argument can be used to tell the processor that you do not want numbered
-suffixes to be generated for ``output-file`` and to simply overwrite it.
+The ``output-overwrite`` argument is a boolean argument that can be used to tell the processor that you do not
+want numbered suffixes to be generated for ``output-file`` and to simply overwrite it.
+
+The ``auth-token`` argument is a Hugging Face token used when the processor downloads a model, it defaults
+to the value of ``--auth-token``.
 
 Some processors inherit the arguments: ``device``, and ``model-offload``.
 
@@ -105,13 +108,14 @@ Multiple controlnet images, and input image batching
 -----------------------------------------------------
 
 
-Each ``--*-image-processors`` option has a special additional syntax, which is used to
+The ``--*-image-processors`` options have a special additional syntax, which is used to
 describe which processor or processor chain is affecting which input image in an
-``--image-seeds`` specification.
+``--image-seeds`` specification. The exceptions are ``--last-frame-image-processors`` and the
+``--wan-*-image-processors`` options, which only accept one chain.
 
-For instance if you have multiple control guidance images, and multiple controlnets which are going
+For instance, if you have multiple control guidance images, and multiple controlnets which are going
 to use those images, or frames etc. and you want to process each guidance image with a separate
-processor OR processor chain. You can specify how each image is processed by delimiting the
+processor OR processor chain, you can specify how each image is processed by delimiting the
 processor specification groups with + (the plus symbol)
 
 Like this:
@@ -140,7 +144,7 @@ In the case that you would only like the second image affected:
 The plus symbol effectively creates a NULL processor as the first entry in the example above.
 
 When multiple guidance images are present, it is a syntax error to specify more processor chains
-than control guidance images.  Specifying less processor chains simply means that the trailing
+than control guidance images.  Specifying fewer processor chains simply means that the trailing
 guidance images will not be processed, you can avoid processing leading guidance images
 with the mechanism described above.
 

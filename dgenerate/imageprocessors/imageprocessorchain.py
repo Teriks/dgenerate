@@ -64,7 +64,7 @@ class ImageProcessorChain(_imageprocessor.ImageProcessor):
 
     def add_processor(self, image_processor: _imageprocessor.ImageProcessor):
         """
-        Add a imageprocessor implementation to the chain.
+        Add an image processor implementation to the chain.
 
         :param image_processor: :py:class:`dgenerate.imageprocessors.imageprocessor.ImageProcessor`
         """

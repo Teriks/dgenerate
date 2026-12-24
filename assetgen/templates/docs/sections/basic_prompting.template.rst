@@ -24,9 +24,9 @@ or ``horse wearing a saddle`` etc.
     --output-size 512x512
 
 
-A semicolon that belongs in the prompt text is written ``\\;``. The first
+A semicolon that belongs in the prompt text is written ``\;``. The first
 ``;`` that is not escaped starts the negative prompt. The dgenerate config
-shell, Bash, cmd, and PowerShell all leave ``\\;`` unchanged inside quotes,
+shell, Bash, cmd, and PowerShell all leave ``\;`` unchanged inside quotes,
 so the spelling is the same in each. The examples below produce the positive
 text ``a sign that says hello; world`` and the negative text ``blurry``.
 
@@ -58,7 +58,7 @@ In ``powershell``:
     dgenerate sd2-community/stable-diffusion-2-1 --prompts "a sign that says hello\; world; blurry"
 
 Quote the prompt in PowerShell. An unquoted ``;`` starts a new statement.
-Do not write ``\\\\;``. Bash removes one of those backslashes and PowerShell
+Do not write ``\\;``. Bash removes one of those backslashes and PowerShell
 does not, so the two shells would not agree.
 
 In a config template, ``quote_prompt(pos, neg)`` escapes the semicolons for you.

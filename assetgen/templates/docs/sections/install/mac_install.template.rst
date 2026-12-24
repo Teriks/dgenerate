@@ -5,7 +5,7 @@ MacOS on Apple Silicon (arm64) is experimentally supported.
 
 You can install using the MacOS installer provided with each release on the
 `Releases Page <https://github.com/Teriks/dgenerate/releases>`_. Running
-``dgenerate-network-installer`` with no arguments opens the window. The
+``dgenerate-installer-macos-@VERSION`` with no arguments opens the window. The
 command line is described under :ref:`network-installer`. You can also install
 manually with pipx, (or pip if you want) as described below.
 
@@ -18,8 +18,9 @@ dgenerate requires Python >=3.11.5, except 3.14.1, and older than 3.15.
 You can install on MacOS by first installing python from the universal ``pkg`` installer
 located at: https://www.python.org/downloads/release/python-31410/
 
-It is also possible to install Python using `homebrew <https://brew.sh/>`_, though tkinter will
-not be available meaning that you cannot run the Console UI.
+It is also possible to install Python using `homebrew <https://brew.sh/>`_, though tkinter is
+not included. The Console UI needs it, so also install the ``python-tk`` formula for the same
+Python version, for example ``brew install python-tk@3.14``.
 
 Once you have done so, you can install using ``pipx`` (recommended), or create a virtual
 environment in a directory of your choosing and install ``dgenerate`` into it.
@@ -27,7 +28,7 @@ environment in a directory of your choosing and install ``dgenerate`` into it.
 Do not specify any ``--extra-index-url`` to ``pip``, it is not necessary on MacOS.
 
 When using SDXL on MacOS with ``--dtype float16``, you might need to specify
-``--vae AutoencoderKL;model=madebyollin/sdxl-vae-fp16-fix`` if your images
+``--vae "AutoencoderKL;model=madebyollin/sdxl-vae-fp16-fix"`` if your images
 are rendering solid black.
 
 MacOS pipx install
@@ -53,6 +54,7 @@ global python site packages.
 
     # * ncnn
     # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
     #   DGENERATE_CONSOLE_UI_VULKAN=1 to use Vulkan. Needs MoltenVK / a Vulkan loader)
@@ -63,14 +65,14 @@ global python site packages.
 
     # or with extras
 
-    pipx install dgenerate[ncnn,xllamacpp,console_ui_vulkan]==@VERSION
+    pipx install "dgenerate[ncnn,xllamacpp,console_ui_vulkan]==@VERSION"
 
     # open a new terminal or logout & login
 
     # launch the Console UI to test the install.
     # tkinter will be available when you install
-    # python using the dmg from pythons official
-    # website
+    # python using the pkg installer from python's
+    # official website
 
     dgenerate --console
 
@@ -117,6 +119,7 @@ of your own creation.
 
     # * ncnn
     # * xllamacpp (used for the llama prompt upscaler plugin; the PyPI wheel is the Metal build on macOS)
+    # * bitsandbytes (the wheel needs macOS 14 or newer)
     # * console_ui_vulkan (optional. Metal is the macOS preview and does not
     #   need an extra. Set DGENERATE_CONSOLE_UI_METAL=0 and
     #   DGENERATE_CONSOLE_UI_VULKAN=1 to use Vulkan. Needs MoltenVK / a Vulkan loader)
@@ -127,12 +130,12 @@ of your own creation.
 
     # or with extras
 
-    pip3 install dgenerate[ncnn,xllamacpp,console_ui_vulkan]==@VERSION
+    pip3 install "dgenerate[ncnn,xllamacpp,console_ui_vulkan]==@VERSION"
 
     # launch the Console UI to test the install.
     # tkinter will be available when you install
-    # python using the dmg from pythons official
-    # website
+    # python using the pkg installer from python's
+    # official website
 
     dgenerate --console
 

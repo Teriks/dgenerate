@@ -2,7 +2,7 @@ Specifying a Stable Cascade Decoder
 ===================================
 
 When the main model is a Stable Cascade prior model and ``--model-type s-cascade`` is specified,
-you may specify a decoder model with ``--s-cascade-decoder``.
+you must specify a decoder model with ``--s-cascade-decoder``.
 
 The syntax (and URI arguments) for specifying the decoder model is identical to specifying an SDXL refiner
 model as mentioned above.

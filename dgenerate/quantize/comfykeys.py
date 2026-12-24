@@ -1843,7 +1843,8 @@ def mmproj_state(state: dict, config: dict | None = None) -> dict | None:
     ``None`` when the component has no vision tower. A 5D Qwen patch embedding
     is split into the two 4D tensors that loader stacks back together.
 
-    :raises QuantExportError: The vision MLP is not the Qwen2.5-VL gate/up/down layout.
+    :raises QuantExportError: The vision MLP uses ``fc1`` / ``fc2``, or the 5D patch
+        embedding does not have temporal size 2.
     """
     if any(_gemma4_tower_key(key) and ('vision_tower.' in key or 'audio_tower.' in key)
            for key in state):

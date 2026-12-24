@@ -67,11 +67,12 @@ _VIDEO_CORE_INDEX_NAMES = frozenset({
 
 def extra_weight_directories_from_index(index: dict | None) -> list[str]:
     """
-    Repo folders that belong on the LTX pipeline cache estimate besides
+    Repo folders that belong on the video pipeline cache estimate besides
     transformer, VAE, and text encoders.
 
     :param index: ``model_index.json`` dict, or ``None``
-    :return: folder names such as ``audio_vae`` and ``vocoder``
+    :return: folder names such as ``audio_vae`` and ``vocoder``. Those two are
+        returned when there is no index.
     """
     if not index:
         return list(_LTX_FALLBACK_EXTRA_DIRS)
@@ -228,9 +229,11 @@ def pipeline_for_mode(pipe, mode: str, family: str = 'ltx2'):
     quantized modules (SDNQ / bitsandbytes).
 
     :param pipe: cached video pipeline
-    :param mode: a pipeline mode such as ``ltx-image``, ``wan-i2v``,
+    :param mode: a pipeline mode such as ``ltx-image``, ``wan-image``,
         ``text-to-video``, or ``image-to-video``
-    :return: pipeline of the class for ``mode``
+    :param family: pipeline family of ``pipe``, such as ``ltx2`` or ``wan-t2v``
+    :return: pipeline of the class for ``mode``. This is ``pipe`` itself when it
+        already has that class, and always for Wan-Animate-2.
     """
     if family in _single_image_video.SINGLE_IMAGE_VIDEO_FAMILIES:
         cls = _single_image_video._single_image_video_pipeline_class(family, mode)

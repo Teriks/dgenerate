@@ -32,9 +32,9 @@ import dgenerate.spacycache as _spacycache
 
 class AttentionUpscaler(_promptupscaler.PromptUpscaler):
     """
-    Add random attention values to your prompt tokens.
+    Add a random attention value to a randomly chosen noun chunk in your prompt.
 
-    This is ment for use with --prompt-weighter plugins such as "sd-embed" or "compel"
+    This is meant for use with --prompt-weighter plugins such as "sd-embed" or "compel"
 
     The "part" argument indicates which parts of the prompt to act on,
     possible values are: "both", "positive", and "negative"
@@ -43,14 +43,14 @@ class AttentionUpscaler(_promptupscaler.PromptUpscaler):
     attention added. The default value is 0.1
 
     The "max" argument sets the maximum value for random
-    attention added. The Default value is 0.9
+    attention added. The default value is 0.9
 
     The "seed" argument can be used to specify a seed for
-    the random attenuation values that are added to your prompt.
+    the chosen noun chunk and the random attention value that is added to your prompt.
 
     The "lang" argument can be used to specify the prompt language,
     the default value is 'en' for english, this can be one of: 'en',
-    'de', 'fr', 'es', 'it', 'nl', 'pt', 'ru', 'zh'.
+    'de', 'fr', 'es', 'it', 'nl', 'pt'.
 
     The "syntax" argument specifies the token attention value syntax,
     this can be one of "sd-embed" (SD Web UI Syntax) or "compel"
@@ -63,17 +63,25 @@ class AttentionUpscaler(_promptupscaler.PromptUpscaler):
 
     OPTION_ARGS = {
         'part': ['both', 'positive', 'negative'],
-        'lang': ['en', 'de', 'fr', 'es', 'it', 'nl', 'pt', 'ru', 'zh'],
+        'lang': ['en', 'de', 'fr', 'es', 'it', 'nl', 'pt'],
         'syntax': ['sd-embed', 'compel']
     }
 
     # these are languages where noun chunking is supported
-    _langs = ['en', 'de', 'fr', 'es', 'it', 'nl', 'pt', 'ru', 'zh']
+    _langs = {
+        'en': 'en_core_web_sm',
+        'de': 'de_core_news_sm',
+        'fr': 'fr_core_news_sm',
+        'es': 'es_core_news_sm',
+        'it': 'it_core_news_sm',
+        'nl': 'nl_core_news_sm',
+        'pt': 'pt_core_news_sm',
+    }
 
     def __init__(self,
                  part: str = 'both',
-                 min: int = 0.1,
-                 max: int = 0.9,
+                 min: float = 0.1,
+                 max: float = 0.9,
                  seed: int | None = None,
                  lang: str = 'en',
                  syntax: str = 'sd-embed',
@@ -93,7 +101,8 @@ class AttentionUpscaler(_promptupscaler.PromptUpscaler):
         lang = lang.lower()
         if lang not in self._langs:
             raise self.argument_error(
-                f'Argument "lang" must be one of: {", ".join(self._langs)}')
+                f'Argument "lang" does not support noun chunking for "{lang}". '
+                f'Supported languages: {", ".join(self._langs)}')
 
         syntax = syntax.lower()
         if syntax not in {'sd-embed', 'compel'}:
@@ -110,7 +119,7 @@ class AttentionUpscaler(_promptupscaler.PromptUpscaler):
 
         try:
             self._nlp = _spacycache.load_spacy_model(
-                f"{lang.lower()}_core_web_sm", local_files_only=self.local_files_only
+                self._langs[lang], local_files_only=self.local_files_only
             )
         except _spacycache.SpacyModelNotFoundError as e:
             raise self.argument_error(f'Could not load spaCy model: {e}') from e
@@ -123,8 +132,8 @@ class AttentionUpscaler(_promptupscaler.PromptUpscaler):
         if not keywords:
             return prompt
 
-        keyword = random.choice(keywords)
         attention = round(self._rng.uniform(self._min, self._max), 2)
+        keyword = self._rng.choice(keywords)
 
         if self._syntax == 'sd-embed':
             return prompt.replace(str(keyword), f"({keyword}:{attention})")
@@ -150,7 +159,7 @@ class AttentionUpscaler(_promptupscaler.PromptUpscaler):
                 generated_neg_prompts = [None]
         except pyparsing.ParseException as e:
             raise _exceptions.PromptUpscalerProcessingError(
-                f'dynamicprompts prompt upscaler could '
+                f'attention prompt upscaler could '
                 f'not parse prompt: "{prompt}", reason: {e}') from e
 
         output = []

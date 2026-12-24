@@ -5,9 +5,9 @@
 
 # Somewhat like an image encoder used with IP Adapters
 
-# These images do not all need to be the same dimension, if you do not specify
-# --output-size, then the dimension of the first image will be used, it may be
-# force-ably aligned to 128 if it is not already aligned.
+# These images do not all need to be the same dimension, and they do not affect
+# the output size. If you do not specify --output-size, the Stable Cascade
+# default of 1024x1024 is used.
 
 
 \setp ziggy_style_images []
@@ -18,7 +18,7 @@
 {% endfor %}
 
 
-# join all the image paths together with +, and some space to create the
+# join all the image paths together with commas to create the
 # image group for --image-seeds
 
 \setp ziggy_style_images ', '.join(ziggy_style_images)

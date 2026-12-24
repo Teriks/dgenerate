@@ -1,7 +1,7 @@
 Prompt Upscaling
 ================
 
-Prompt upscaler plugins can preprocess your prompt text, and or expand the number of prompts used automatically
+Prompt upscaler plugins can preprocess your prompt text, and/or expand the number of prompts used automatically
 by the use of txt2txt LLMs or other methods.
 
 They can be specified globally with the ``--prompt-upscaler`` related arguments of dgenerate, or
@@ -63,28 +63,33 @@ The ``llama`` upscaler runs GGUF models through llama.cpp.
 
 The default model used is: `Phi-3 Mini Abliterated Q4 GGUF by failspy <https://huggingface.co/failspy/Phi-3-mini-128k-instruct-abliterated-v3-GGUF>`_
 
-``xllamacpp`` is used for the llama prompt upscaler plugin. The GPU and CPU wheels share one version, so the GPU
-index has to be ``--index-url`` or pip keeps the PyPI build (CPU on Linux and Windows,
-Metal on macOS). PyPI and the torch index stay on ``--extra-index-url``.
-The network installer selects the index for you.
+``xllamacpp`` is used for the llama prompt upscaler plugin. The extra installs the PyPI build (CPU on Linux and
+Windows, Metal on macOS). The GPU wheels have the same name and version on other indexes, and pip does not
+prefer them, so a second command replaces the wheel. The network installer does this for you.
 
 CUDA 13.2+:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 --extra-index-url https://download.pytorch.org/whl/cu132/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu132/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu132 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
 CUDA 12.8 through 12.9:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
 CUDA 13.0 through 13.1:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 --extra-index-url https://download.pytorch.org/whl/cu130/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu130/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/cu128 xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
 Linux ROCm 7.2:
 
@@ -92,11 +97,15 @@ Linux ROCm 7.2:
 
     pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/rocm-7.2.4 --extra-index-url https://download.pytorch.org/whl/rocm7.2/ --extra-index-url https://pypi.org/simple
 
-Older NVIDIA, Windows AMD, and Intel Arc:
+Older NVIDIA, Windows AMD, and Intel Arc use the Vulkan index. The torch index in the first command
+is for older NVIDIA. Replace it with ``https://download.pytorch.org/whl/xpu`` for Intel Arc. For Windows
+AMD, install dgenerate with the network installer, which also selects this wheel:
 
 .. code-block:: bash
 
-    pip install "dgenerate[xllamacpp]" --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan --extra-index-url https://download.pytorch.org/whl/cu126/ --extra-index-url https://pypi.org/simple
+    pip install "dgenerate[xllamacpp]" --extra-index-url https://download.pytorch.org/whl/cu126/
+
+    pip install --force-reinstall --no-deps --index-url https://xorbitsai.github.io/xllamacpp/whl/vulkan xllamacpp==@COMMAND_OUTPUT[{"command": "python -c \"import tomllib; print(tomllib.load(open('../../../../poetry/pyproject.toml', 'rb'))['tool']['poetry']['dependencies']['xllamacpp'])\"", "block": false}]
 
 
 .. code-block:: bash
@@ -114,10 +123,10 @@ Older NVIDIA, Windows AMD, and Intel Arc:
 The attention prompt upscaler
 -----------------------------
 
-The ``attention`` upscaler can locate noun chunks in your prompt text and add random ``sd-embed`` or ``compel``
-compatible attention values to your prompt.
+The ``attention`` upscaler locates the noun chunks in your prompt text, picks one at random, and gives it a
+random ``sd-embed`` or ``compel`` compatible attention value.
 
-This is supported for multiple languages, though, CLIP usually really only understands english.
+This is supported for multiple languages, but CLIP usually only understands english.
 
 .. code-block:: bash
 
@@ -140,8 +149,8 @@ The ``translate`` upscaler can use ``argostranslate`` or `Helsinki-NLP <https://
 All translation models require a one time download that is performed when the ``translate`` prompt upscaler is first invoked
 with specific ``input`` and ``output`` values.
 
-The translator upscaler defaults to translating your provided ``input`` language code to english, which is useful for CLIP
-based diffusion models which usually only understand english.
+The ``translate`` upscaler defaults to translating from the language given by ``input`` to english, which is useful for CLIP
+based diffusion models, which usually only understand english.
 
 This can be used to translate between any language supported by ``argostranslate`` or ``Helsinki-NLP``.
 
@@ -150,7 +159,7 @@ This can be used to translate between any language supported by ``argostranslate
 
     #!/usr/bin/env bash
 
-    # print out the documentation for the attention prompt upscaler
+    # print out the documentation for the translate prompt upscaler
 
     dgenerate --prompt-upscaler-help translate
 
@@ -171,15 +180,13 @@ Prompt upscaling with LLMs (transformers)
 
 Any LLM that is supported by ``transformers`` can be used to upscale prompts via the ``magicprompt`` prompt upscaler plugin.
 
-Here is an example using `Phi-3 Mini Abliterated by failspy <https://huggingface.co/failspy/Phi-3-mini-128k-instruct-abliterated-v3>`_
-
 The ``magicprompt`` plugin supports quantization with ``bitsandbytes`` and ``sdnq``.
 It also loads a GGUF: ``model`` may be the file or its URL, or a repository with
 ``weight-name`` set to the ``.gguf``. ``mmproj`` is the vision tower when that
-tower is a separate file, given as that file's path or URL. When the repository
-has no ``config.json``, the class is the text encoder dgenerate would load for
-that file: the architecture and the embedding shape pick it, for every text
-encoder dgenerate can load. The config is one dgenerate ships for that shape.
+tower is a separate file, given as that file's path or URL. The class is the text
+encoder dgenerate would load for that file: the architecture and the embedding
+shape pick it, for every text encoder dgenerate can load. The config is one
+dgenerate ships for that shape. A ``config.json`` in the repository is not read.
 The tokenizer is read from the vocabulary stored in the file when the
 repository does not include one. A tokenizer with a chat template receives
 ``system`` and ``preamble`` through that template, and thinking is left off
@@ -191,7 +198,10 @@ a repository that publishes only the GGUF:
 
 @EXAMPLE[@PROJECT_DIR/examples/prompt_upscaler/basic_llm/magicprompt-gguf-config.dgen]
 
-Quantization backend packages will be installed by dgenerate's packaging on platforms where they are supported.
+``sdnq`` is installed with dgenerate. ``bitsandbytes`` is installed by the ``bitsandbytes`` extra,
+for example ``pip install "dgenerate[bitsandbytes]"``.
+
+Here is an example using `Phi-3 Mini Abliterated by failspy <https://huggingface.co/failspy/Phi-3-mini-128k-instruct-abliterated-v3>`_
 
 @EXAMPLE[@PROJECT_DIR/examples/prompt_upscaler/basic_llm/magic-phi3-config.dgen]
 
@@ -241,7 +251,7 @@ with the photo in ``examples/media/dog-on-bench.png``:
 
 @EXAMPLE[@PROJECT_DIR/examples/prompt_upscaler/image_to_prompt/llama-config.dgen]
 
-``magicprompt`` loads a vision-language model through ``transformers`` instead of a GGUF projector.
+``magicprompt`` can load a vision-language model through ``transformers``, which does not need a separate projector file.
 With an image, ``max-length`` is the maximum number of new tokens. This example uses
 `heretic MiniCPM-V 4.6 <https://huggingface.co/heretic-org/MiniCPM-V-4.6-heretic>`_:
 
@@ -252,7 +262,7 @@ With an image, ``max-length`` is the maximum number of new tokens. This example 
 @EXAMPLE[@PROJECT_DIR/examples/prompt_upscaler/image_to_prompt/llama-variations-config.dgen]
 
 The description can be the positive prompt for a ControlNet Canny generation. This example
-asks `heretic MiniCPM-V 4.6 <https://huggingface.co/heretic-org/MiniCPM-V-4.6-heretic>`_ to
+asks `heretic MiniCPM-V 4.6 GGUF <https://huggingface.co/mradermacher/MiniCPM-V-4.6-heretic-GGUF>`_ to
 describe ``examples/media/horse2.jpeg``, keeps the written negative prompt, and uses a Canny
 edge map of that photo as the control image:
 
@@ -304,9 +314,9 @@ The options ``ignore_case`` / ``ignorecase``, ``multiline``, and ``dotall``` of 
 
 You may also optionally specify ``count``, which defaults to zero (meaning replace all).
 
-These arguments are passed straight into pythons ``re.sub`` method, for reference.
+These arguments are passed straight into python's ``re.sub`` function, for reference.
 
-The python function in ``cleanup.py``, would be defined as so:
+The python functions in ``cleanup.py`` would be defined like so:
 
 .. code-block:: python
 

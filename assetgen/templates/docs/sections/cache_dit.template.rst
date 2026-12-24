@@ -32,7 +32,7 @@ and offload support.
 
 ``--cache-dit`` enables Cache-DiT with its defaults. Use ``--cache-dit-config``
 to supply Cache-DiT's YAML configuration; that option also enables Cache-DiT.
-Cache-DiT cannot be combined with TeaCache, Spectrum, SADA, RAS, or DyPE.
+Cache-DiT cannot be combined with TeaCache, Spectrum, SADA, RAS, RegionE, or DyPE.
 The native ``cache_config``, ``calibrator_config``, ``parallelism_config``,
 ``quantize_config``, and ``attention_backend`` sections pass through Cache-DiT's
 config loader. Advanced per-block cache overrides can be supplied through the
@@ -58,15 +58,6 @@ example:
     cache_config:
       max_warmup_steps: 8
       residual_diff_threshold: 0.08
-    parallelism_config:
-      ulysses_size: 2
-      use_ray: true
-      attention_backend: native
-      ulysses_float8: true
-    quantize_config:
-      quant_type: float8_per_row
-      exclude_layers:
-        - embedder
     layerwise_offload:
       transformer:
         async_transfer: true
@@ -76,6 +67,24 @@ example:
         prefetch_limit: true
         max_copy_streams: 2
         max_inflight_prefetch_bytes: 4294967296
+
+Layerwise offload cannot be combined with Ray parallelism. A Ray configuration
+leaves ``layerwise_offload`` out:
+
+.. code-block:: yaml
+
+    cache_config:
+      max_warmup_steps: 8
+      residual_diff_threshold: 0.08
+    parallelism_config:
+      ulysses_size: 2
+      use_ray: true
+      attention_backend: native
+      ulysses_float8: true
+    quantize_config:
+      quant_type: float8_per_row
+      exclude_layers:
+        - embedder
 
 Callable extension points can use ``python:module:attribute`` references. For
 example, set ``parallelism_config.ray_transfer_fn`` or a component's

@@ -4,6 +4,8 @@ import unittest
 import torch
 
 import dgenerate.pipelinewrapper.denoise_range as denoise_range
+from dgenerate.pipelinewrapper import UnsupportedPipelineConfigError
+from dgenerate.pipelinewrapper.arguments import GenerationArguments
 from dgenerate.pipelinewrapper.enums import ModelType
 from dgenerate.pipelinewrapper.wrapper import PipelineWrapper
 
@@ -68,6 +70,60 @@ class TestFlowLatentsPacking(unittest.TestCase):
         result = wrapper._create_pipeline_result(output, output_type='latent')
         self.assertEqual(len(result.latents), 2)
         self.assertTrue(torch.allclose(result.latents[0], spatial[:1], atol=1e-6))
+
+    def test_hyimage_refiner_layout_roundtrip(self):
+        wrapper = PipelineWrapper.__new__(PipelineWrapper)
+        wrapper._model_type = ModelType.HYIMAGE_21_REFINER
+        wrapper._inference_height = 512
+        wrapper._inference_width = 768
+        # the VAE has half as many channels as the latents
+        wrapper._pipeline = types.SimpleNamespace(
+            latent_channels=64,
+            vae=types.SimpleNamespace(config=types.SimpleNamespace(latent_channels=32)))
+
+        pipeline_layout = torch.randn(2, 64, 1, 32, 48)
+        result = wrapper._create_pipeline_result(
+            types.SimpleNamespace(images=pipeline_layout), output_type='latent')
+
+        self.assertEqual([tuple(t.shape) for t in result.latents], [(1, 64, 32, 48)] * 2)
+        wrapper._validate_latent_channels(result.latents)
+        self.assertTrue(torch.equal(
+            wrapper._repack_input_latents(torch.cat(list(result.latents))), pipeline_layout))
+
+    def test_raw_latents_match_the_render_size(self):
+        # (model type, channels, VAE compression)
+        cases = (
+            (ModelType.QWEN_IMAGE_21, 64, 16),
+            (ModelType.HYIMAGE_21, 64, 32),
+            (ModelType.HYIMAGE_21_REFINER, 64, 16),
+            (ModelType.QWEN_IMAGE, 16, 8),
+        )
+        for model_type, channels, scale in cases:
+            with self.subTest(model_type=model_type):
+                wrapper = PipelineWrapper.__new__(PipelineWrapper)
+                wrapper._model_type = model_type
+                wrapper._device = 'cpu'
+                wrapper._pipeline = types.SimpleNamespace(
+                    vae_scale_factor=scale, dtype=torch.float32, vae=object())
+                arguments = GenerationArguments()
+                arguments.latents = [torch.randn(channels, 1024 // scale, 1536 // scale)]
+
+                self.assertEqual(
+                    wrapper.get_decoded_latents_size(arguments.latents[0]), (1536, 1024))
+                wrapper._process_raw_input_latents(arguments, {'width': 1536, 'height': 1024})
+                with self.assertRaises(UnsupportedPipelineConfigError):
+                    wrapper._process_raw_input_latents(arguments, {'width': 1024, 'height': 1024})
+
+    def test_latent_channels_from_z_dim(self):
+        for model_type, channels in ((ModelType.QWEN_IMAGE_21, 64), (ModelType.KREA2, 16)):
+            with self.subTest(model_type=model_type):
+                wrapper = PipelineWrapper.__new__(PipelineWrapper)
+                wrapper._model_type = model_type
+                wrapper._pipeline = types.SimpleNamespace(
+                    vae=types.SimpleNamespace(config=types.SimpleNamespace(z_dim=channels)))
+                wrapper._validate_latent_channels([torch.randn(channels, 8, 8)])
+                with self.assertRaises(UnsupportedPipelineConfigError):
+                    wrapper._validate_latent_channels([torch.randn(4, 8, 8)])
 
     def test_krea2_uses_flux_style_packing(self):
         from types import SimpleNamespace

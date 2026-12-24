@@ -24,12 +24,12 @@ Currently adetailer supports these model types:
     * ``--model-type qwen-image-edit``
 
 
-In effect, adetailer is supported by pipelines that have an inpaint class.
-DeepFloyd, full Flux.2, Flux.2 Klein KV, Z-Image Omni, Qwen-Image Layered,
-and Qwen edit-plus do not. Qwen guidance in the adetailer processor is true
+Full Flux.2, Flux.2 Klein KV, Z-Image Omni, Qwen-Image Layered, and Qwen
+edit-plus are not supported because they have no inpaint pipeline. DeepFloyd
+is not supported either. Qwen guidance in the adetailer processor is true
 CFG, the same value as ``--guidance-scales``. Flux.2 Klein has no negative
-prompt. A detection crop on these flow models is aligned to a multiple of 16
-before the inpaint call.
+prompt. With Flux.2 Klein, Z-Image, and Qwen-Image models, a detection crop is
+aligned to a multiple of 16 before the inpaint call.
 
 dgenerate's adetailer implementation can be used to very selectively detail specific detections, the
 implementation includes features that allow using different prompts and settings on different faces / hands in
@@ -40,7 +40,7 @@ Adetailer Image Processor
 -------------------------
 
 The adetailer image processor can only be executed after an image has been generated with a diffusion pipeline,
-as it reuses the last executed pipelines modules to inpaint an image.
+as it reuses the last executed pipeline's modules to inpaint an image.
 
 It does not necessarily have to be used with ``--post-processors`` as long as a diffusion based image operation
 has taken place prior with a supported ``--model-type`` value involved.
@@ -58,7 +58,7 @@ for usage information.
 
     # quick example showing the adetailer post processor
     # applying detailing to (hopefully) a single face
-    # in a generate image, using bingsu's original
+    # in a generated image, using bingsu's original
     # adetailer YOLO models
 
     # note that any YOLO model can be used for
@@ -92,9 +92,9 @@ for usage information.
 
 
 Processor arguments such as ``index-filter`` can be used to only include certain detections
-on a per-detector basis. The detections have a deterministic order based on position, that
-mimics the order of english words on a page, i.e. from left to right, top to bottom, sorted
-by the top left corner of the detection area.
+on a per-detector basis. The detections have a deterministic order based on the top left
+corner of the detection area, they are sorted first from left to right, then from top to
+bottom, then by confidence (descending).
 
 The processor can be chained together with another adetailer processor definition to
 inpaint multiple types of objects in an image, or different detection indices separately.
@@ -161,7 +161,7 @@ The secondary usage of adetailer with dgenerate is on arbitrary input images, th
 for editing existing images on disk or even the output of previous dgenerate invocations.
 
 You can also refine images with different models than the
-original generation, or with  different model types all together.
+original generation, or with different model types altogether.
 
 .. code-block:: jinja
 
@@ -197,7 +197,7 @@ original generation, or with  different model types all together.
 
     # we can for instance, use the combinatorial arguments of dgenerate
     # to make variations, and also run the SDXL refiner as a final step,
-    # where as with --post-processors, the SDXL refiner always runs before
+    # whereas with --post-processors, the SDXL refiner always runs before
     # adetailer
 
     # we can also choose any model type and model that we want to use with
@@ -227,8 +227,9 @@ original generation, or with  different model types all together.
     --prompts "image of emma watson; nsfw, blurry, disfigured"
 
 
-Almost all of the arguments of the ``adetailer`` image processor exist as URI arguments
-when specifying detectors with ``--adetailer-detectors`` including ``class-filter`` and ``index-filter``
+The detection, mask, and prompt arguments of the ``adetailer`` image processor also exist as URI arguments
+when specifying detectors with ``--adetailer-detectors``, including ``class-filter`` and ``index-filter``.
+The ``detector-device`` argument is named ``device`` in a detector URI.
 
 .. code-block:: jinja
 
@@ -277,7 +278,7 @@ The detection behavior mimics that of the ``adetailer`` image processor
 and adetailer pipeline mode.
 
 This processor also supports generating black and white masks from
-detections, in an identical way to the ``adetailer`` image processors
+detections, in an identical way to the ``adetailer`` image processor's
 internal inpaint mask generation, minus the gaussian blur and dilation
 steps, which can be applied using separate image processors and image
 processor chaining if desired.

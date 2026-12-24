@@ -4,8 +4,7 @@
 # Kandinsky 5 T2V Pro with the Q4_K_S GGUF transformer and ComfyUI's NVFP4
 # Qwen2.5-VL, the same file Qwen-Image uses. "+" keeps the CLIP encoder
 # from the repository. The file includes the vision tower. No mode and no
-# quantizer: the linears stay packed. The image checkpoints have no published
-# quantized transformer.
+# quantizer: the linears stay packed.
 
 kandinskylab/Kandinsky-5.0-T2V-Pro-sft-5s-Diffusers
 --model-type kandinsky5-video

@@ -5,7 +5,7 @@
 
 # The models used must be exactly the same model specification,
 # or dgenerate will throw a relevant error, the only URI arguments
-# that can vary are the "mode" and "scale" argument.
+# that can vary are "mode", "scale", "start", and "end".
 
 # The "start" and "end" argument can be used with the first specification.
 # Only the "start" and "end" values from the first specification are used

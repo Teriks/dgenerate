@@ -5,15 +5,16 @@ If you generate an image you like using a random seed, you can later reuse that 
 
 Updates to the backing model may affect determinism in the generation.
 
-Output images have a name format that starts with the seed, IE: ``s_(seed here)_ ...png``
+Output images have a name format that starts with the seed, IE: ``s_(seed here)_ ...png``. An
+``--output-prefix`` value or a ``--scheduler`` name is placed before the seed when you specify one.
 
 Reusing a seed has the effect of perfectly reproducing the image in the case that all
 other parameters are left alone, including the model version.
 
 You can output a configuration file for each image / animation produced that will reproduce it
-exactly using the option ``--output-configs``, that same information can be written to the
-metadata of generated PNG files using the option ``--output-metadata`` and can be read back
-with ImageMagick for example as so:
+exactly using the option ``--output-configs``. That same information can be written to the
+metadata of generated PNG files using the option ``--output-metadata``, and can be read back
+with ImageMagick, for example:
 
 .. code-block:: bash
 

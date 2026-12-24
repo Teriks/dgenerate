@@ -621,7 +621,7 @@ class InvalidModelFileError(Exception):
     """
     Raised when a file is loaded from disk that is an invalid diffusers model format.
 
-    This indicates that was a problem loading the primary diffusion model,
+    This indicates that there was a problem loading the primary diffusion model,
     This could also refer to an SDXL refiner model or Stable Cascade decoder
     model which are considered primary models.
     """
@@ -1374,7 +1374,7 @@ def estimate_pipeline_cache_footprint(
     """
     Estimate the CPU side cache memory use of a pipeline.
 
-    This does not include the UNet / Transformer, VAE, or Text Encoders
+    By default this does not include the UNet / Transformer, VAE, or Text Encoders
     as those have their own individual caches.
 
     :param model_path: huggingface slug, blob link, path to folder on disk, path to model file.
@@ -1390,7 +1390,7 @@ def estimate_pipeline_cache_footprint(
         Under most conditions these are loaded separately and put into
         a cache of their own.
     :param include_vae: Include VAE? Under most conditions this is
-        loaded separately and put into a cache its own.
+        loaded separately and put into a cache of its own.
     :param lora_uris: optional user specified ``--loras`` URIs that will be loaded on to the pipeline
     :param image_encoder_uri: optional user specified ``--image-encoder`` URI that will be loaded on to the pipeline
     :param ip_adapter_uris: optional user specified ``--ip-adapters`` URIs that will be loaded on to the pipeline
@@ -1782,10 +1782,12 @@ def enable_sequential_cpu_offload(pipeline: diffusers.DiffusionPipeline,
 def enable_model_cpu_offload(pipeline: diffusers.DiffusionPipeline,
                              device: torch.device | str = _torchutil.default_device()):
     """
-    Enable sequential model cpu offload on a torch pipeline, in a way dgenerate can keep track of.
+    Enable model cpu offload on a torch pipeline, in a way dgenerate can keep track of.
 
     :param pipeline: the pipeline
     :param device: the device
+
+    :raises ValueError: if the pipeline class does not define ``model_cpu_offload_seq``
     """
 
     if pipeline.model_cpu_offload_seq is None:
@@ -2192,11 +2194,8 @@ def pipeline_to(pipeline, device: torch.device | str | None):
     """
     Move a diffusers pipeline to a device if possible, in a way that dgenerate can keep track of.
 
-    This calls methods associated with updating the cache statistics such as
-    :py:func:`dgenerate.pipelinewrapper.pipeline_off_cpu_update_cache_info` and
-    :py:func:`dgenerate.pipelinewrapper.pipeline_to_cpu_update_cache_info` for you,
-    as well as the associated cache update functions for the pipelines individual
-    components as needed.
+    This updates the cache statistics for the pipeline, and for the pipeline's
+    individual components, as needed.
 
     If ``device==None`` this is a no-op.
 
@@ -2432,7 +2431,7 @@ def call_pipeline(pipeline: diffusers.DiffusionPipeline,
 
     :raises dgenerate.OutOfMemoryError: if there is not enough memory on the specified device
 
-    :raises UnsupportedPipelineConfiguration:
+    :raises UnsupportedPipelineConfigError:
         If the pipeline is missing certain required modules, such as text encoders.
 
     :return: the result of calling the diffusers pipeline
@@ -2794,7 +2793,7 @@ class PipelineCreationResult:
             * ``scheduler``
 
 
-        If the module is not present or a recognized name, a :py:exc:`ValueError`
+        If the module is not present or not a recognized name, a :py:exc:`ValueError`
         will be thrown describing the module that is not part of the pipeline.
 
         :raise ValueError:
@@ -2889,7 +2888,7 @@ def create_pipeline(
         missing_submodules_ok: bool = False
 ) -> PipelineCreationResult:
     """
-    Create a :py:class:`diffusers.DiffusionPipeline` in dgenerate's in memory cacheing system.
+    Create a :py:class:`diffusers.DiffusionPipeline` in dgenerate's in memory caching system.
 
     :param model_type:  :py:class:`dgenerate.pipelinewrapper.ModelType` enum value
     :param model_path: huggingface slug, huggingface blob link, path to folder on disk, path to file on disk
@@ -2914,7 +2913,7 @@ def create_pipeline(
     :param textual_inversion_uris: Optional ``--textual-inversions`` URI strings for specifying Textual Inversion weights
     :param text_encoder_uris: Optional user specified ``--text-encoders`` URIs that will be loaded on to the
         pipeline in order. A uri value of ``+`` or ``None`` indicates use default, a string value of ``null``
-        indicates to explicitly not load any encoder all
+        indicates to explicitly not load any encoder at all
     :param controlnet_uris: Optional ``--control-nets`` URI strings for specifying ControlNet models
     :param control_lora_uris: Optional ``--control-loras`` URI strings. Flux.1, SDXL, and SD1.5 / SD2.
     :param control_lora_fuse_scale: Optional ``--control-lora-fuse-scale``. The default is 1.0.
@@ -2931,13 +2930,13 @@ def create_pipeline(
     :param quantizer_uri: Optional ``--quantizer`` URI value
     :param quantizer_map: Collection of pipeline submodule names to which quantization should be applied when
         ``quantizer_uri`` is provided. Valid values are ``unet``, ``transformer``, ``text_encoder``,
-        ``text_encoder_2``, ``text_encoder_3``, ``controlnet``, and ``connectors``. If ``None``, the UNet
+        ``text_encoder_2``, ``text_encoder_3``, ``controlnet``, ``connectors``, and ``transformer_ref``. If ``None``, the UNet
         or transformer and every text encoder are quantized. ControlNet stays full precision unless named here.
     :param pag: Use perturbed attention guidance?
     :param safety_checker: Safety checker enabled? default is ``False``
     :param original_config: Optional original training config .yaml file path when loading a single file checkpoint.
     :param auth_token: Optional huggingface API token for accessing repositories that are restricted to your account
-    :param device: Optional ``--device`` string, defaults to "cuda"
+    :param device: Optional ``--device`` string, defaults to :py:func:`dgenerate.torchutil.default_device`
     :param extra_modules: Extra module arguments to pass directly into
         :py:meth:`diffusers.DiffusionPipeline.from_single_file` or :py:meth:`diffusers.DiffusionPipeline.from_pretrained`
     :param model_cpu_offload: This pipeline has model_cpu_offloading enabled?
@@ -2956,7 +2955,7 @@ def create_pipeline(
     :raises InvalidSchedulerNameError:
     :raises UnsupportedPipelineConfigError:
     :raises dgenerate.ModelNotFoundError:
-    :raises dgenerate.ConfigNotFoundError:
+    :raises dgenerate.exceptions.ConfigNotFoundError:
     :raises dgenerate.NonHFModelDownloadError:
     :raises dgenerate.NonHFConfigDownloadError:
     :raises dgenerate.WebFileCacheOfflineModeException:
@@ -3028,12 +3027,14 @@ class PipelineFactory:
     def __call__(self) -> PipelineCreationResult:
         """
         :raises InvalidModelFileError:
-        :raises ModelNotFoundError:
         :raises InvalidModelUriError:
         :raises InvalidSchedulerNameError:
         :raises UnsupportedPipelineConfigError:
+        :raises dgenerate.ModelNotFoundError:
+        :raises dgenerate.exceptions.ConfigNotFoundError:
         :raises dgenerate.NonHFModelDownloadError:
         :raises dgenerate.NonHFConfigDownloadError:
+        :raises dgenerate.WebFileCacheOfflineModeException:
 
         :return: :py:class:`.PipelineCreationResult`
         """
@@ -3598,11 +3599,14 @@ def get_pipeline_class(
     :param ip_adapter_uris: Optional ``--ip-adapters`` URI strings for specifying IP Adapter weights
     :param textual_inversion_uris: Optional ``--textual-inversions`` URI strings for specifying Textual Inversion weights
     :param controlnet_uris: Optional ``--control-nets`` URI strings for specifying ControlNet models
+    :param control_lora_uris: Optional ``--control-loras`` URI strings. Flux.1, SDXL, and SD1.5 / SD2.
     :param t2i_adapter_uris: Optional ``--t2i-adapters`` URI strings for specifying T2IAdapter models
     :param pag: Use perturbed attention guidance?
     :param help_mode: Return the class even if it does not support the selected ``pipeline_type``
 
     :raises UnsupportedPipelineConfigError:
+
+    :return: the pipeline class
     """
 
     # PAG check
@@ -3700,7 +3704,7 @@ def get_pipeline_class(
                 'qwen-image-layered, qwen-image-21, krea2, kandinsky5-image, hydit, hyimage-21, '
                 'hyimage-21-refiner, ltx2, ltx-video, wan, wan-animate, '
                 'wan-animate-2, hyvideo-15, motif-video, kandinsky5-video, '
-                'kandinsky6-video, minimax-h3-video, and flux3.')
+                'kandinsky6-video, minimax-h3-video, minimax-h3-image, and flux3.')
 
     # Incompatible combinations
     if controlnet_uris and t2i_adapter_uris:
@@ -3839,6 +3843,13 @@ def get_pipeline_class(
                         'img2img mode and cannot work without --image-seeds.')
                 else:
                     pipeline_class = diffusers.IFSuperResolutionPipeline
+            elif _enums.model_type_is_ifs_img2img(model_type):
+                if not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        'Deep Floyd IF img2img super-resolution (IFS img2img) only works in '
+                        'img2img mode and cannot work without --image-seeds.')
+                else:
+                    pipeline_class = diffusers.IFImg2ImgSuperResolutionPipeline
             elif _enums.model_type_is_s_cascade(model_type):
                 pipeline_class = diffusers.StableCascadePriorPipeline
             elif _enums.model_type_is_s_cascade_decoder(model_type):
@@ -3851,14 +3862,14 @@ def get_pipeline_class(
                 else:
                     pipeline_class = diffusers.FluxPipeline
             elif _enums.model_type_is_sd3(model_type):
-                if pag:
-                    pipeline_class = diffusers.StableDiffusion3PAGPipeline
-                elif controlnet_uris:
+                if controlnet_uris:
                     if pag:
                         raise UnsupportedPipelineConfigError(
-                            'Stable Diffusion 3 does not support --pag with controlnets.')
+                            'Stable Diffusion 3 does not support --pag with --control-nets.')
 
                     pipeline_class = diffusers.StableDiffusion3ControlNetPipeline
+                elif pag:
+                    pipeline_class = diffusers.StableDiffusion3PAGPipeline
                 else:
                     pipeline_class = diffusers.StableDiffusion3Pipeline
             elif _enums.model_type_is_hydit(model_type):
@@ -4074,9 +4085,20 @@ def get_pipeline_class(
                 pipeline_class = diffusers.IFInpaintingPipeline
             elif _enums.model_type_is_ifs(model_type):
                 pipeline_class = diffusers.IFInpaintingSuperResolutionPipeline
+            elif _enums.model_type_is_ifs_img2img(model_type):
+                if not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        '--model-type ifs-img2img does not support inpainting, use --model-type ifs.')
+                else:
+                    pipeline_class = diffusers.IFImg2ImgSuperResolutionPipeline
             elif _enums.model_type_is_sd3(model_type):
                 if controlnet_uris:
-                    return diffusers.StableDiffusion3ControlNetInpaintingPipeline
+                    # The diffusers SD3 ControlNet inpaint pipeline has no
+                    # seed image or strength. Its control image is the image
+                    # being inpainted, so a guidance image cannot be used.
+                    raise UnsupportedPipelineConfigError(
+                        '--model-type sd3 does not support --control-nets in inpaint mode.'
+                    )
                 if pag:
                     raise UnsupportedPipelineConfigError(
                         '--model-type sd3 does not support --pag in inpaint mode.'
@@ -5622,14 +5644,15 @@ def get_converted_checkpoint_cache_dir():
     diffusers directory format on disk to function, this process is used to
     support quantization on single file checkpoints.
 
-    Or the value of the environmental variable ``DGENERATE_CACHE`` joined with ``diffusers_converted``.
+    ``~/.cache/dgenerate/diffusers_converted``, or the value of the environmental variable
+    ``DGENERATE_CACHE`` joined with ``diffusers_converted``.
 
     :return: string (directory path)
     """
     user_cache_path = os.environ.get('DGENERATE_CACHE')
 
     if user_cache_path is not None:
-        path = os.path.join(user_cache_path, 'web')
+        path = os.path.join(user_cache_path, 'diffusers_converted')
     else:
         path = os.path.expanduser(os.path.join('~', '.cache', 'dgenerate', 'diffusers_converted'))
 
@@ -5638,30 +5661,30 @@ def get_converted_checkpoint_cache_dir():
     return path
 
 
-_to_diffusers_cache_dir = get_converted_checkpoint_cache_dir()
+# One instance per database. The store's file lock is only re-entrant within
+# an instance, and callers nest it.
+@functools.lru_cache(maxsize=None)
+def _open_cache_store(db_path: str) -> _filecache.KeyValueStore:
+    return _filecache.KeyValueStore(db_path)
 
 
-# Component-specific caches for granular caching
-def _get_component_cache_store(component_name: str):
-    component_dir = os.path.join(_to_diffusers_cache_dir, component_name)
-    pathlib.Path(component_dir).mkdir(parents=True, exist_ok=True)
-    return _filecache.KeyValueStore(os.path.join(component_dir, 'cache.db'))
+# The cache directory is looked up on every use because init.dgen
+# can set DGENERATE_CACHE after this module is imported.
+
+def _get_component_cache_store(component_name: str) -> _filecache.KeyValueStore:
+    """Component-specific store for granular caching."""
+    return _open_cache_store(
+        os.path.join(get_converted_checkpoint_cache_dir(), component_name, 'cache.db'))
 
 
-_component_cache_stores = {
-    'text_encoder': _get_component_cache_store('text_encoder'),
-    'text_encoder_2': _get_component_cache_store('text_encoder_2'),
-    'text_encoder_3': _get_component_cache_store('text_encoder_3'),
-    'transformer': _get_component_cache_store('transformer'),
-    'unet': _get_component_cache_store('unet'),
-    'controlnet': _get_component_cache_store('controlnet'),
-}
-
-# Records LoRA-to-component relationships as individual SQLite key/value
-# entries. Older cache databases have no such records and remain readable via
-# the legacy component lookup below.
-_lora_component_cache_store = _filecache.KeyValueStore(
-    os.path.join(_to_diffusers_cache_dir, 'lora_components', 'cache.db'))
+def _get_lora_component_cache_store() -> _filecache.KeyValueStore:
+    """
+    Records LoRA-to-component relationships as individual SQLite key/value
+    entries. Older cache databases have no such records and remain readable via
+    the legacy component lookup.
+    """
+    return _open_cache_store(
+        os.path.join(get_converted_checkpoint_cache_dir(), 'lora_components', 'cache.db'))
 
 
 def _load_flux_control_and_style_loras(pipeline,
@@ -6374,12 +6397,12 @@ def _cache_components_granular(
             control_lora_uris=control_lora_uris,
             control_lora_fuse_scale=control_lora_fuse_scale)
         known_key = f'{lora_cache_identity}|complete'
-        known_value = _lora_component_cache_store.get(known_key)
+        known_value = _get_lora_component_cache_store().get(known_key)
         if known_value == '1':
             component_mapping_known = True
             components_to_cache = [
                 component for component in components_to_cache
-                if _lora_component_cache_store.get(
+                if _get_lora_component_cache_store().get(
                     f'{lora_cache_identity}|component|{component}') == '1']
 
     # Check which components are already cached
@@ -6392,7 +6415,7 @@ def _cache_components_granular(
             control_lora_fuse_scale=control_lora_fuse_scale
         )
 
-        cache_store = _component_cache_stores[component]
+        cache_store = _get_component_cache_store(component)
 
         with cache_store:
             cached_path = cache_store.get(cache_key)
@@ -6438,8 +6461,8 @@ def _cache_components_granular(
             manual_component_uris,
             control_lora_uris=control_lora_uris,
             control_lora_fuse_scale=control_lora_fuse_scale)
-        with _component_cache_stores['controlnet']:
-            cached_controlnet = _component_cache_stores['controlnet'].get(controlnet_key)
+        with _get_component_cache_store('controlnet'):
+            cached_controlnet = _get_component_cache_store('controlnet').get(controlnet_key)
         if cached_controlnet and os.path.exists(cached_controlnet):
             cached_component_paths['controlnet'] = cached_controlnet
             _messages.debug_log(f'Using cached controlnet from: {cached_controlnet}')
@@ -6525,7 +6548,7 @@ def _cache_components_granular(
             continue
 
         # Get the cache store for the component
-        cache_store = _component_cache_stores[component]
+        cache_store = _get_component_cache_store(component)
 
         # Generate cache key and path
         cache_key = _get_component_cache_key(
@@ -6537,7 +6560,7 @@ def _cache_components_granular(
         )
 
         # Generate cache path with component/uuid structure
-        component_dir = os.path.join(_to_diffusers_cache_dir, component)
+        component_dir = os.path.join(get_converted_checkpoint_cache_dir(), component)
         pathlib.Path(component_dir).mkdir(parents=True, exist_ok=True)
 
         with cache_store:
@@ -6575,9 +6598,9 @@ def _cache_components_granular(
             manual_component_uris,
             control_lora_uris=control_lora_uris,
             control_lora_fuse_scale=control_lora_fuse_scale)
-        component_dir = os.path.join(_to_diffusers_cache_dir, 'controlnet')
+        component_dir = os.path.join(get_converted_checkpoint_cache_dir(), 'controlnet')
         pathlib.Path(component_dir).mkdir(parents=True, exist_ok=True)
-        cache_store = _component_cache_stores['controlnet']
+        cache_store = _get_component_cache_store('controlnet')
         with cache_store:
             cache_uuid = hashlib.sha256(controlnet_key.encode('utf-8')).hexdigest()
             cache_path = os.path.join(component_dir, cache_uuid)
@@ -6593,11 +6616,11 @@ def _cache_components_granular(
         cached_component_paths['controlnet'] = cache_path
 
     if (lora_uris or control_lora_uris) and lora_cache_identity is not None:
-        with _lora_component_cache_store:
+        with _get_lora_component_cache_store():
             for component in affected_components:
-                _lora_component_cache_store[
+                _get_lora_component_cache_store()[
                     f'{lora_cache_identity}|component|{component}'] = '1'
-            _lora_component_cache_store[f'{lora_cache_identity}|complete'] = '1'
+            _get_lora_component_cache_store()[f'{lora_cache_identity}|complete'] = '1'
 
     return cached_component_paths, manual_quantizers
 

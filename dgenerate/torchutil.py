@@ -79,7 +79,7 @@ class InvalidDeviceOrdinalException(Exception):
 
 def default_device() -> str:
     """
-    Return a string representing the systems default accelerator device.
+    Return a string representing the system's default accelerator device.
 
     Possible Values:
 
@@ -124,13 +124,13 @@ def is_valid_device_string(device: str, raise_ordinal=False):
     """
     Is a device string valid? including the device ordinal specified?
 
-    Other than cuda, "mps" (MacOS metal performance shaders) and "xpu" (Intel) is experimentally supported.
+    Other than cuda, "mps" (MacOS metal performance shaders) and "xpu" (Intel) are experimentally supported.
 
     :param device: device string, such as ``cpu``, or ``cuda``, or ``cuda:N``, or ``xpu:N``
     :param raise_ordinal: Raise :py:exc:`.InvalidDeviceOrdinalException` if
         a specified CUDA or XPU device ordinal is found to not exist?
 
-    :raises InvalidDeviceOrdinalException: If ``raise_ordinal=True`` and a the
+    :raises InvalidDeviceOrdinalException: If ``raise_ordinal=True`` and the
         device ordinal specified in a CUDA or XPU device string does not exist.
 
     :return: ``True`` or ``False``
@@ -177,7 +177,7 @@ def invalid_device_message(device: torch.device | str, cap: bool = True) -> str:
     """
     Generate a standard invalid device message.
 
-    For example: ``Must be ...., unknown value: (given value)"``
+    For example: ``Must be ...., unknown value: (given value)``
 
     Or: ``CUDA device ordinal 2 is invalid, no such device exists.``
 
@@ -238,7 +238,7 @@ def devices_equal(device1: torch.device | str, device2: torch.device | str):
     return d1 == d2
 
 
-def estimate_module_memory_usage(module: torch.nn.Module) -> str:
+def estimate_module_memory_usage(module: torch.nn.Module) -> int:
     """
     Estimate the static memory use of a torch module.
 
