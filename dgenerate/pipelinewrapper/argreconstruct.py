@@ -299,6 +299,9 @@ def reconstruct_dgenerate_opts(
     if args.qwen_guidance_scale is not None:
         opts.append(('--qwen-guidance-scale', args.qwen_guidance_scale))
 
+    if args.flux_true_cfg_scale is not None:
+        opts.append(('--flux-true-cfg-scales', args.flux_true_cfg_scale))
+
     if args.qwen21_resolution is not None:
         opts.append(('--qwen21-resolution', args.qwen21_resolution))
 

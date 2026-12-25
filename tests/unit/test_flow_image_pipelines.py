@@ -670,6 +670,65 @@ class TestFlowImagePipelines(unittest.TestCase):
         q_kept.check()
         self.assertEqual(next(q_kept.iterate_diffusion_args()).qwen_guidance_scale, 3.5)
 
+        flux = _config(
+            model_path='black-forest-labs/FLUX.1-dev',
+            model_type=_pipelinewrapper.ModelType.FLUX,
+            flux_true_cfg_scales=[2.5, 3.5])
+        flux.check()
+        generated = list(flux.iterate_diffusion_args())
+        self.assertEqual([args.flux_true_cfg_scale for args in generated], [2.5, 3.5])
+        self.assertEqual(flux.calculate_generation_steps(), 2)
+
+        kontext = _config(
+            model_path='black-forest-labs/FLUX.1-Kontext-dev',
+            model_type=_pipelinewrapper.ModelType.FLUX_KONTEXT,
+            image_seeds=['examples/media/beach.jpg'],
+            flux_true_cfg_scales=[2.0])
+        kontext.check()
+        self.assertEqual(next(kontext.iterate_diffusion_args()).flux_true_cfg_scale, 2.0)
+
+        with self.assertRaises(_renderloopconfig.RenderLoopConfigError) as raised:
+            _config(
+                model_path='black-forest-labs/FLUX.1-Fill-dev',
+                model_type=_pipelinewrapper.ModelType.FLUX_FILL,
+                image_seeds=['examples/media/horse1.jpg;examples/media/horse1-mask.jpg'],
+                flux_true_cfg_scales=[2.5]).check()
+        self.assertIn('flux-true-cfg-scales', str(raised.exception).replace('_', '-'))
+
+        with self.assertRaises(_renderloopconfig.RenderLoopConfigError) as raised:
+            _config(
+                model_path='black-forest-labs/FLUX.2-dev',
+                model_type=flux2,
+                flux_true_cfg_scales=[2.5]).check()
+        self.assertIn('flux', str(raised.exception).lower())
+
+        with self.assertRaises(_renderloopconfig.RenderLoopConfigError) as raised:
+            _config(
+                model_path='black-forest-labs/FLUX.1-dev',
+                model_type=_pipelinewrapper.ModelType.FLUX,
+                control_lora_uris=['org/control-lora'],
+                image_seeds=['examples/media/beach.jpg'],
+                flux_true_cfg_scales=[2.5]).check()
+        self.assertIn('control', str(raised.exception).lower())
+
+        with self.assertRaises(_renderloopconfig.RenderLoopConfigError) as raised:
+            _config(
+                model_path='black-forest-labs/FLUX.1-dev',
+                model_type=_pipelinewrapper.ModelType.FLUX,
+                controlnet_uris=['org/control'],
+                image_seeds=['examples/media/beach.jpg;control=examples/media/earth.jpg'],
+                flux_true_cfg_scales=[2.5]).check()
+        self.assertIn('img2img', str(raised.exception).lower())
+
+        control_txt = _config(
+            model_path='black-forest-labs/FLUX.1-dev',
+            model_type=_pipelinewrapper.ModelType.FLUX,
+            controlnet_uris=['org/control'],
+            image_seeds=['examples/media/beach.jpg'],
+            flux_true_cfg_scales=[2.5])
+        control_txt.check()
+        self.assertEqual(next(control_txt.iterate_diffusion_args()).flux_true_cfg_scale, 2.5)
+
         qwen21 = _config(
             model_path='org/Qwen-Image-2.1',
             model_type=_pipelinewrapper.ModelType.QWEN_IMAGE_21,
@@ -910,6 +969,12 @@ class TestFlowImagePipelines(unittest.TestCase):
                 '--seeds', '1', '--prompts', 'a beach',
                 '--image-seeds', 'examples/media/beach.jpg',
             ],
+            [
+                '--model-type', 'flux', 'black-forest-labs/FLUX.1-dev',
+                '--flux-true-cfg-scales', '2.5',
+                '--inference-steps', '20', '--guidance-scales', '3.5',
+                '--seeds', '1', '--prompts', 'a horse; saddle',
+            ],
         )
         compared = (
             'model_type',
@@ -919,6 +984,7 @@ class TestFlowImagePipelines(unittest.TestCase):
             'z_image_cfg_normalization',
             'z_image_cfg_truncation',
             'qwen_guidance_scale',
+            'flux_true_cfg_scales',
             'qwen_layered_layers',
             'qwen_layered_resolution',
             'qwen_layered_cfg_normalize',

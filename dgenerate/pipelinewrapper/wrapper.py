@@ -3468,6 +3468,18 @@ class PipelineWrapper:
         else:
             pipeline_args['negative_prompt'] = prompt.negative if prompt.negative else None
             pipeline_args['negative_prompt_2'] = prompt_2.negative if prompt_2.negative else None
+            true_cfg = user_args.flux_true_cfg_scale
+            if (prompt.negative or prompt_2.negative) and (true_cfg is None or true_cfg <= 1):
+                _messages.warning(
+                    'Flux ignores a negative prompt unless --flux-true-cfg-scales '
+                    'is greater than 1.'
+                )
+
+        self._set_non_universal_pipeline_arg(
+            self._pipeline, pipeline_args, user_args,
+            'true_cfg_scale', 'flux_true_cfg_scale',
+            '--flux-true-cfg-scales', transform=float
+        )
 
         if user_args.max_sequence_length is not None:
             pipeline_args['max_sequence_length'] = user_args.max_sequence_length

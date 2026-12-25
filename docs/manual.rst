@@ -92,9 +92,9 @@ Help Output
                      [--prompt-upscaler-help [PROMPT_UPSCALER_NAMES ...]] [-p PROMPT [PROMPT ...]]
                      [-sp PROMPT [PROMPT ...]] [-tp PROMPT [PROMPT ...]] [-p2 PROMPT [PROMPT ...]]
                      [-sp2 PROMPT [PROMPT ...]] [-f2t FLOAT] [-f2l LAYERS] [-zcn] [-zct FLOAT] [-qgs FLOAT]
-                     [-qll INTEGER] [-qlr INTEGER] [-qln] [-qle] [-msl INTEGER] [-cs INTEGER [INTEGER ...]]
-                     [-se SEED [SEED ...] | -gse COUNT] [-sei] [-af FORMAT] [-if FORMAT] [-nf]
-                     [-fs FRAME_NUMBER] [-fe FRAME_NUMBER] [-is SEED [SEED ...]]
+                     [--flux-true-cfg-scales FLOAT [FLOAT ...]] [-qll INTEGER] [-qlr INTEGER] [-qln] [-qle]
+                     [-msl INTEGER] [-cs INTEGER [INTEGER ...]] [-se SEED [SEED ...] | -gse COUNT] [-sei]
+                     [-af FORMAT] [-if FORMAT] [-nf] [-fs FRAME_NUMBER] [-fe FRAME_NUMBER] [-is SEED [SEED ...]]
                      [-sip PROCESSOR_URI [PROCESSOR_URI ...]] [-mip PROCESSOR_URI [PROCESSOR_URI ...]]
                      [-cip PROCESSOR_URI [PROCESSOR_URI ...]] [-lfip PROCESSOR_URI [PROCESSOR_URI ...]]
                      [-rfip PROCESSOR_URI [PROCESSOR_URI ...]] [-aip PROCESSOR_URI [PROCESSOR_URI ...]]
@@ -2591,6 +2591,14 @@ Help Output
             Distilled guidance embedded in the Qwen-Image transformer. Omitting it leaves that guidance unset.
             --guidance-scales remains the true CFG scale.
             ---------------------------------------------
+      --flux-true-cfg-scales FLOAT [FLOAT ...]
+            One or more Flux.1 true classifier-free guidance scales. --guidance-scales stays the distilled
+            guidance scale. True CFG runs only when this value is greater than 1 and a negative prompt is
+            present. That extra pass roughly doubles the transformer work for each step. Omitting this leaves
+            the pipeline default of 1, which ignores a negative prompt. Supported for --model-type flux and
+            flux-kontext, including img2img and inpaint. Flux ControlNet text-to-image accepts it. Flux Fill,
+            Flux Control LoRA, and Flux ControlNet img2img or inpaint pipelines do not.
+            ---------------------------------------------------------------------------
       -qll, --qwen-layered-layers INTEGER
             How many layers Qwen-Image layered writes. Omitting it keeps 4. Only for --model-type
             qwen-image-layered.
@@ -4583,6 +4591,25 @@ In a config template, ``quote_prompt(pos, neg)`` escapes the semicolons for you.
 .. code-block:: jinja
 
     --prompts {{ quote_prompt('a sign that says hello; world', 'blurry; rain') }}
+
+Flux.1 text-to-image, img2img, inpaint, Kontext, and ControlNet text-to-image
+accept a negative prompt when ``--flux-true-cfg-scales`` is greater than 1.
+``--guidance-scales`` stays the distilled guidance scale. The extra
+unconditional pass roughly doubles the transformer work for each step.
+Omitting ``--flux-true-cfg-scales`` leaves the pipeline default of 1, which
+ignores a negative prompt. Flux Fill, Flux Control LoRA, and Flux ControlNet
+img2img or inpaint do not accept true CFG.
+
+.. code-block:: bash
+
+    #!/usr/bin/env bash
+
+    dgenerate black-forest-labs/FLUX.1-dev --model-type flux --dtype bfloat16 \
+    --prompts "an astronaut riding a horse; saddle" \
+    --flux-true-cfg-scales 2.5 \
+    --guidance-scales 3.5 \
+    --inference-steps 28 \
+    --output-size 1024
 
 ``read_text(file)`` reads a whole text file as UTF-8, which is the encoding
 config files and the shell use. The return value is the file's text:

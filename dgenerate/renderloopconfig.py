@@ -304,6 +304,12 @@ class RenderLoopConfig(_types.SetFromMixin):
     ``--qwen-guidance-scale``. Embedded Qwen-Image guidance.
     """
 
+    flux_true_cfg_scales: _types.OptionalFloats = None
+    """
+    ``--flux-true-cfg-scales``. Flux.1 true classifier-free guidance.
+    ``None`` leaves the pipeline default of 1, which ignores a negative prompt.
+    """
+
     qwen21_resolution: _types.OptionalInteger = None
     """
     ``--qwen21-resolution``. Target side length for Qwen-Image 2.1 output resolution inference.
@@ -4024,6 +4030,21 @@ class RenderLoopConfig(_types.SetFromMixin):
                         f'{a_namer("max_sequence_length")} must be greater than or equal '
                         f'to 1 and less than or equal to 512.'
                     )
+            if self.flux_true_cfg_scales:
+                if not (_pipelinewrapper.model_type_is_flux(self.model_type)
+                        or _pipelinewrapper.model_type_is_flux_kontext(self.model_type)):
+                    raise RenderLoopConfigError(
+                        f'{a_namer("flux_true_cfg_scales")} is only supported for '
+                        f'--model-type flux and flux-kontext.')
+                if self.control_lora_uris:
+                    raise RenderLoopConfigError(
+                        f'{a_namer("flux_true_cfg_scales")} cannot be used with '
+                        f'{a_namer("control_lora_uris")}. Flux Control LoRA pipelines '
+                        f'do not accept true CFG.')
+                for scale in self.flux_true_cfg_scales:
+                    if scale < 0:
+                        raise RenderLoopConfigError(
+                            f'{a_namer("flux_true_cfg_scales")} must be greater than or equal to 0.')
 
     def _check_prefixed_flow_options(self, a_namer: typing.Callable[[str], str]):
         """Reject a Flux.2, Z-Image, or Qwen option on the wrong model type."""
@@ -4306,6 +4327,16 @@ class RenderLoopConfig(_types.SetFromMixin):
                     pipeline_type = _pipelinewrapper.PipelineType.IMG2IMG
                 else:
                     pipeline_type = _pipelinewrapper.PipelineType.TXT2IMG
+
+                if (self.flux_true_cfg_scales
+                        and self.controlnet_uris
+                        and pipeline_type in (
+                            _pipelinewrapper.PipelineType.IMG2IMG,
+                            _pipelinewrapper.PipelineType.INPAINT)):
+                    raise RenderLoopConfigError(
+                        f'{a_namer("flux_true_cfg_scales")} cannot be used with '
+                        f'{a_namer("controlnet_uris")} in img2img or inpaint mode. '
+                        f'Flux ControlNet text-to-image accepts true CFG.')
 
                 # Check if a class can handle the operation
                 _pipelinewrapper.get_pipeline_class(
@@ -4989,6 +5020,7 @@ class RenderLoopConfig(_types.SetFromMixin):
             self.second_prompts,
             self.third_prompts,
             self.image_guidance_scales,
+            self.flux_true_cfg_scales,
             self.image_seeds,
             self.image_seed_strengths,
             self.sdxl_t2i_adapter_factors,
@@ -5298,6 +5330,9 @@ class RenderLoopConfig(_types.SetFromMixin):
                 qwen_guidance_scale=ov(
                     'qwen_guidance_scale',
                     [self.qwen_guidance_scale]),
+                flux_true_cfg_scale=ov(
+                    'flux_true_cfg_scale',
+                    self.flux_true_cfg_scales),
                 qwen21_resolution=ov(
                     'qwen21_resolution', [self.qwen21_resolution]),
                 qwen21_use_kv_cache=ov(

@@ -72,7 +72,9 @@ _SD_EMBED_WEIGHT = re.compile(
 _COMPEL_WEIGHT = re.compile(
     r'(?<!\w)\w+\+\+?(?!\w)|\([^()\n]+\)\s*(?:\+\+?|\d+(?:\.\d+)?)')
 _FLUX_NO_NEGATIVE = frozenset({
-    'flux', 'flux-fill', 'flux-kontext', 'flux2', 'flux2-klein-kv'})
+    'flux-fill', 'flux2', 'flux2-klein-kv'})
+_FLUX_TRUE_CFG_NEGATIVE = frozenset({
+    'flux', 'flux-kontext'})
 
 _MISSING_FILE = re.compile(r'(does not exist|not found|no such file|could not find)', re.IGNORECASE)
 
@@ -1151,6 +1153,17 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                                            f'Remove the ; and everything after it from --prompts.',
                             })
                             break
+                if mt in _FLUX_TRUE_CFG_NEGATIVE:
+                    has_negative = any(
+                        getattr(prompt, 'negative', None) for prompt in (config.prompts or []))
+                    scales = config.flux_true_cfg_scales or []
+                    if has_negative and not any(scale > 1 for scale in scales):
+                        errors.append({
+                            'line': line,
+                            'message': f'--model-type {mt} uses a negative prompt only with '
+                                       f'--flux-true-cfg-scales greater than 1. Add that option, '
+                                       f'or remove the ; and everything after it from --prompts.',
+                        })
                 if _is_inpaint_unet(model_path, inpaint_unets) or mt in _NEED_MASK_TYPES \
                         or 'inpaint' in model_path.lower():
                     if not _has_mask(config.image_seeds):

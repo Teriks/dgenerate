@@ -4933,6 +4933,24 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
 
     actions.append(
         parser.add_argument(
+            '--flux-true-cfg-scales', action='store', nargs='+',
+            default=None, metavar='FLOAT', type=_type_guidance_scale,
+            dest='flux_true_cfg_scales',
+            help="""One or more Flux.1 true classifier-free guidance scales.
+                    --guidance-scales stays the distilled guidance scale.
+                    True CFG runs only when this value is greater than 1 and a
+                    negative prompt is present. That extra pass roughly doubles
+                    the transformer work for each step. Omitting this leaves the
+                    pipeline default of 1, which ignores a negative prompt.
+                    Supported for --model-type flux and flux-kontext, including
+                    img2img and inpaint. Flux ControlNet text-to-image accepts it.
+                    Flux Fill, Flux Control LoRA, and Flux ControlNet img2img or
+                    inpaint pipelines do not."""
+        )
+    )
+
+    actions.append(
+        parser.add_argument(
             '-qll',
             '--qwen-layered-layers', action='store', metavar='INTEGER', default=None,
             type=_type_positive_int, dest='qwen_layered_layers',

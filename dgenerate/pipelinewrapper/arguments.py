@@ -356,6 +356,14 @@ class GenerationArguments(_types.SetFromMixin):
     Omitted leaves it unset. ``--guidance-scales`` remains true CFG.
     """
 
+    flux_true_cfg_scale: _types.OptionalFloat = None
+    """
+    Flux.1 true classifier-free guidance scale.
+    Omitted leaves the pipeline default of 1, which ignores a negative prompt.
+    True CFG runs only when this value is greater than 1 and a negative prompt
+    is present. ``--guidance-scales`` remains the distilled guidance scale.
+    """
+
     qwen21_resolution: _types.OptionalInteger = None
     """Target-side length used by Qwen-Image 2.1 to infer output dimensions."""
 
@@ -2204,6 +2212,7 @@ class GenerationArguments(_types.SetFromMixin):
              "Inference Steps:"),
             (self.guidance_scale if self.guidance_scale is not None else 'auto',
              "Guidance Scale:"),
+            (self.flux_true_cfg_scale, "Flux True CFG Scale:"),
             (self.scheduler_uri, "Scheduler:"),
             (self.second_model_scheduler_uri, "Second Model Scheduler:"),
             (self.seed, "Seed:"),

@@ -615,6 +615,9 @@ class RenderLoop:
         if diffusion_args.image_guidance_scale is not None:
             args += ['igs', diffusion_args.image_guidance_scale]
 
+        if diffusion_args.flux_true_cfg_scale is not None:
+            args += ['tcfg', diffusion_args.flux_true_cfg_scale]
+
         if diffusion_args.pag_scale is not None:
             args += ['ps', diffusion_args.pag_scale]
 

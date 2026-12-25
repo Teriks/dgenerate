@@ -191,8 +191,10 @@ like a sign that says 'OPEN'. (word:1.3) and word+ work only with --prompt-weigh
 Otherwise they are literal. A weighter with no (phrase:1.3) / ((phrase)) / word+ \
 does nothing. sd-embed is Automatic1111 / CivitAI syntax and the default, including \
 SD3. compel is InvokeAI word+ / word++. Use a weighter when the user emphasizes a \
-subject or pastes weighted syntax. Do not weight every quality word. Flux, \
-flux-fill, flux-kontext, flux2, and flux2-klein-kv take no ; negative prompt. \
+subject or pastes weighted syntax. Do not weight every quality word. Flux and \
+flux-kontext take a ; negative prompt only with --flux-true-cfg-scales greater \
+than 1. --guidance-scales stays the distilled guidance. flux-fill, flux2, and \
+flux2-klein-kv take no ; negative prompt. \
 flux3 distilled ignores a negative prompt. z-image, qwen-image, qwen-image-edit, \
 and qwen-image-layered accept one. --guidance-scales on qwen-image is true CFG. \
 --qwen-guidance-scale is the embedded guidance. Omit it to leave it unset. \
@@ -295,9 +297,11 @@ PROMPT_GUIDES = {
     'sd3': _SENTENCE_GUIDE,
     'if': _SENTENCE_GUIDE,
     'flux': ('Natural sentences: subject, appearance, action, setting, composition, lighting, '
-             'mood, style or camera. No negative prompt.'),
+             'mood, style or camera. A negative prompt is used only with '
+             '--flux-true-cfg-scales greater than 1.'),
     'flux-fill': 'Describe the whole image, including what fills the masked area. No negative prompt.',
-    'flux-kontext': _EDIT_GUIDE,
+    'flux-kontext': (_EDIT_GUIDE + ' A negative prompt is used only with '
+                     '--flux-true-cfg-scales greater than 1.'),
     'flux2': ('Natural sentences: subject, appearance, action, setting, composition, lighting, '
               'mood, style or camera. No negative prompt. Full Flux.2 and Klein text-to-image '
               'take --image-seeds as references, no mask and no strength. Klein inpaint takes an '
@@ -929,7 +933,9 @@ def first_draft_recipes(request: str, editor: str | None = None,
         lines.append('This request has no CivitAI link. Do not add CIVIT_AI_TOKEN.')
     if _FLUX_REQUEST.search(request):
         lines.append(
-            'This request uses Flux. --prompts is the description only: no ";", no negative prompt.')
+            'This request uses Flux. --prompts is the description only: no ";", no negative prompt. '
+            'Flux and flux-kontext can take a negative prompt only when the user asks for one '
+            'and --flux-true-cfg-scales is greater than 1.')
     if wants_prompt_weighting(request):
         if _COMPEL_REQUEST.search(request):
             lines += [

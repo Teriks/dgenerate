@@ -68,6 +68,25 @@ In a config template, ``quote_prompt(pos, neg)`` escapes the semicolons for you.
 
     --prompts {{ quote_prompt('a sign that says hello; world', 'blurry; rain') }}
 
+Flux.1 text-to-image, img2img, inpaint, Kontext, and ControlNet text-to-image
+accept a negative prompt when ``--flux-true-cfg-scales`` is greater than 1.
+``--guidance-scales`` stays the distilled guidance scale. The extra
+unconditional pass roughly doubles the transformer work for each step.
+Omitting ``--flux-true-cfg-scales`` leaves the pipeline default of 1, which
+ignores a negative prompt. Flux Fill, Flux Control LoRA, and Flux ControlNet
+img2img or inpaint do not accept true CFG.
+
+.. code-block:: bash
+
+    #!/usr/bin/env bash
+
+    dgenerate black-forest-labs/FLUX.1-dev --model-type flux --dtype bfloat16 \
+    --prompts "an astronaut riding a horse; saddle" \
+    --flux-true-cfg-scales 2.5 \
+    --guidance-scales 3.5 \
+    --inference-steps 28 \
+    --output-size 1024
+
 ``read_text(file)`` reads a whole text file as UTF-8, which is the encoding
 config files and the shell use. The return value is the file's text:
 

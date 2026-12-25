@@ -706,6 +706,17 @@ class TestAssistantCheck(unittest.TestCase):
         ))
         self.assertFalse(report['ok'], report)
         self.assertIn('negative prompt', _messages(report))
+        self.assertIn('--flux-true-cfg-scales', _messages(report))
+
+    def test_flux_negative_prompt_with_true_cfg(self):
+        report = check_config(_cfg(
+            'black-forest-labs/FLUX.1-dev',
+            '--model-type flux',
+            '--model-sequential-offload',
+            '--flux-true-cfg-scales 2.5',
+            '--prompts "alien planet; blurry, low quality"',
+        ))
+        self.assertTrue(report['ok'], report['errors'])
 
     def test_flux_gguf_wallpaper_weighter_copy(self):
         report = check_config(_cfg(

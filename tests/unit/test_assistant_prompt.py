@@ -307,6 +307,7 @@ class TestAssistantPrompt(unittest.TestCase):
         self.assertIn('Do not copy that sentence', recipes)
         self.assertIn(r'\print Set HF_TOKEN environmental variable or pass --auth-token.', recipes)
         self.assertIn('no negative prompt', recipes)
+        self.assertIn('--flux-true-cfg-scales', recipes)
         self.assertIn('Include one HF_TOKEN early-exit at the top of the config only', recipes)
         self.assertIn('Do not add CIVIT_AI_TOKEN', recipes)
         self.assertIn('(main subject:1.3)', recipes)

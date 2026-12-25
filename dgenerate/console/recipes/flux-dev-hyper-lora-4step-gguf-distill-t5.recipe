@@ -47,6 +47,7 @@ title: Flux Dev Hyper LoRA (4-step, GGUF + DistillT5)
 @sigmas[{"id":"sigmas","label":"Sigmas","arg":"--sigmas","base":[1.0,0.75,0.5,0.25],"exclude":["ts"]}]
 @timesteps[{"id":"ts","label":"Timesteps (override)","arg":"--timesteps","default":"","exclude":["is","sigmas"]}]
 @float[{"label":"Guidance Scale", "arg":"--guidance-scales", "default":3.5, "min":0}]
+@float[{"label":"True CFG Scale", "arg":"--flux-true-cfg-scales", "min":0}]
 @int[{"label":"Max Sequence Length", "arg":"--max-sequence-length", "min":1, "max":512}]
 @seeds[{"label":"Seeds"}]
 @int[{"label":"Batch Size", "arg":"--batch-size", "default":"", "min":1}]
