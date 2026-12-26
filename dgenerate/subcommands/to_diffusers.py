@@ -19,6 +19,7 @@
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 import dgenerate
+import dgenerate.arguments as _arguments
 import dgenerate.subcommands.subcommand as _subcommand
 import dgenerate.pipelinewrapper as _pipelinewrapper
 import dgenerate.batchprocess.util as _b_util
@@ -74,7 +75,8 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
                             help='Model path, as you would provide to dgenerate to generate images.')
         parser.add_argument('-mt', '--model-type',
                             help='Model type, as you would provide to dgenerate to generate images, '
-                                 'must match the checkpoint model type.', required=False, default=dgenerate.ModelType.SD)
+                                 'must match the checkpoint model type.', required=False, default='sd',
+                            type=_arguments._model_type)
         parser.add_argument('-rev', '--revision',
                             help='Model revision, if loading from Hugging Face hub.', required=False, default=None)
         parser.add_argument('-sbf', '--subfolder',
@@ -107,6 +109,9 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
 
         if self._parser.return_code is not None:
             return self._parser.return_code
+
+        if not args.dtypes:
+            args.dtypes = [None]
 
         if len(args.dtypes) > 2:
             raise self.argument_error(

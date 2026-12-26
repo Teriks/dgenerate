@@ -70,7 +70,9 @@ class KernelWarmupSubCommand(_subcommand.SubCommand):
             return self._parser.return_code
 
         specs = _quantkernels.current_quant_kernel_specs()
-        if self.local_files_only and specs:
-            _messages.error(_quantkernels.OFFLINE_MESSAGE)
-            return 1
+        if self.local_files_only:
+            # Stay offline, but succeed when the kernels are already cached.
+            import dgenerate
+            with dgenerate.offline_mode_context(True):
+                return _quantkernels.download_quant_kernels(specs)
         return _quantkernels.download_quant_kernels(specs)

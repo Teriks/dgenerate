@@ -140,7 +140,8 @@ def _remove_weights(directory: str) -> None:
         path = os.path.join(directory, name)
         if not os.path.isfile(path):
             continue
-        if name.endswith('.index.json') or os.path.splitext(name)[1].lower() in _WEIGHT_SUFFIXES:
+        if (_quantexport.is_weight_index(name)
+                or os.path.splitext(name)[1].lower() in _WEIGHT_SUFFIXES):
             os.remove(path)
 
 

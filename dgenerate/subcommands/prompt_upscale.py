@@ -20,6 +20,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 import argparse
 import json
+import os
 import shlex
 
 import toml
@@ -168,14 +169,45 @@ class PromptUpscaleSubCommand(_subcommand.SubCommand):
                 'Quote style -q/--quote only applies to text output format.')
             return 1
 
+        def write_output(writer):
+            if os.path.isdir(args.output):
+                _messages.error(f'Output path is a directory: {args.output}')
+                return 1
+            parent = os.path.dirname(args.output)
+            if parent and not os.path.isdir(parent):
+                _messages.error(f'Output directory does not exist: {parent}')
+                return 1
+            try:
+                with open(args.output, 'w', encoding='utf-8') as output_file:
+                    writer(output_file)
+            except OSError as e:
+                _messages.error(f'Could not write output file {args.output}: {e}')
+                return 1
+            return 0
+
+        if args.output:
+            if os.path.isdir(args.output):
+                _messages.error(f'Output path is a directory: {args.output}')
+                return 1
+            parent = os.path.dirname(args.output)
+            if parent and not os.path.isdir(parent):
+                _messages.error(f'Output directory does not exist: {parent}')
+                return 1
+
         if args.output_format == 'text':
             if not args.output:
                 for upscaled in get_upscaled():
                     _messages.log(self._do_quote(args, str(upscaled)))
             else:
-                with open(args.output, 'wt') as output_file:
-                    for upscaled in get_upscaled():
+                upscaled_prompts = list(get_upscaled())
+
+                def write_text(output_file):
+                    for upscaled in upscaled_prompts:
                         output_file.write(self._do_quote(args, str(upscaled)) + '\n')
+
+                status = write_output(write_text)
+                if status:
+                    return status
         else:
             output_object = []
             for upscaled in get_upscaled():
@@ -187,7 +219,7 @@ class PromptUpscaleSubCommand(_subcommand.SubCommand):
                 )
 
             if args.output:
-                with open(args.output, 'w', encoding='utf-8') as output_file:
+                def write_structured(output_file):
                     if args.output_format == 'json':
                         json.dump(output_object, output_file, indent=4)
                     elif args.output_format == 'toml':
@@ -196,6 +228,10 @@ class PromptUpscaleSubCommand(_subcommand.SubCommand):
                         yaml.dump(output_object, output_file, sort_keys=False, allow_unicode=True)
                     else:
                         assert False, f'Invalid output format: {args.output_format}'
+
+                status = write_output(write_structured)
+                if status:
+                    return status
             else:
                 if args.output_format == 'json':
                     _messages.log(json.dumps(output_object, indent=4))

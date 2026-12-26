@@ -143,6 +143,7 @@ class Script:
         self._runner = None
         self._eager = None
         self._filters = None
+        self._tests = None
         self._template_span = None
         self._field_types = None
 
@@ -217,7 +218,8 @@ class Script:
         if line is not None and self._runner is not None:
             self._runner._current_line = line
         try:
-            self.render_loop.config = dgenerate.arguments.parse_args(list(argv))
+            config = dgenerate.arguments.parse_args(list(argv))
+            self.render_loop.config = config
         except Exception as exc:
             messages.error(f'dgenerate: error: {exc}')
             error = BatchProcessError('Invocation error return code: 1')
@@ -225,7 +227,13 @@ class Script:
                 self._raise(error)
             raise error from exc
         try:
-            self.render_loop.run()
+            plugins = getattr(config, 'plugin_module_paths', None) or None
+            verbose = bool(getattr(config, 'verbose', False))
+            if plugins or verbose:
+                with self.options(verbose=verbose, plugin_module_paths=plugins):
+                    self.render_loop.run()
+            else:
+                self.render_loop.run()
         except BatchProcessError as exc:
             if line is not None:
                 self._raise(exc)
@@ -252,6 +260,24 @@ class Script:
     def defined(self, value):
         """Jinja's ``is defined`` test."""
         return not isinstance(value, _Undefined)
+
+    def test(self, name, value, *args):
+        """Apply one Jinja test, including ``odd``, ``even``, and ``mapping``."""
+        import jinja2
+
+        if self._filters is None:
+            environment = jinja2.Environment()
+            self._filters = environment.filters
+            self._tests = environment.tests
+        elif getattr(self, '_tests', None) is None:
+            self._tests = jinja2.Environment().tests
+        try:
+            func = self._tests[name]
+        except KeyError as exc:
+            raise BatchProcessError(f'No test named {name}.') from exc
+        if isinstance(value, _Undefined):
+            value = jinja2.Undefined()
+        return func(value, *args)
 
     def filter(self, name, value, *args, **kwargs):
         """Apply one Jinja filter, including to values that were not set."""

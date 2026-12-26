@@ -821,11 +821,42 @@ def shell_expandvars(string: str) -> str:
         return os.environ.get(var, '')
 
     re_var = re.compile(
-        r'(?<!\\)(?:\$(?P<unix>\w+)|\$\{(?P<braced>\w+)\}|%(?P<windows>\w+)%)'
+        r'(?<!\\)(?:\$(?P<unix>\w+)|\$\{(?P<braced>\w+)\}|%(?P<windows>[^%]+)%)'
     )
     result = re_var.sub(replace_var, string)
 
     return result
+
+
+# Characters that the config shell or argument parser treats specially even
+# when the token has no spaces. ``quote`` must wrap these so ``shell_parse``
+# returns the original string unchanged.
+_SHELL_QUOTE_SPECIAL = frozenset('*?![]$%~`!#&|;<>(){}"\'\\\n\r\t\v\f')
+
+
+def _shell_quote_needed(string: str, strict: bool) -> bool:
+    if string == '':
+        return True
+    if string[0] in '-~':
+        return True
+    if any(c.isspace() or c in _SHELL_QUOTE_SPECIAL for c in string):
+        return True
+    try:
+        result = tokenized_split(
+            string, ' ', strict=strict, remove_stray_separators=True
+        )
+        return len(result) > 1
+    except TokenizedSplitSyntaxError:
+        return True
+
+
+def _escape_shell_quoted(string: str, double: bool) -> str:
+    processed = string.replace('\\', '\\\\')
+    if double:
+        processed = processed.replace('"', '\\"').replace('$', '\\$').replace('%', '\\%')
+    else:
+        processed = processed.replace("'", "\\'")
+    return processed
 
 
 def shell_quote(
@@ -837,6 +868,10 @@ def shell_quote(
     """
     Shell quote a string, compatible with dgenerate config shell syntax.
 
+    Quotes shell metacharacters even when the string has no spaces, including
+    globs, ``~``, ``$VAR``, ``%VAR%``, a leading ``-``, and newlines. After
+    quoting, :py:func:`shell_parse` returns the original string unchanged.
+
     :param string: The input string.
     :param double: Intended to be a double-quoted string?
     :param quotes: Add quotes? if ``False`` only add the proper escape sequences and no surrounding quotes.
@@ -846,24 +881,15 @@ def shell_quote(
                    so this is useful for quoting URI argument values.
     :return: The quoted string.
     """
-    try:
-        result = tokenized_split(
-            string, ' ', strict=strict, remove_stray_separators=True
-        )
-        needs_quoting = len(result) > 1
-    except TokenizedSplitSyntaxError:
-        needs_quoting = True
-
-    if not needs_quoting:
+    if not _shell_quote_needed(string, strict):
         return string
 
-    if not double:
-        processed = re.sub(r"(?<!\\)'", r"\'", string)
-        return f"'{processed}'" if quotes else processed
-
-    else:
-        processed = re.sub(r'(?<!\\)"', r'\"', string)
-        return f'"{processed}"' if quotes else processed
+    processed = _escape_shell_quoted(string, double)
+    if not quotes:
+        return processed
+    if double:
+        return f'"{processed}"'
+    return f"'{processed}'"
 
 
 def shell_parse(
@@ -946,13 +972,20 @@ def shell_parse(
         # the characters above simply resolve to their
         # value, i.e. the backslash is just removed
 
-        return tokenized_split(
-            token,
-            None,
-            escapes_in_unquoted=True,
-            escapes_in_unquoted_is_escape=is_escape,
-            escapes_in_unquoted_handler=lambda x: x
-        )[0]
+        try:
+            return tokenized_split(
+                token,
+                None,
+                escapes_in_unquoted=True,
+                escapes_in_unquoted_is_escape=is_escape,
+                escapes_in_unquoted_handler=lambda x: x
+            )[0]
+        except TokenizedSplitSyntaxError:
+            # A Windows path may end in a backslash. Keep that trailing
+            # slash instead of treating it as an unfinished escape.
+            if token.endswith('\\'):
+                return token
+            raise
 
     def text_expander(token):
 
@@ -1007,7 +1040,7 @@ def shell_parse(
     try:
         opts = dict()
 
-        return tokenized_split(
+        parsed = tokenized_split(
             string, ' ',
             strict=False,
             text_expander=text_expander,
@@ -1019,6 +1052,13 @@ def shell_parse(
 
     except TokenizedSplitSyntaxError as e:
         raise ShellParseSyntaxError(e) from e
+
+    # ``remove_stray_separators`` drops a trailing empty field, including a
+    # sole quoted empty argument. Keep that empty token so ``quote('')``
+    # round-trips through ``shell_parse``.
+    if not parsed and string.strip() in ("''", '""'):
+        return ['']
+    return parsed
 
 
 _concept_uri_parse_cache = dict()
@@ -1785,13 +1825,16 @@ def remove_tail_comments(string) -> tuple[bool, str]:
 
 def _quote_ltx_path(path: str) -> str:
     stripped = path.strip()
-    if ' ++ ' not in stripped or is_quoted(stripped):
+    if not stripped or is_quoted(stripped):
         return path
     if stripped.startswith(('images:', 'adapter:', 'latents:')):
         return path
-    if ';' in stripped or ',' in stripped or '|' in stripped or ' + ' in stripped:
-        return path
-    return shell_quote(path, strict=True)
+    quoted = shell_quote(path, strict=True)
+    if quoted != path:
+        return quoted
+    if ';' in stripped or ',' in stripped or '|' in stripped or ' + ' in stripped or ' ++ ' in stripped:
+        return shell_quote(path, strict=True)
+    return path
 
 
 def _format_ltx_strength(value) -> str:

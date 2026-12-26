@@ -112,6 +112,13 @@ class ImageProcessRenderLoopConfig(_types.SetFromMixin):
     in a failure when using this option.
     """
 
+    auth_token: str | None = None
+    """
+    Hugging Face token used when image processors download models.
+    Corresponds to ``-atk/--auth-token``. When omitted, ``--auth-token``,
+    ``HF_TOKEN``, or a saved Hugging Face login is used.
+    """
+
     def __init__(self):
         self.input = []
 

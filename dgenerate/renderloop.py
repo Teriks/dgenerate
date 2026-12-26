@@ -39,6 +39,7 @@ import dgenerate.hfhub as _hfhub
 import dgenerate.files as _files
 import dgenerate.image as _image
 import dgenerate.imageprocessors as _imageprocessors
+import dgenerate.latentsprocessors as _latentsprocessors
 import dgenerate.mediainput as _mediainput
 import dgenerate.mediaoutput as _mediaoutput
 import dgenerate.messages as _messages
@@ -445,6 +446,16 @@ class RenderLoop:
     Responsible for loading any prompt weighters referenced in the render loop configuration.
     """
 
+    latents_processor_loader: _latentsprocessors.LatentsProcessorLoader
+    """
+    Responsible for loading any latents processors referenced in generation arguments.
+    """
+
+    decoded_latents_image_processor_loader: _imageprocessors.ImageProcessorLoader
+    """
+    Responsible for loading image processors that run on images decoded from incoming latents.
+    """
+
     config: RenderLoopConfig
     """
     Render loop generation related configuration.
@@ -466,6 +477,8 @@ class RenderLoop:
                  config: RenderLoopConfig | None = None,
                  image_processor_loader: _imageprocessors.ImageProcessorLoader | None = None,
                  prompt_weighter_loader: _promptweighters.PromptWeighterLoader | None = None,
+                 latents_processor_loader: _latentsprocessors.LatentsProcessorLoader | None = None,
+                 decoded_latents_image_processor_loader: _imageprocessors.ImageProcessorLoader | None = None,
                  model_extra_modules: dict[str, typing.Any] = None,
                  second_model_extra_modules: dict[str, typing.Any] = None,
                  disable_writes: bool = False):
@@ -481,6 +494,14 @@ class RenderLoop:
         :param prompt_weighter_loader: :py:class:`dgenerate.promptweighters.PromptWeighterLoader`.
             If ``None`` is provided, an instance will be created and assigned to
             :py:attr:`.RenderLoop.prompt_weighter_loader`.
+
+        :param latents_processor_loader: :py:class:`dgenerate.latentsprocessors.LatentsProcessorLoader`.
+            If ``None`` is provided, an instance will be created and assigned to
+            :py:attr:`.RenderLoop.latents_processor_loader`.
+
+        :param decoded_latents_image_processor_loader: :py:class:`dgenerate.imageprocessors.ImageProcessorLoader`.
+            If ``None`` is provided, an instance will be created and assigned to
+            :py:attr:`.RenderLoop.decoded_latents_image_processor_loader`.
 
         :param model_extra_modules: Extra raw diffusers modules to use in the creation
             of the main model pipeline.
@@ -514,6 +535,15 @@ class RenderLoop:
         self.prompt_weighter_loader = \
             _promptweighters.PromptWeighterLoader() if \
                 prompt_weighter_loader is None else prompt_weighter_loader
+
+        self.latents_processor_loader = \
+            _latentsprocessors.LatentsProcessorLoader() if \
+                latents_processor_loader is None else latents_processor_loader
+
+        self.decoded_latents_image_processor_loader = \
+            _imageprocessors.ImageProcessorLoader() if \
+                decoded_latents_image_processor_loader is None \
+                else decoded_latents_image_processor_loader
 
         self.model_extra_modules = model_extra_modules
         self.second_model_extra_modules = second_model_extra_modules
@@ -1033,6 +1063,12 @@ class RenderLoop:
                     f"Mismatch between output format and generation result: "
                     f"tensor_output={is_output_latents}, has_images={has_images}, has_latents={has_latents}"
                 )
+            elif has_latents and not is_output_latents:
+                raise RenderLoopConfigError(
+                    'The pipeline returned latents, but image output was requested.')
+            elif not has_images and not has_latents:
+                raise RenderLoopConfigError(
+                    'The pipeline returned no images or latents.')
         else:
             # Handle grid output
             if has_images and not is_output_latents:
@@ -1052,6 +1088,9 @@ class RenderLoop:
                 raise RenderLoopConfigError(
                     "RenderLoopConfig option batch_grid_size is unsupported when using a latent output."
                 )
+            elif has_latents and not is_output_latents:
+                raise RenderLoopConfigError(
+                    'The pipeline returned latents, but image output was requested.')
             else:
                 assert False, (
                     f"Mismatch between output format and generation result: "
@@ -1255,6 +1294,8 @@ class RenderLoop:
             model_group_offload=self._c_config.model_group_offload,
             torch_compile=self._c_config.torch_compile,
             prompt_weighter_loader=self.prompt_weighter_loader,
+            latents_processor_loader=self.latents_processor_loader,
+            decoded_latents_image_processor_loader=self.decoded_latents_image_processor_loader,
             adetailer_detector_uris=self._c_config.adetailer_detector_uris,
             adetailer_crop_control_image=bool(self._c_config.adetailer_crop_control_image),
             quantizer_uri=self._c_config.quantizer_uri,
@@ -1506,6 +1547,8 @@ class RenderLoop:
 
         def iterate_image_seeds():
             # image seeds have already had logical and syntax validation performed
+            if not self._c_config.seeds:
+                raise RenderLoopConfigError('seeds must contain at least one seed.')
             for idx, uri_to_parsed in enumerate(zip(self._c_config.image_seeds, self._c_config.parsed_image_seeds)):
                 yield uri_to_parsed[0], uri_to_parsed[1], self._c_config.seeds[idx % len(self._c_config.seeds)]
 
@@ -1690,6 +1733,8 @@ class RenderLoop:
         processors = self._video_image_processors()
         try:
             if self._c_config.image_seeds:
+                if not self._c_config.seeds:
+                    raise RenderLoopConfigError('seeds must contain at least one seed.')
                 entries = []
                 for idx, (uri, parsed) in enumerate(
                         zip(self._c_config.image_seeds, self._c_config.parsed_image_seeds)):
@@ -1747,9 +1792,7 @@ class RenderLoop:
                     finally:
                         self._close_owned_images(owned_images)
         finally:
-            for processor in {id(p): p for p in processors.values() if p is not None}.values():
-                if hasattr(processor, 'to'):
-                    processor.to('cpu')
+            self._cpu_processors(*processors.values())
 
     def _video_image_processors(self) -> dict:
         """
@@ -1816,14 +1859,7 @@ class RenderLoop:
         if fps is None:
             import dgenerate.pipelinewrapper.featuredefaults as _featuredefaults
             fps = _featuredefaults.video_fps_default(model_type)
-        max_frames = None
-        if diffusion_arguments.video_length is not None and fps is not None:
-            if wan:
-                max_frames = _videopipelines.wan.wan_num_frames(
-                    diffusion_arguments.video_length, fps)
-            else:
-                max_frames = _videopipelines.ltx.ltx_num_frames(
-                    diffusion_arguments.video_length, fps)
+        max_frames = self._conditioning_max_frames(diffusion_arguments, fps)
         output_fps = fps
         minimax_control = (
             _pipelinewrapper.model_type_is_minimax_h3(model_type)
@@ -2104,13 +2140,37 @@ class RenderLoop:
             if image is not None:
                 image.close()
 
-    @staticmethod
-    def _video_resize(parsed: _mediainput.ImageSeedParseResult | None):
+    def _video_resize(self, parsed: _mediainput.ImageSeedParseResult | None):
         if parsed is None:
-            return None, True, 1
-        aspect = True if parsed.aspect_correct is None else bool(parsed.aspect_correct)
+            return None, not self._c_config.no_aspect, 1
+        if parsed.aspect_correct is None:
+            aspect = not self._c_config.no_aspect
+        else:
+            aspect = bool(parsed.aspect_correct)
         align = parsed.resize_align if parsed.resize_align else 1
         return parsed.resize_resolution, aspect, align
+
+    def _snapped_video_frame_count(self, length, fps) -> int | None:
+        """
+        Frame count the loaded video model will generate for ``length``.
+
+        Wan, Hunyuan, Motif, and Kandinsky snap to ``4k+1``. LTX snaps to
+        ``8k+1``. MiniMax-H3 snaps with :py:func:`frames_for_seconds`.
+        """
+        model_type = self._c_config.model_type
+        if _pipelinewrapper.model_type_is_minimax_h3(model_type):
+            import dgenerate.pipelinewrapper.minimaxh3 as _minimax
+            seconds = _minimax.DEFAULT_SECONDS if length is None else length
+            return _minimax.frames_for_seconds(seconds)
+        if length is None or fps is None:
+            return None
+        if _pipelinewrapper.model_type_is_ltx_family(model_type):
+            return _videopipelines.ltx.ltx_num_frames(length, fps)
+        return _videopipelines.wan.wan_num_frames(length, fps, 4)
+
+    def _conditioning_max_frames(self, diffusion_args, fps) -> int | None:
+        return self._snapped_video_frame_count(
+            getattr(diffusion_args, 'video_length', None), fps)
 
     def _scheduled_video_clip(self, diffusion_args) -> tuple[float, int] | None:
         """
@@ -2155,12 +2215,13 @@ class RenderLoop:
                 return None
             return fps, count
         length = diffusion_args.video_length
-        if length is None or diffusion_args.video_frames:
+        if diffusion_args.video_frames:
             return None
-        if _pipelinewrapper.model_type_is_ltx_family(model_type):
-            frames = _videopipelines.ltx.ltx_num_frames(length, fps)
-        else:
-            frames = _videopipelines.wan.wan_num_frames(length, fps, 4)
+        if length is None and not _pipelinewrapper.model_type_is_minimax_h3(model_type):
+            return None
+        frames = self._snapped_video_frame_count(length, fps)
+        if frames is None:
+            return None
         return fps, frames
 
     def _write_video_clip(self,
@@ -2516,13 +2577,15 @@ class RenderLoop:
                                         except ValueError as error:
                                             raise RenderLoopConfigError(str(error)) from error
                                 elif generation_result.has_latents:
-                                    # For latent output in animations, we need to decode to images for the animation writer
-                                    # This is a limitation - animations require decoded images
-                                    raise RenderLoopConfigError(
-                                        'Animated file output with latent output is not supported. '
-                                        'Latent output can only be used for individual frame output, '
-                                        'i.e. --animation-format "frames".'
-                                    )
+                                    # Container formats need decoded images. Per-frame
+                                    # latent files are written below when the format is frames.
+                                    if (self._c_config.animation_format != 'frames'
+                                            or not self._c_config.is_output_latents()):
+                                        raise RenderLoopConfigError(
+                                            'Animated file output with latent output is not supported. '
+                                            'Latent output can only be used for individual frame output, '
+                                            'i.e. --animation-format "frames".'
+                                        )
 
                                 if image_seed_frame.frame_index == 0:
                                     # Perform on first frame write

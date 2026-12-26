@@ -23,6 +23,7 @@ import contextvars
 import os
 import re
 import typing
+import urllib.parse
 import huggingface_hub
 import dgenerate.exceptions
 import dgenerate.messages as _messages
@@ -130,7 +131,7 @@ class HFBlobLink:
     __REGEX = re.compile(
         r'https?://(?:www\.)?huggingface\.co/'
         r'(?P<repo_id>(?!datasets/)(?!spaces/)[^/]+/[^/]+)/'
-        r'(?:blob|resolve)/(?P<revision>[^/]+)/'
+        r'(?:blob|resolve)/(?P<revision>refs/[^/]+/[^/]+|[^/]+)/'
         r'(?:(?P<subfolder>.+)/)?(?P<weight_name>[^?#]+)')
 
     @staticmethod
@@ -139,6 +140,8 @@ class HFBlobLink:
         Parse a Hugging Face model ``/blob/`` or ``/resolve/`` URL.
 
         Every other URL returns ``None``. The query string is not part of the file name.
+        Percent-encoded path segments are decoded. Revisions such as ``refs/pr/1``
+        are kept intact.
 
         :param blob_link: supposed blob or resolve link
         :return: :py:class:`.HFBlobLink` or None
@@ -147,16 +150,20 @@ class HFBlobLink:
         match = HFBlobLink.__REGEX.match(blob_link or '')
 
         if match and match.group('weight_name'):
-            result = HFBlobLink(match.group('repo_id'),
-                                match.group('revision'),
-                                match.group('subfolder'),
-                                match.group('weight_name'))
+            subfolder = match.group('subfolder')
+            result = HFBlobLink(
+                urllib.parse.unquote(match.group('repo_id')),
+                urllib.parse.unquote(match.group('revision')),
+                urllib.parse.unquote(subfolder) if subfolder else subfolder,
+                urllib.parse.unquote(match.group('weight_name')))
 
+            logged_link = (blob_link or '').split('?', 1)[0].split('#', 1)[0]
             _messages.debug_log(
-                f'Parsed huggingface Blob Link: {blob_link} -> {result}')
+                f'Parsed huggingface Blob Link: {logged_link} -> {result}')
             return result
 
         return None
+
 
 def is_single_file_model_load(path):
     """
@@ -165,13 +172,13 @@ def is_single_file_model_load(path):
     :param path: The path
     :return: ``True`` or ``False``
     """
-    path, ext = os.path.splitext(path)
-
     if path.startswith('http://') or path.startswith('https://'):
         return True
 
     if os.path.isfile(path):
         return True
+
+    _, ext = os.path.splitext(path)
 
     if not ext:
         return False
@@ -345,9 +352,11 @@ def materialize_named_weight(model: str,
             'weight-name selects a file in a repository or folder. '
             f'"{model}" already names one file.')
 
+    _reject_escaped_weight_path(weight_name, subfolder)
+
     if os.path.isdir(model):
-        path = os.path.join(model, subfolder or '', weight_name)
-        if not os.path.isfile(path):
+        path = os.path.abspath(os.path.join(model, subfolder or '', weight_name))
+        if not _is_path_inside(model, path) or not os.path.isfile(path):
             where = f' subfolder "{subfolder}"' if subfolder else ''
             raise dgenerate.exceptions.ModelNotFoundError(
                 f'Weight file "{weight_name}" was not found in "{model}"{where}.')
@@ -361,6 +370,33 @@ def materialize_named_weight(model: str,
         local_files_only=local_files_only,
         token=resolve_auth_token(auth_token))
     return downloaded, None
+
+
+def _path_parts(value: str) -> list[str]:
+    normalized = str(value).replace('\\', '/')
+    return [part for part in normalized.split('/') if part not in ('', '.')]
+
+
+def _reject_escaped_weight_path(weight_name: str, subfolder: str | None) -> None:
+    """Keep ``weight_name`` and ``subfolder`` inside the model folder."""
+    for label, value in (('weight-name', weight_name), ('subfolder', subfolder)):
+        if not value:
+            continue
+        if os.path.isabs(value) or (len(value) >= 2 and value[1] == ':'):
+            raise dgenerate.exceptions.ModelNotFoundError(
+                f'{label} "{value}" must stay inside the model folder.')
+        if any(part == '..' for part in _path_parts(value)):
+            raise dgenerate.exceptions.ModelNotFoundError(
+                f'{label} "{value}" must stay inside the model folder.')
+
+
+def _is_path_inside(root: str, path: str) -> bool:
+    root_abs = os.path.abspath(root)
+    path_abs = os.path.abspath(path)
+    try:
+        return os.path.commonpath([root_abs, path_abs]) == root_abs
+    except ValueError:
+        return False
 
 
 def download_non_hf_slug_config(path: str,

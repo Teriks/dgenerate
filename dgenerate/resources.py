@@ -539,6 +539,20 @@ def fetch_release_installer_download(tag: str) -> tuple[str, str] | None:
     return None
 
 
+def _allowed_release_installer_url(download_url: str) -> bool:
+    """True when ``download_url`` is an HTTPS GitHub release asset URL."""
+    try:
+        parsed = urllib.parse.urlparse(download_url)
+    except ValueError:
+        return False
+    if parsed.scheme != 'https':
+        return False
+    host = (parsed.hostname or '').lower().rstrip('.')
+    if host in {'github.com', 'www.github.com'}:
+        return True
+    return host.endswith('.githubusercontent.com')
+
+
 def download_release_installer(download_url: str, dest_path: str,
                                progress=None, cancel=None) -> bool:
     """
@@ -549,6 +563,8 @@ def download_release_installer(download_url: str, dest_path: str,
     is. ``cancel`` is called between chunks and stops the download when it
     returns true. Both are called from the thread that downloads.
     """
+    if not _allowed_release_installer_url(download_url):
+        return False
     try:
         with requests.get(
                 download_url,

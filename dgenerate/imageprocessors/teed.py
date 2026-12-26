@@ -95,7 +95,10 @@ class TEEDProcessor(_imageprocessor.ImageProcessor):
             self._teed = self.load_object_cached(
                 tag="fal-ai/teed;weight-name=5_model.pth",
                 estimated_size=self.size_estimate,
-                method=lambda: _cna.TEEDdetector.from_pretrained("fal-ai/teed", filename="5_model.pth")
+                method=lambda: _cna.TEEDdetector.from_pretrained(
+                    "fal-ai/teed", filename="5_model.pth",
+                    local_files_only=self.local_files_only,
+                    token=self.auth_token)
             )
 
         self.register_module(self._teed)

@@ -155,9 +155,12 @@ def yolo_detector(
 
     model = None
     try:
-        model = _ultralytics_yolo()(model_path).to(device)
+        from dgenerate.imageprocessors.util import load_ultralytics_model
+        yolo_cls = _ultralytics_yolo()
+        model = load_ultralytics_model(
+            yolo_cls, str(model_path), str(model_path)).to(device)
 
-        pred = model(image, conf=confidence)
+        pred = model(image, conf=confidence, device=device)
 
         original_bboxes = pred[0].boxes.xyxy.cpu().numpy()
         confidences = pred[0].boxes.conf.cpu().numpy()  # Extract confidence scores
@@ -192,6 +195,9 @@ def yolo_detector(
         if boxes_only:
             return filtered_bboxes
 
+        if not filtered_bboxes:
+            return None
+
         if not model_masks or pred[0].masks is None:
             masks = create_mask_from_bbox(
                 bboxes=filtered_bboxes,
@@ -207,6 +213,9 @@ def yolo_detector(
                 shape=image.size,
                 index_filter=index_filter
             )
+
+        if not masks:
+            return None
     finally:
         if model is not None and device != 'cpu':
             model.to('cpu')

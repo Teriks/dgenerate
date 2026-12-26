@@ -44,6 +44,14 @@ applies, or when a pipeline has no ``guidance_scale`` default (Wan, legacy
 LTX-Video, image wrapper).
 """
 
+DEFAULT_QWEN_IMAGE_TRUE_CFG_SCALE: float = 4.0
+"""
+Qwen-Image ``true_cfg_scale`` when ``--guidance-scales`` is omitted.
+
+``--guidance-scales`` maps onto ``true_cfg_scale``. The pipeline
+``guidance_scale`` default is ``None`` or ``1.0`` and is not used.
+"""
+
 DEFAULT_IMAGE_SEED_STRENGTH: float = 0.8
 """
 Default image seed strength for img2img.

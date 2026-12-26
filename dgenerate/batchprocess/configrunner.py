@@ -503,17 +503,18 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
         if len(args) == 2:
             name = args[0]
 
-            if not name.isidentifier():
-                raise _batchprocessor.BatchProcessError(
-                    f'Cannot generate seeds into "{name}" on line {self.current_line}, '
-                    f'invalid identifier/name token, must be a valid python variable name / identifier.')
+            self.user_define_check(name)
 
             try:
-                self.template_variables[name] = \
-                    [str(s) for s in _renderloop.gen_seeds(int(args[1]))]
+                count = int(args[1])
             except ValueError as e:
                 raise _batchprocessor.BatchProcessError(
                     'The second argument of \\gen_seeds must be an integer value.') from e
+            if count <= 0:
+                raise _batchprocessor.BatchProcessError(
+                    'The second argument of \\gen_seeds must be greater than 0.')
+            self.template_variables[name] = \
+                [str(s) for s in _renderloop.gen_seeds(count)]
         else:
             raise _batchprocessor.BatchProcessError(
                 '\\gen_seeds directive takes 2 arguments, template variable '
@@ -672,11 +673,7 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
         self.user_define_check(args.variable)
 
-        try:
-            file_path = _configrunnerbuiltins.download(args.url, args.output, args.overwrite, args.text)
-        except _batchprocessor.BatchProcessError as e:
-            _messages.error(str(e))
-            return 1
+        file_path = _configrunnerbuiltins.download(args.url, args.output, args.overwrite, args.text)
 
         self.template_variables[args.variable] = file_path
 
@@ -977,10 +974,12 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
                 thread.start()
                 threads.append(thread)
 
-            # the exit status of a pipeline is that of its last command
-            return_code = process.wait()
+            # Fail if any pipeline stage failed, preferring an earlier stage.
+            return_code = 0
             for p in open_processes:
-                p.wait()
+                stage_code = p.wait()
+                if return_code == 0 and stage_code != 0:
+                    return_code = stage_code
 
             # The last lines may still be in the pipes when the process exits.
             # The limit is for a child process that outlives it and holds a pipe
@@ -1040,8 +1039,8 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
 
         for path in map(pathlib.Path, paths):
             if not path.exists():
-                _messages.log(f'\\ls: {path}: No such file or directory')
-                continue
+                raise _batchprocessor.BatchProcessError(
+                    f'\\ls: {path}: No such file or directory')
 
             if path.is_file():
                 files.append(path)

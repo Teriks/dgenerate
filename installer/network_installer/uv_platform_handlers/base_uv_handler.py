@@ -45,6 +45,7 @@ from pathlib import Path
 
 import certifi
 from packaging import version as pkg_version
+from network_installer.safe_extract import safe_extract_tar, safe_extract_zip
 from network_installer.platform_detection import (
     detect_gpu,
     get_torch_index_url,
@@ -165,14 +166,14 @@ class BasePlatformHandler(ABC):
             if self.system == 'windows':
                 # Extract zip file
                 with zipfile.ZipFile(tmp_path, 'r') as zip_ref:
-                    zip_ref.extractall(self.uv_dir)
+                    safe_extract_zip(zip_ref, str(self.uv_dir))
 
                 # Find the uv.exe file
                 uv_exe = next(self.uv_dir.rglob('uv.exe'), None)
             else:
                 # Extract tar.gz file
                 with tarfile.open(tmp_path, 'r:gz') as tar_ref:
-                    tar_ref.extractall(self.uv_dir)
+                    safe_extract_tar(tar_ref, str(self.uv_dir))
 
                 # Find the uv executable
                 uv_exe = next(self.uv_dir.rglob('uv'), None)

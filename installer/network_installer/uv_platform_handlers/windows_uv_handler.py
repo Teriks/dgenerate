@@ -25,6 +25,7 @@ Windows-specific platform handler for the dgenerate installer.
 
 import inspect
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -50,6 +51,41 @@ class WindowsPlatformHandler(BasePlatformHandler):
     """
     Windows-specific implementation of platform operations.
     """
+
+    @staticmethod
+    def _write_private_vbs(content: str) -> tuple[str, str]:
+        """
+        Write a VBScript into a private temporary directory.
+
+        NamedTemporaryFile leaves a closed world-writable file that another
+        process can replace before cscript or the elevated runner opens it.
+        """
+        temp_dir = tempfile.mkdtemp(prefix='dgenerate_vbs_')
+        vbs_file = os.path.join(temp_dir, 'script.vbs')
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, 'O_BINARY'):
+            flags |= os.O_BINARY
+        fd = os.open(vbs_file, flags, 0o600)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8', newline='\r\n') as handle:
+                fd = None
+                handle.write(content)
+                handle.flush()
+                os.fsync(handle.fileno())
+        except Exception:
+            if fd is not None:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            shutil.rmtree(temp_dir, ignore_errors=True)
+            raise
+        return temp_dir, vbs_file
+
+    @staticmethod
+    def _cleanup_private_vbs(temp_dir: str | None) -> None:
+        if temp_dir:
+            shutil.rmtree(temp_dir, ignore_errors=True)
     
     def check_and_enable_long_paths(self) -> bool:
         """
@@ -222,10 +258,7 @@ class WindowsPlatformHandler(BasePlatformHandler):
                 End If
             ''')
             
-            # Write VBScript to temporary file
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.vbs', delete=False, encoding='utf-8') as f:
-                f.write(vbs_script)
-                vbs_file = f.name
+            temp_dir, vbs_file = self._write_private_vbs(vbs_script)
             
             try:
                 self.log_callback("Requesting administrator privileges to enable long paths...")
@@ -303,11 +336,7 @@ class WindowsPlatformHandler(BasePlatformHandler):
                 return False
                     
             finally:
-                # Clean up temporary file
-                try:
-                    os.unlink(vbs_file)
-                except:
-                    pass
+                self._cleanup_private_vbs(temp_dir)
                     
         except Exception as e:
             self.log_callback(f"Error requesting elevation: {e}")
@@ -498,10 +527,7 @@ class WindowsPlatformHandler(BasePlatformHandler):
                 oLink.Save
             ''')
 
-            # Write VBScript to temporary file
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.vbs', delete=False) as f:
-                f.write(vbs_content)
-                vbs_file = f.name
+            temp_dir, vbs_file = self._write_private_vbs(vbs_content)
 
             try:
                 # Execute VBScript using subprocess_utils to prevent terminal flash
@@ -509,11 +535,7 @@ class WindowsPlatformHandler(BasePlatformHandler):
                            capture_output=True, text=True, check=True)
                 return True
             finally:
-                # Clean up temporary file
-                try:
-                    os.unlink(vbs_file)
-                except:
-                    pass
+                self._cleanup_private_vbs(temp_dir)
 
         except Exception as e:
             self.log_callback(f"Error creating shortcut with VBScript: {e}")

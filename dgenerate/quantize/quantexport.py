@@ -31,6 +31,7 @@ llama.cpp names are requested.
 import functools
 import json
 import os
+import re
 import shutil
 
 import torch
@@ -70,6 +71,22 @@ _GGUF_ORDER = (
 )
 
 _WEIGHT_STEMS = ('diffusion_pytorch_model', 'model', 'pytorch_model')
+
+# Current names end in ``.index.json``. Older Hub variants insert the variant
+# before ``.json``: ``diffusion_pytorch_model.safetensors.index.fp16.json``.
+_INDEX_JSON = re.compile(
+    r'\.(?:safetensors|bin)\.index(?:\.[^.]+)?\.json$',
+    re.IGNORECASE)
+
+
+def is_weight_index(path: str) -> bool:
+    """True when ``path`` is a sharded weight index, including a variant index."""
+    cleaned = str(path).split('?', 1)[0].split('#', 1)[0]
+    name = os.path.basename(cleaned.replace('\\', '/'))
+    lower = name.lower()
+    if lower.endswith('.index.json'):
+        return True
+    return _INDEX_JSON.search(lower) is not None
 
 # 2D tables that are embeddings, not linears. A Comfy quant marker on one of
 # these is dequantized at load, so leaving them dense keeps the table exact.
@@ -229,11 +246,17 @@ def _weight_candidates(variant: str | None) -> list[str]:
             names.append(f'{stem}.bin.index.{variant}.json')
             names.append(f'{stem}.{variant}.safetensors')
             names.append(f'{stem}.{variant}.bin')
+            names.append(f'{stem}.{variant}.pt')
+            names.append(f'{stem}.{variant}.pth')
+            names.append(f'{stem}.{variant}.ckpt')
         else:
             names.append(f'{stem}.safetensors.index.json')
             names.append(f'{stem}.bin.index.json')
             names.append(f'{stem}.safetensors')
             names.append(f'{stem}.bin')
+            names.append(f'{stem}.pt')
+            names.append(f'{stem}.pth')
+            names.append(f'{stem}.ckpt')
     return names
 
 
@@ -251,6 +274,31 @@ def find_weight_file(directory: str,
         path = os.path.join(directory, name)
         if os.path.isfile(path):
             return path
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return None
+    indexes = []
+    weights = []
+    suffixes = ('.safetensors', '.bin', '.pt', '.pth', '.ckpt')
+    for name in names:
+        path = os.path.join(directory, name)
+        if not os.path.isfile(path):
+            continue
+        if is_weight_index(name):
+            if variant and variant not in name and f'.{variant}.' not in name:
+                continue
+            indexes.append(path)
+            continue
+        lower = name.lower()
+        if lower.endswith(suffixes):
+            if variant and f'.{variant}.' not in lower:
+                continue
+            weights.append(path)
+    if indexes:
+        return sorted(indexes)[0]
+    if weights:
+        return sorted(weights)[0]
     return None
 
 
@@ -362,7 +410,7 @@ def load_component_state(directory: str,
             raise QuantExportError(f'"{directory}" has no weight file "{weight_name}".')
         raise QuantExportError(
             f'"{directory}" has no weights' + (f' for variant "{variant}".' if variant else '.'))
-    if not path.endswith('.index.json'):
+    if not is_weight_index(path):
         return _load_shard(path)
     with open(path, encoding='utf-8') as handle:
         weight_map = json.load(handle)['weight_map']
@@ -394,7 +442,7 @@ _GENERIC_WEIGHT_STEMS = ('model', 'pytorch_model', 'diffusion_pytorch_model')
 def single_weight_reference(model: str) -> bool:
     """True when ``model`` is one weight file or a URL to one weight file."""
     cleaned = str(model).split('?', 1)[0].split('#', 1)[0].lower()
-    if not cleaned.endswith(_SINGLE_WEIGHT_SUFFIXES):
+    if not (cleaned.endswith(_SINGLE_WEIGHT_SUFFIXES) or is_weight_index(cleaned)):
         return False
     if cleaned.startswith(('http://', 'https://')):
         return True
@@ -412,10 +460,15 @@ def component_name_for_file(path: str, subfolder: str | None = None) -> str:
         return subfolder.replace('\\', '/').strip('/').split('/')[-1]
     name = os.path.basename(path)
     lower = name.lower()
-    for suffix in ('.safetensors.index.json', '.bin.index.json'):
-        if lower.endswith(suffix):
-            stem = name[:-len(suffix)]
-            break
+    matched = _INDEX_JSON.search(lower)
+    if matched:
+        stem = name[:matched.start()]
+    elif lower.endswith('.index.json'):
+        stem = name[:-len('.index.json')]
+        for suffix in ('.safetensors', '.bin'):
+            if stem.lower().endswith(suffix):
+                stem = stem[:-len(suffix)]
+                break
     else:
         stem = os.path.splitext(name)[0]
     parent = os.path.basename(os.path.dirname(os.path.abspath(path)))
@@ -1079,6 +1132,7 @@ _TEXT_SIDECARS = (
     'special_tokens_map.json',
     'added_tokens.json',
     'vocab.json',
+    'vocab.txt',
     'merges.txt',
     'chat_template.json',
     'chat_template.jinja',
@@ -1095,16 +1149,31 @@ def _copy_text_sidecars(source_dir: str | None, output_dir: str, config: dict | 
     """
     if not source_dir or not isinstance(config, dict):
         return
-    if _text_architecture(str(config.get('model_type') or '')) is None:
-        return
-    if os.path.isfile(os.path.join(output_dir, 'config.json')):
+    if (not _is_text_encoder(os.path.basename(os.path.abspath(source_dir)), config)
+            and _text_architecture(str(config.get('model_type') or '')) is None):
         return
     copied = []
+    directories = [source_dir]
+    parent = os.path.dirname(os.path.abspath(source_dir))
+    stem = os.path.basename(os.path.abspath(source_dir))
+    sibling = None
+    if stem == 'text_encoder':
+        sibling = 'tokenizer'
+    elif stem.startswith('text_encoder_'):
+        sibling = 'tokenizer_' + stem[len('text_encoder_'):]
+    if sibling:
+        sibling_dir = os.path.join(parent, sibling)
+        if os.path.isdir(sibling_dir):
+            directories.append(sibling_dir)
     for name in _TEXT_SIDECARS:
-        source = os.path.join(source_dir, name)
         destination = os.path.join(output_dir, name)
-        if os.path.isfile(source) and not os.path.exists(destination):
-            shutil.copy2(source, destination)
-            copied.append(name)
+        if os.path.exists(destination):
+            continue
+        for directory in directories:
+            source = os.path.join(directory, name)
+            if os.path.isfile(source):
+                shutil.copy2(source, destination)
+                copied.append(name)
+                break
     if copied:
         _messages.log('Copied the config and processor beside the quant.')

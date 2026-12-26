@@ -61,12 +61,23 @@ block. Do not copy a token block from an example of a different repo.
 
 Public: SD 1.5, SD 2.1 (``sd2-community/stable-diffusion-2-1``), SDXL (base,
 refiner, inpainting), ``Lightricks/LTX-Video``, Kolors, Stable Cascade, the
-diffusion upscalers, pix2pix.
+diffusion upscalers, pix2pix, ``Tongyi-MAI/Z-Image``,
+``Tongyi-MAI/Z-Image-Turbo``, ``Qwen/Qwen-Image``,
+``black-forest-labs/FLUX.2-klein-4B``, Hunyuan-DiT, HunyuanImage 2.1,
+HunyuanVideo 1.5, MiniMax-H3, MiniMax-H3-Image, Kandinsky 5, Kandinsky 6
+Lite distilled, full Lite, and Pro distilled.
 
 Gated: ``black-forest-labs/FLUX.1-schnell``, ``FLUX.1-dev``,
-``FLUX.1-Fill-dev``, ``FLUX.1-Kontext-dev``, ``krea/Krea-2-Raw``,
-``krea/Krea-2-Turbo``, SD3, SD3.5, ``Lightricks/LTX-2.5-Diffusers``,
-``DeepFloyd/IF-I-M-v1.0``.
+``FLUX.1-Krea-dev``, ``FLUX.1-Fill-dev``, ``FLUX.1-Kontext-dev``,
+``black-forest-labs/FLUX.2-dev``, ``black-forest-labs/FLUX.2-klein-9B``,
+``black-forest-labs/FLUX.2-klein-base-9B``,
+``black-forest-labs/FLUX.2-klein-9b-kv``,
+``black-forest-labs/flux-3-image-klein``,
+``black-forest-labs/flux-3-image-klein-base``,
+``black-forest-labs/flux-3-image-klein-comfy``,
+``krea/Krea-2-Raw``, ``krea/Krea-2-Turbo``,
+``kandinskylab/Kandinsky-6.0-Pro-5s-Diffusers``, SD3, SD3.5,
+``Lightricks/LTX-2.5-Diffusers``, ``DeepFloyd/IF-I-M-v1.0``.
 
 For a gated repo, once at the top::
 

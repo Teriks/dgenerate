@@ -2578,6 +2578,9 @@ class RenderLoopConfig(_types.SetFromMixin):
         a_namer = self._create_attribute_namer(attribute_namer)
 
         self._validate_type_constraints(a_namer)
+        if not self.seeds:
+            raise RenderLoopConfigError(
+                f'{a_namer("seeds")} must contain at least one seed.')
         self._check_pipeline_prompt_enhance(a_namer)
 
         # Setup help mode and validate help-related arguments
@@ -5154,13 +5157,28 @@ class RenderLoopConfig(_types.SetFromMixin):
         """
         new_config = RenderLoopConfig()
 
+        def copy_value(value):
+            # Prompt.copy is a static method, so a list of prompts cannot use
+            # ``value.copy()``. Copy those objects instead of aliasing them.
+            if isinstance(value, _prompt.Prompt):
+                return _prompt.Prompt.copy(value)
+            if isinstance(value, list):
+                return [copy_value(item) for item in value]
+            if isinstance(value, tuple):
+                return tuple(copy_value(item) for item in value)
+            if isinstance(value, dict):
+                return {key: copy_value(item) for key, item in value.items()}
+            if isinstance(value, set):
+                return {copy_value(item) for item in value}
+            if hasattr(value, 'copy') and callable(getattr(value, 'copy')):
+                try:
+                    return value.copy()
+                except TypeError:
+                    return value
+            return value
+
         for attr_name, attr_value in self.__dict__.items():
-            if isinstance(attr_value, (list, tuple, dict, set)):
-                new_config.__dict__[attr_name] = _types.partial_deep_copy_container(attr_value)
-            elif hasattr(attr_value, 'copy') and callable(getattr(attr_value, 'copy')):
-                new_config.__dict__[attr_name] = attr_value.copy()
-            else:
-                new_config.__dict__[attr_name] = attr_value
+            new_config.__dict__[attr_name] = copy_value(attr_value)
 
         return new_config
 

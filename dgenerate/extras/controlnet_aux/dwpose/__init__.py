@@ -4,9 +4,6 @@
 # 3rd Edited by ControlNet
 # 4th Edited by ControlNet (added face and correct hands)
 
-import os
-os.environ["KMP_DUPLICATE_LIB_OK"]="TRUE"
-
 import cv2
 import torch
 import numpy as np

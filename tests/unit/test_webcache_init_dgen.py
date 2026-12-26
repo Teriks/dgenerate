@@ -85,6 +85,13 @@ class LazyWebCacheTest(unittest.TestCase):
         self.assertEqual(second.partial_expiry_delta, datetime.timedelta(days=2))
         self.assertTrue(second.local_files_only)
 
+    def test_cache_env_path_expands_user(self):
+        os.environ['DGENERATE_CACHE'] = '~/dgenerate-cache-expand'
+        expanded = os.path.expanduser('~/dgenerate-cache-expand')
+        self.assertEqual(
+            os.path.normcase(self.webcache.get_web_cache_directory()),
+            os.path.normcase(os.path.join(expanded, 'web')))
+
     def test_offline_mode_context_restores_the_previous_mode(self):
         with self.webcache.offline_mode_context():
             self.assertTrue(self.webcache.cache.local_files_only)

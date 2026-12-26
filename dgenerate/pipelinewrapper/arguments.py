@@ -138,6 +138,11 @@ class GenerationArguments(_types.SetFromMixin):
     images: _types.OptionalImagesOrTensors = None
     """
     Images or tensors for img2img operations, or the base for inpainting operations.
+
+    On model types where a seed image is a condition image, an unmasked
+    ``images`` value is treated as :py:attr:`.GenerationArguments.reference_images`
+    when ``reference_images`` is unset. See
+    :py:func:`dgenerate.pipelinewrapper.model_type_image_is_condition`.
     
     All inputs must be either PIL Images or torch Tensors - mixing both types in the same sequence is not supported.
     

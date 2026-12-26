@@ -10,7 +10,6 @@ from typing import Union
 
 import cv2
 import numpy as np
-import torch
 from huggingface_hub import hf_hub_download
 from PIL import Image
 
@@ -24,7 +23,7 @@ class SamDetector:
         self.mask_generator = mask_generator
     
     @classmethod
-    def from_pretrained(cls, pretrained_model_or_path, model_type="vit_h", filename="sam_vit_h_4b8939.pth", subfolder=None, cache_dir=None):
+    def from_pretrained(cls, pretrained_model_or_path, model_type="vit_h", filename="sam_vit_h_4b8939.pth", subfolder=None, cache_dir=None, local_files_only=False, token=None):
         """
         Possible model_type : vit_h, vit_l, vit_b, vit_t
         download weights from https://github.com/facebookresearch/segment-anything
@@ -32,13 +31,10 @@ class SamDetector:
         if os.path.isdir(pretrained_model_or_path):
             model_path = os.path.join(pretrained_model_or_path, filename)
         else:
-            model_path = hf_hub_download(pretrained_model_or_path, filename, subfolder=subfolder, cache_dir=cache_dir)  
+            model_path = hf_hub_download(pretrained_model_or_path, filename, subfolder=subfolder, cache_dir=cache_dir, local_files_only=local_files_only, token=token)  
         
         sam = sam_model_registry[model_type](checkpoint=model_path)
-        
-        if torch.cuda.is_available():
-            sam.to("cuda")
-        
+
         mask_generator = SamAutomaticMaskGenerator(sam)
 
         return cls(mask_generator)

@@ -18,12 +18,13 @@ class AnylineDetector:
         self.model = model
 
     @classmethod
-    def from_pretrained(cls, pretrained_model_or_path, filename=None, subfolder=None):
+    def from_pretrained(cls, pretrained_model_or_path, filename=None, subfolder=None, cache_dir=None, local_files_only=False, token=None):
         if os.path.isdir(pretrained_model_or_path):
             model_path = os.path.join(pretrained_model_or_path, filename)
         else:
             model_path = hf_hub_download(
-                pretrained_model_or_path, filename, subfolder=subfolder
+                pretrained_model_or_path, filename, subfolder=subfolder,
+                cache_dir=cache_dir, local_files_only=local_files_only, token=token
             )
 
         model = TED()

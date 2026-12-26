@@ -211,9 +211,10 @@ copy --spectrum-warmup-steps, --spectrum-flex-windows, --sada-acc-ranges, or \
 --sada into max-downsample, sx, sy, Lagrange term, interval, or max-fix. \
 --sada already selects those for the model. Write one of those flags only when \
 the user names that value.
-- A .gguf file is only a --transformer, --unet, --wan-second-transformer, or a \
-text encoder named in the model list, including Wan UMT5. The model line stays \
-the Hugging Face repo for the VAE, never the .gguf path. Do not set quantizer= \
+- A .gguf file is a --transformer, --unet, --wan-second-transformer, a \
+text encoder named in the model list, including Wan UMT5, or the model path \
+on a transformer pipeline that loads GGUF as the model. SD 1.5 and SDXL keep \
+the Hugging Face repo as the model line. Do not set quantizer= \
 on that URI and do not use --quantizer gguf. Flux.2 \
 Klein, Qwen-Image, Z-Image, LTX-2.5, and Wan are detected from the file, including \
 Comfy layouts, so no config= is required. --gen-seeds is how many images. Use 1 \

@@ -20,6 +20,24 @@ class PipelineSamplingDefaultsTests(unittest.TestCase):
         self.assertEqual(args.inference_steps, 50)
         self.assertEqual(args.guidance_scale, 5.0)
 
+    def test_qwen_image_omitted_guidance_uses_true_cfg_scale(self):
+        from diffusers import QwenImageControlNetInpaintPipeline, QwenImagePipeline
+        import dgenerate.pipelinewrapper.wrapper as _wrapper
+        import dgenerate.pipelinewrapper.enums as _enums
+
+        for pipeline in (QwenImagePipeline, QwenImageControlNetInpaintPipeline):
+            args = _arguments.GenerationArguments()
+            args.guidance_scale = None
+            _wrapper._resolve_omitted_sampling(
+                args, _enums.ModelType.QWEN_IMAGE, pipeline)
+            self.assertEqual(args.guidance_scale, 4.0)
+
+        qwen21 = _arguments.GenerationArguments()
+        qwen21.guidance_scale = None
+        _wrapper._resolve_omitted_sampling(
+            qwen21, _enums.ModelType.QWEN_IMAGE_21, None)
+        self.assertEqual(qwen21.guidance_scale, 1.0)
+
     def test_explicit_values_are_unchanged(self):
         args = _arguments.GenerationArguments()
         args.inference_steps = 30

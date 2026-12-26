@@ -129,7 +129,8 @@ class AnylineProcessor(_imageprocessor.ImageProcessor):
                 estimated_size=self.size_estimate,
                 method=lambda:
                 _cna.AnylineDetector.from_pretrained(
-                    'TheMistoAI/MistoLine', filename='MTEED.pth', subfolder='Anyline')
+                    'TheMistoAI/MistoLine', filename='MTEED.pth', subfolder='Anyline',
+                    local_files_only=self.local_files_only, token=self.auth_token)
             )
 
         self.register_module(self._anyline)

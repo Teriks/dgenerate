@@ -45,6 +45,7 @@ _TEXT_SIDECARS = (
     'special_tokens_map.json',
     'added_tokens.json',
     'vocab.json',
+    'vocab.txt',
     'merges.txt',
     'chat_template.json',
     'chat_template.jinja',
@@ -62,12 +63,19 @@ def normalize_repo_id(repo: str) -> str:
     :raises QuantExportError: The value is empty or not a repository id.
     """
     text = (repo or '').strip()
-    for prefix in ('https://huggingface.co/', 'http://huggingface.co/', 'huggingface.co/'):
-        if text.lower().startswith(prefix):
+    lowered = text.lower()
+    for prefix in (
+            'https://huggingface.co/', 'http://huggingface.co/',
+            'https://www.huggingface.co/', 'http://www.huggingface.co/',
+            'https://hf.co/', 'http://hf.co/',
+            'huggingface.co/', 'www.huggingface.co/', 'hf.co/'):
+        if lowered.startswith(prefix):
             text = text[len(prefix):]
             break
     text = text.split('?', 1)[0].split('#', 1)[0].strip('/')
     parts = [part for part in text.split('/') if part]
+    if parts and parts[0].lower() == 'models':
+        parts = parts[1:]
     if len(parts) >= 2:
         text = parts[0] + '/' + parts[1]
     elif parts:
@@ -386,8 +394,13 @@ def components_in_filenames(files: list[tuple[str, int]]) -> list[str]:
     found = []
     for path, _size in files:
         parsed = parse_quant_filename(path)
-        if parsed and parsed[0] not in found:
-            found.append(parsed[0])
+        if parsed is None:
+            continue
+        name = parsed[0]
+        if name.startswith('mmproj-') or os.path.basename(path.replace('\\', '/')).startswith('mmproj-'):
+            continue
+        if name not in found:
+            found.append(name)
     return found
 
 
@@ -939,6 +952,9 @@ def _predicted_files(formats, quantizers, comfy, llama, subfolders) -> list[str]
             for fmt in formats:
                 suffix = '.gguf' if fmt in gguf_names else '.safetensors'
                 names.append(f'{safe}-{fmt}{marker}{suffix}')
+                if (comfy or llama) and fmt in gguf_names and (
+                        'text_encoder' in component or component == '{component}'):
+                    names.append(f'mmproj-{safe}-{fmt}{marker}{suffix}')
     for spec in quantizers:
         names.append(spec.folder + '/')
     return names

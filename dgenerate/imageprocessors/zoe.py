@@ -95,7 +95,10 @@ class ZoeDepthProcessor(_imageprocessor.ImageProcessor):
             self._zoe = self.load_object_cached(
                 tag="lllyasviel/Annotators",
                 estimated_size=self.size_estimate,
-                method=lambda: _cna.ZoeDetector.from_pretrained("lllyasviel/Annotators")
+                method=lambda: _cna.ZoeDetector.from_pretrained(
+                    "lllyasviel/Annotators",
+                    local_files_only=self.local_files_only,
+                    token=self.auth_token)
             )
 
         self.register_module(self._zoe)

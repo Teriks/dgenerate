@@ -18,9 +18,73 @@
 # LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+import os
 import typing
 
+import dgenerate.messages as _messages
 import dgenerate.textprocessing as _textprocessing
+
+
+# Official ADetailer detector filenames from Bingsu/adetailer.
+_ADETAILER_OFFICIAL_ASSETS = {
+    'face_yolov8n.pt',
+    'face_yolov8s.pt',
+    'face_yolov8m.pt',
+    'face_yolov9c.pt',
+    'hand_yolov8n.pt',
+    'hand_yolov8s.pt',
+    'hand_yolov9c.pt',
+    'person_yolov8n-seg.pt',
+    'person_yolov8s-seg.pt',
+    'person_yolov8m-seg.pt',
+    'deepfashion2_yolov8s-seg.pt',
+}
+
+
+def is_official_yolo_asset(model_spec: str | None, model_path: str | None = None) -> bool:
+    """True when the model is a known official Ultralytics or ADetailer asset."""
+    names = set(_ADETAILER_OFFICIAL_ASSETS)
+    try:
+        from ultralytics.utils.downloads import GITHUB_ASSETS_NAMES
+        names.update(GITHUB_ASSETS_NAMES)
+    except Exception:
+        pass
+
+    for candidate in (model_spec, model_path):
+        if not candidate:
+            continue
+        text = str(candidate).split('?')[0].replace('\\', '/')
+        base = os.path.basename(text)
+        if text in names or base in names:
+            return True
+    return False
+
+
+def load_ultralytics_model(factory, model_path: str, model_spec: str | None = None):
+    """
+    Load an Ultralytics YOLO/SAM checkpoint with safe unpickling enabled.
+
+    Untrusted pickles are not executed. If a known official asset fails safe
+    load, retry without the restriction. Arbitrary user paths and URLs never
+    fall back.
+    """
+    import ultralytics.nn.tasks as _ultra_tasks
+
+    previous = _ultra_tasks.SAFE_LOAD
+    _ultra_tasks.SAFE_LOAD = True
+    try:
+        try:
+            return factory(model_path)
+        except Exception as error:
+            if not is_official_yolo_asset(model_spec, model_path):
+                raise
+            _messages.debug_log(
+                f'Ultralytics safe load failed for official asset '
+                f'"{model_spec or model_path}": {error}. Retrying without safe load.')
+            _ultra_tasks.SAFE_LOAD = False
+            return factory(model_path)
+    finally:
+        _ultra_tasks.SAFE_LOAD = previous
 
 
 def yolo_filters_parse(

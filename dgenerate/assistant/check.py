@@ -43,12 +43,24 @@ import collections.abc
 
 from dgenerate.assistant.corpus import media_kind
 
-# Directives that load models, touch the file system, run programs, or end the process.
-_STUBBED_DIRECTIVES = (
-    'image_process', 'prompt_upscale', 'exec', 'mv', 'cp', 'mkdir', 'rmdir', 'rm',
-    'save_modules', 'use_modules', 'clear_modules', 'clear_object_cache', 'clear_device_cache',
-    'import_plugins', 'exit',
-)
+# Directives that may run during validation. Everything else is a no-op, including
+# \cd, \pushd, \popd, \import, \env, \assistant, \quantize, \to_diffusers,
+# \kernel_warmup, and any plugin directive that mutates the process.
+_SAFE_DIRECTIVES = frozenset({
+    'help', 'templates_help', 'directives_help', 'functions_help',
+    'quantizer_help', 'image_processor_help', 'latents_processor_help',
+    'prompt_weighter_help', 'prompt_upscaler_help',
+    'pwd', 'ls', 'list_object_caches', 'download', 'image_process',
+})
+
+# Transformer pipelines that accept a .gguf file as the model path.
+_GGUF_AS_MODEL_TYPES = frozenset({
+    'sd3', 'sd3-pix2pix', 'flux', 'flux-fill', 'flux-kontext', 'flux2', 'flux2-klein-kv',
+    'flux3', 'z-image', 'z-image-omni', 'qwen-image', 'qwen-image-edit', 'qwen-image-layered',
+    'qwen-image-21', 'krea2', 'kandinsky5-image', 'kandinsky5-video', 'kandinsky6-video',
+    'hydit', 'hyimage-21', 'hyimage-21-refiner', 'minimax-h3-image', 'minimax-h3-video',
+    'ltx2', 'ltx-video', 'wan', 'wan-animate', 'wan-animate-2', 'hyvideo-15', 'motif-video',
+})
 
 _ASSIGN_DIRECTIVE = re.compile(
     r'^[ \t]*\\(set[ep]?|gen_seeds|download)[ \t]+(\w+)', re.MULTILINE)
@@ -534,6 +546,20 @@ def _model_type_mismatch(model_path: str, model_type: str) -> str | None:
     return message
 
 
+def _argv_model_type(argv) -> str:
+    """``--model-type`` from raw arguments, or ``sd`` when it is omitted."""
+    args = list(argv)
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg in ('-mt', '--model-type') and index + 1 < len(args):
+            return args[index + 1].strip('"\'')
+        if arg.startswith('--model-type=') or arg.startswith('-mt='):
+            return arg.split('=', 1)[1].strip('"\'')
+        index += 1
+    return 'sd'
+
+
 def _argv_type_mismatch(argv) -> str | None:
     """
     The same family check from raw arguments, for an invocation that
@@ -557,13 +583,38 @@ def _argv_type_mismatch(argv) -> str | None:
     return _model_type_mismatch(model_path, model_type)
 
 
+def _model_path_without_query(path: str) -> str:
+    return str(path or '').split(';', 1)[0].split('?', 1)[0]
+
+
+def _is_gguf_model_path(path: str) -> bool:
+    import dgenerate.hfhub as _hfhub
+    return _hfhub.is_gguf_model(path)
+
+
+def _gguf_as_model_problem(path: str, model_type: str) -> str | None:
+    """
+    Reject a GGUF model path on a pipeline that cannot load one. Query strings
+    are stripped the same way :py:func:`dgenerate.hfhub.is_gguf_model` strips them.
+    """
+    if not _is_gguf_model_path(path):
+        return None
+    if model_type in _GGUF_AS_MODEL_TYPES:
+        return None
+    return ('A .gguf file is a transformer replacement, not the model path for '
+            f'--model-type {model_type or "sd"}. Use a Hugging Face repo as the first line and '
+            '--transformer path/to/file.gguf, or a --model-type that loads a GGUF as the model.')
+
+
 def _model_path_problem(path: str) -> str | None:
     """
     An error message for a model path that is not a repo id, an existing path, a URL, or a file.
     """
-    if not path or os.path.exists(path) or '://' in path or _REPO_ID.match(path):
+    cleaned = _model_path_without_query(path)
+    if not path or os.path.exists(path) or os.path.exists(cleaned) or '://' in path or _REPO_ID.match(path):
         return None
-    if os.path.splitext(path)[1].lower() in ('.safetensors', '.ckpt', '.bin', '.pt', '.pth', '.gguf'):
+    if _is_gguf_model_path(path) or os.path.splitext(cleaned)[1].lower() in (
+            '.safetensors', '.ckpt', '.bin', '.pt', '.pth', '.gguf'):
         return None
     if path.replace('\\', '/').count('/') < 2 or path.startswith(('.', '/', '\\', 'path/to/')) \
             or os.path.splitdrive(path)[0]:
@@ -710,9 +761,10 @@ def _missing_weight_marks(config, weighter, names: tuple[str, ...]) -> bool:
 
 _IMAGE_MODEL_TYPES = frozenset({
     'sd', 'sdxl', 'sd3', 'flux', 'flux-fill', 'flux-kontext', 'flux2', 'flux2-klein-kv',
-    'z-image', 'z-image-omni', 'qwen-image', 'qwen-image-edit', 'qwen-image-layered', 'pix2pix',
-    'sdxl-pix2pix', 'sd3-pix2pix', 'kolors', 'upscaler-x2', 'upscaler-x4',
-    'if', 'ifs', 'ifs-img2img',
+    'flux3', 'z-image', 'z-image-omni', 'qwen-image', 'qwen-image-edit', 'qwen-image-layered',
+    'qwen-image-21', 'krea2', 'kandinsky5-image', 'hydit', 'hyimage-21', 'hyimage-21-refiner',
+    'minimax-h3-image', 'pix2pix', 'sdxl-pix2pix', 'sd3-pix2pix', 'kolors', 'upscaler-x2',
+    'upscaler-x4', 'if', 'ifs', 'ifs-img2img', 's-cascade',
 })
 _NEED_SEEDS = frozenset({
     'flux-fill', 'flux-kontext', 'pix2pix', 'sdxl-pix2pix', 'sd3-pix2pix',
@@ -757,11 +809,8 @@ class _UriChecker:
                         self.prompt_weighters, self.prompt_upscalers)
 
     def load_plugin_modules(self, paths):
-        for loader in self.loaders:
-            try:
-                loader.load_plugin_modules(paths)
-            except Exception:
-                pass
+        # Validation must not import --plugin-modules into this process.
+        return
 
     @staticmethod
     def _uris(value) -> list[str]:
@@ -861,21 +910,28 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
             return 0
         note_placeholders(argv)
         invocations.append({'line': runner.current_line, 'argv': list(argv)})
+        parsed_type = ''
         try:
             with _quiet():
                 runner.render_loop.config = _arguments.parse_args(list(argv), throw=True, log_error=False)
             runner.template_variables.update(runner._generate_template_variables())
+            parsed_type = _model_type_str(runner.render_loop.config)
         except (Exception, SystemExit):
             # Reported when the invocation is validated below.
-            pass
+            parsed_type = _argv_model_type(argv)
         image, animation = _placeholder_outputs(list(argv))
-        generated.update((image, animation))
+        generated.add(image)
         runner.template_variables['last_images'] = [image]
-        runner.template_variables['last_animations'] = [animation]
         last_from_process = False
         current_last_images = [image]
-        last_animation_path = animation
         last_process_kind = None
+        if parsed_type in _video_model_types():
+            generated.add(animation)
+            runner.template_variables['last_animations'] = [animation]
+            last_animation_path = animation
+        else:
+            runner.template_variables['last_animations'] = []
+            last_animation_path = None
         return 0
 
     runner.invoker = invoker
@@ -938,8 +994,6 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                                            f'"\\set input_image {{{{ quote(first(last_images)) }}}}" directly after '
                                            f'the invocation that generates it, and use {{{{ input_image }}}} '
                                            f'as the input of each \\image_process.'})
-                if parsed.plugin_module_paths:
-                    uri_checker.load_plugin_modules(parsed.plugin_module_paths)
                 for problem in uri_checker.image_process(parsed.processors):
                     errors.append({'line': runner.current_line, 'message': f'\\image_process: {problem}'})
         except Exception as e:
@@ -965,11 +1019,13 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
         current_last_images = [output]
         return 0
 
-    for name in _STUBBED_DIRECTIVES:
-        if name in runner.directives:
+    for name in list(runner.directives):
+        if name not in _SAFE_DIRECTIVES:
             runner.directives[name] = stub
     runner.directives['image_process'] = image_process
     runner.directives['download'] = _placeholder_download(runner)
+    runner._handle_env_directive = lambda line: True
+    runner._handle_unset_env_directive = lambda line: True
     runner.template_functions['download'] = lambda url, *a, **kw: os.path.join('downloads', os.path.basename(url))
 
     image_size = runner.template_functions['image_size']
@@ -1008,13 +1064,22 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
     runner.template_functions['image_height'] = placeholder_image_height
     runner.template_functions['scale_size'] = placeholder_scale_size
 
+    start_cwd = os.getcwd()
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             runner.run_string(text)
     except SystemExit:
         pass
     except Exception as e:
-        errors.append({'line': runner.current_line, 'message': f'{type(e).__name__}: {e}'})
+        message = f'{type(e).__name__}: {e}'
+        if 'empty iterable' in str(e) and 'last_animations' in text:
+            message = ('last_animations is empty after a still-image invocation. '
+                       'Image models and MiniMax still keyframes use last_images or '
+                       'the user photo as --image-seeds, not last_animations.')
+        errors.append({'line': runner.current_line, 'message': message})
+    finally:
+        if os.getcwd() != start_cwd:
+            os.chdir(start_cwd)
 
     if not invocations and not directive_calls and not errors:
         errors.append({'line': None, 'message': 'The config contains no dgenerate invocation.'})
@@ -1061,8 +1126,6 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                     warnings.append(entry)
         else:
             try:
-                if config.plugin_module_paths:
-                    uri_checker.load_plugin_modules(config.plugin_module_paths)
                 for problem in uri_checker.invocation(config):
                     errors.append({'line': line, 'message': problem})
                 for problem in _model_uri_syntax(config):
@@ -1090,20 +1153,15 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                     if blob_problem:
                         errors.append({'line': line, 'message': blob_problem})
                 model_path = config.model_path or ''
-                if model_path.lower().endswith('.gguf'):
-                    errors.append({
-                        'line': line,
-                        'message': 'A .gguf file is a transformer or UNet replacement, not the '
-                                   'model path. Use the Hugging Face repo as the first line and '
-                                   '--transformer path/to/file.gguf (see the Flux, Flux.2, SD3, '
-                                   'Z-Image, Qwen-Image, LTX, and Wan GGUF examples).',
-                    })
+                mt = _model_type_str(config)
+                gguf_problem = _gguf_as_model_problem(model_path, mt)
+                if gguf_problem:
+                    errors.append({'line': line, 'message': gguf_problem})
                 problem = _model_path_problem(model_path) or \
                     _repo_problem(model_path, repo_problems) or \
                     _variant_problem(model_path, config.variant, repo_files)
                 if problem:
                     errors.append({'line': line, 'message': problem})
-                mt = _model_type_str(config)
                 import dgenerate.assistant.prompt as _prompt
                 cuda, gib, bitsandbytes, sdnq = memory
                 problem = _prompt.memory_problem(
@@ -1179,7 +1237,7 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                         'line': line,
                         'message': f'--model-type {mt} needs --image-seeds.',
                     })
-                if mt in _IMAGE_MODEL_TYPES:
+                if mt in _IMAGE_MODEL_TYPES or mt not in _video_model_types():
                     for seed in seeds:
                         if 'last_animations' in seed or (
                                 prev_animation and prev_animation.replace('\\', '/')
@@ -1188,6 +1246,19 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                                 'line': line,
                                 'message': f'--model-type {mt} is an image model. Use last_images '
                                            f'or the user photo as --image-seeds, not last_animations.',
+                            })
+                            break
+                if mt == 'minimax-h3-video':
+                    for seed in seeds:
+                        if 'reference=' in seed:
+                            continue
+                        if 'last_animations' in seed or (
+                                prev_animation and prev_animation.replace('\\', '/')
+                                in seed.replace('\\', '/')):
+                            errors.append({
+                                'line': line,
+                                'message': 'MiniMax still keyframes use last_images or a photo, '
+                                           'not last_animations. last_animations is a video file.',
                             })
                             break
                 if mt in ('ltx2', 'ltx-video', 'wan') and not prev_was_video:
@@ -1213,7 +1284,7 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                                        'img2img with --image-seed-strengths. For a latent handoff to '
                                        'a refiner, use --denoising-start instead of strengths.',
                         })
-                if 'refiner' in model_path.lower() and seeds and not config.denoising_start:
+                if mt == 'sdxl' and 'refiner' in model_path.lower() and seeds and not config.denoising_start:
                     if not any(s.startswith('latents:') or s.endswith('.pt') for s in seeds):
                         errors.append({
                             'line': line,
@@ -1259,6 +1330,8 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
                 prev_image_format = config.image_format
                 prev_was_video = mt in _video_model_types()
                 _img, prev_animation = _placeholder_outputs(list(argv))
+                if not prev_was_video:
+                    prev_animation = None
             except SystemExit:
                 errors.append({'line': line, 'message': 'dgenerate exited while parsing the invocation.'})
             except Exception as e:
@@ -1278,12 +1351,27 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
     }
 
 
+def _submission_problems(report: dict) -> list[dict]:
+    """
+    Errors plus missing local files and ``path/to/`` placeholders.
+
+    ``check_config`` keeps those as warnings so an official example can still
+    parse. A submitted config is not accepted while they remain.
+    """
+    problems = list(report.get('errors') or [])
+    for entry in report.get('warnings') or []:
+        message = entry.get('message') or ''
+        if entry.get('placeholder') or 'does not exist' in message or 'placeholder' in message:
+            problems.append(entry)
+    return problems
+
+
 def check_config_text(config: str) -> str:
     """Short report for the ``check_config`` tool. The model fixes the text and calls again."""
     if not (config or '').strip():
         return 'Missing config text. Pass the complete config in the config argument.'
     report = check_config(config)
-    errors = report.get('errors') or []
+    errors = _submission_problems(report)
     if not errors:
         return 'No problems. Call submit_config with this config. Do not write it in the message.'
     lines = ['Fix these problems, then call check_config again.']
@@ -1302,15 +1390,15 @@ def consider_submission(config: str) -> tuple[bool, str, int]:
     Accept a ``submit_config`` payload, or return the problems.
 
     Comments that sit between options are moved above the model path first,
-    so a small model is not asked to repair that itself.
+    so a small model is not asked to repair that itself. Missing files and
+    ``path/to/`` placeholders are not accepted.
     """
     from dgenerate.assistant.prompt import lift_comments_between_options
     lifted = lift_comments_between_options(config or '')
     if not lifted.strip():
         return False, check_config_text(lifted), 0
     report = check_config(lifted)
-    errors = report.get('errors') or []
-    if not errors:
+    if not _submission_problems(report):
         return True, lifted, int(report.get('invocations') or 0)
     return False, check_config_text(lifted), 0
 

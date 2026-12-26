@@ -72,10 +72,11 @@ def _vs_install_path() -> str | None:
 
 
 def _vcvars_environment(script: str) -> dict[str, str] | None:
-    # A single string, not an argument list. list2cmdline escapes the quotes
-    # around a path that contains spaces, and cmd then cannot find the script.
+    # Pass the script as its own argv element so a path with spaces is not
+    # interpolated into a cmd command string. ``&& set`` stays in the same
+    # cmd session so the vcvars environment can be captured.
     completed = subprocess.run(
-        f'cmd /u /c call "{script}" >nul && set',
+        ['cmd.exe', '/u', '/c', 'call', script, '&&', 'set'],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,

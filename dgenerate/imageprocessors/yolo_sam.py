@@ -349,7 +349,8 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
             self._yolo_model_obj = self.load_object_cached(
                 tag=self._yolo_model_path,
                 estimated_size=yolo_model_size,
-                method=lambda: _YOLO(self._yolo_model_path)
+                method=lambda: _util.load_ultralytics_model(
+                    _YOLO, self._yolo_model_path, self._yolo_model)
             )
             self.register_module(self._yolo_model_obj.model)
         except Exception as e:
@@ -364,7 +365,8 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
                 self._sam_model_obj = self.load_object_cached(
                     tag=self._sam_model_path,
                     estimated_size=sam_model_size,
-                    method=lambda: _SAM(sam_asset),
+                    method=lambda: _util.load_ultralytics_model(
+                        lambda path: _SAM(path), self._sam_model_path, sam_asset),
                 )
                 self.register_module(self._sam_model_obj.model)
                 
@@ -567,7 +569,8 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
         line_width, font_size, text_padding = self._calculate_line_width_font_size(image.size)
 
         # Run YOLO detection
-        yolo_results = self._yolo_model_obj(input_image, conf=self._confidence)
+        yolo_results = self._yolo_model_obj(
+            input_image, conf=self._confidence, device=self.device)
 
         sorted_indices = []
         bboxes = None
@@ -645,7 +648,8 @@ class YOLOSAMProcessor(_imageprocessor.ImageProcessor):
         # Run SAM with box prompts
         sam_results = []
         try:
-            sam_result = self._sam_model_obj(input_image, bboxes=sam_boxes)[0]
+            sam_result = self._sam_model_obj(
+                input_image, bboxes=sam_boxes, device=self.device)[0]
             if sam_result.masks is not None and len(sam_result.masks) > 0:
                 # Extract each mask individually
                 for i in range(len(sam_result.masks)):

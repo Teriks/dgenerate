@@ -536,7 +536,7 @@ class DgenerateConsole(tk.Tk):
             master=self._paned_window_horizontal,
             on_error=lambda s: self._write_console_message(s, error=True),
             on_info=lambda s: self._write_console_message(s),
-            get_cwd=lambda: self._shell_procmon.cwd(),
+            get_cwd=lambda: self._shell_cwd(),
             initial_window_geometry='512x512',
             window_title='Image Preview'
         )
@@ -663,7 +663,15 @@ class DgenerateConsole(tk.Tk):
         self._shell_procmon.popen([DGENERATE_EXE, '--shell'], env=env)
 
         def process_monitor_events():
-            self._shell_procmon.process_events()
+            try:
+                self._shell_procmon.process_events()
+            except Exception as e:
+                # One bad callback must not stop the after() pump.
+                try:
+                    self._write_console_message(
+                        f'Console process monitor error: {e}\n', error=True)
+                except Exception:
+                    print(f'Console process monitor error: {e}', file=sys.stderr)
 
             self.after(self._output_refresh_rate, process_monitor_events)
 
@@ -763,7 +771,7 @@ class DgenerateConsole(tk.Tk):
             master=self,
             populate=self._replace_input_text,
             dgenerate_exe=DGENERATE_EXE,
-            get_cwd=lambda: self._shell_procmon.cwd(deep=True),
+            get_cwd=lambda: self._shell_cwd(deep=True),
             get_offline=self._offline_mode_var.get,
             get_editor=lambda: self._input_text.text.get('1.0', 'end-1c'),
             release_shell_memory=lambda done: _assistantform.release_shell_device_cache(
@@ -832,7 +840,7 @@ class DgenerateConsole(tk.Tk):
 
     def _input_text_insert_directory_path(self):
         d = _filedialog.open_directory_dialog(
-            initialdir=self._shell_procmon.cwd())
+            initialdir=self._shell_cwd())
 
         if d is None:
             return
@@ -841,7 +849,7 @@ class DgenerateConsole(tk.Tk):
 
     def _input_text_insert_file_path(self):
         f = _filedialog.open_file_dialog(
-            initialdir=self._shell_procmon.cwd())
+            initialdir=self._shell_cwd())
 
         if f is None:
             return
@@ -850,7 +858,7 @@ class DgenerateConsole(tk.Tk):
 
     def _input_text_insert_file_path_save(self):
         f = _filedialog.open_file_save_dialog(
-            initialdir=self._shell_procmon.cwd())
+            initialdir=self._shell_cwd())
 
         if f is None:
             return
@@ -913,11 +921,17 @@ class DgenerateConsole(tk.Tk):
             return 'utf-8', content
 
         result = charset_normalizer.from_path(file_name).best()
+        if result is None:
+            raise ValueError(f'Could not detect the encoding of "{file_name}".')
 
         return result.encoding, result.output().decode('utf-8')
 
     def load_file(self, file_name):
-        encoding, content = self._load_to_utf8(file_name)
+        try:
+            encoding, content = self._load_to_utf8(file_name)
+        except (OSError, ValueError, UnicodeDecodeError) as e:
+            self._write_console_message(f'Failed to load file: {e}\n', error=True)
+            return
 
         self._input_text.text.replace('1.0', tk.END, content)
 
@@ -1168,12 +1182,18 @@ class DgenerateConsole(tk.Tk):
                 self._image_preview_load_image(mentioned_path)
             else:
                 path = os.path.join(
-                    self._shell_procmon.cwd(deep=True), mentioned_path)
+                    self._shell_cwd(deep=True), mentioned_path)
                 self._image_preview_load_image(path)
+
+    def _shell_cwd(self, deep=False):
+        directory = self._shell_procmon.cwd(deep=deep)
+        if directory:
+            return directory
+        return self._last_known_working_dir or os.getcwd()
 
     def _update_cwd_title(self, directory=None):
         if directory is None:
-            directory = self._shell_procmon.cwd()
+            directory = self._shell_cwd()
         self.title(f'Dgenerate Console: {directory}')
         self._last_known_working_dir = directory
 
@@ -1272,13 +1292,13 @@ class DgenerateConsole(tk.Tk):
         
         # Check if new settings file exists
         if settings_path.exists():
-            with settings_path.open('r', encoding='utf-8') as file:
-                config = json.load(file)
+            config = _read_json_file(settings_path, {})
         # Check if old settings file exists and migrate it
         elif old_settings_path.exists():
             try:
-                with old_settings_path.open('r', encoding='utf-8') as file:
-                    config = json.load(file)
+                config = _read_json_file(old_settings_path, None)
+                if not isinstance(config, dict):
+                    raise ValueError('old console settings are not an object')
                 # Save to new location
                 with settings_path.open('w', encoding='utf-8') as file:
                     json.dump(config, file)
@@ -1288,6 +1308,9 @@ class DgenerateConsole(tk.Tk):
             except Exception as e:
                 print(f'Warning: Failed to migrate old console settings: {e}', file=sys.stderr)
                 config = None
+
+        if not isinstance(config, dict):
+            config = None
         
         if config:
             sash_width = config.get('sash_width', self._sash_width)
@@ -1415,15 +1438,19 @@ class DgenerateConsole(tk.Tk):
         
         # Check if new history file exists
         if history_path.exists():
-            with history_path.open('r', encoding='utf-8') as file:
-                self._command_history = json.load(file)[-self._max_command_history:]
-                self._current_command_index = len(self._command_history)
+            history = _read_json_file(history_path, [])
+            if not isinstance(history, list):
+                history = []
+            self._command_history = history[-self._max_command_history:]
+            self._current_command_index = len(self._command_history)
         # Check if old history file exists and migrate it
         elif old_history_path.exists():
             try:
-                with old_history_path.open('r', encoding='utf-8') as file:
-                    self._command_history = json.load(file)[-self._max_command_history:]
-                    self._current_command_index = len(self._command_history)
+                history = _read_json_file(old_history_path, None)
+                if not isinstance(history, list):
+                    raise ValueError('old console history is not a list')
+                self._command_history = history[-self._max_command_history:]
+                self._current_command_index = len(self._command_history)
                 # Save to new location
                 with history_path.open('w', encoding='utf-8') as file:
                     json.dump(self._command_history, file)
@@ -1629,7 +1656,7 @@ class DgenerateConsole(tk.Tk):
         path = self._shell_unquote_path(path)
 
         if not os.path.exists(path):
-            abs_path = os.path.join(self._shell_procmon.cwd(deep=True), path)
+            abs_path = os.path.join(self._shell_cwd(deep=True), path)
             if not os.path.exists(abs_path):
                 return False
             path = abs_path
@@ -1660,7 +1687,7 @@ class DgenerateConsole(tk.Tk):
         path = self._shell_unquote_path(selected_text)
 
         if not os.path.isabs(path):
-            path = os.path.join(self._shell_procmon.cwd(deep=True), path)
+            path = os.path.join(self._shell_cwd(deep=True), path)
 
         if not self._tearoff_image_pane.is_pane_visible() and not self._tearoff_image_pane.is_window_visible():
             self._tearoff_image_pane.set_pane_visible(True)
@@ -1682,7 +1709,7 @@ class DgenerateConsole(tk.Tk):
 
         path = self._shell_unquote_path(selected_text)
         if not os.path.isabs(path):
-            path = os.path.join(self._shell_procmon.cwd(deep=True), path)
+            path = os.path.join(self._shell_cwd(deep=True), path)
 
         _showindirectory.show_in_directory(path)
 
@@ -1780,6 +1807,15 @@ def _silence_appkit_window_move_warning() -> None:
     os.dup2(write_fd, 2)
     os.close(write_fd)
     _silence_appkit_window_move_warning.installed = True
+
+
+def _read_json_file(path, default):
+    """Load JSON from ``path``. Corrupt or unreadable files become ``default``."""
+    try:
+        with path.open('r', encoding='utf-8') as file:
+            return json.load(file)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return default
 
 
 def main(args: collections.abc.Sequence[str]):

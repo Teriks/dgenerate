@@ -523,6 +523,10 @@ def _resolve_omitted_sampling(
     if user_args.guidance_scale is None:
         if _enums.model_type_is_qwen_image_21(model_type):
             user_args.guidance_scale = 1.0
+        elif _enums.model_type_is_qwen_image_family(model_type):
+            # ``--guidance-scales`` is true_cfg_scale (default 4.0). Do not
+            # read the pipeline guidance_scale default of None or 1.0.
+            _sampling.resolved_qwen_image_guidance_scale(source, user_args)
         elif _enums.model_type_is_krea2(model_type):
             distilled = bool(_loaded_pipeline_config_flag(pipeline, 'is_distilled', False))
             user_args.guidance_scale = 0.0 if distilled else 4.5
@@ -741,6 +745,7 @@ class PipelineWrapper:
         text_encoder_uris = self._normalize_uris(text_encoder_uris)
         second_model_text_encoder_uris = self._normalize_uris(second_model_text_encoder_uris)
         controlnet_uris = self._normalize_uris(controlnet_uris)
+        control_lora_uris = self._normalize_uris(control_lora_uris)
         t2i_adapter_uris = self._normalize_uris(t2i_adapter_uris)
         adetailer_detector_uris = self._normalize_uris(adetailer_detector_uris)
 
@@ -951,6 +956,8 @@ class PipelineWrapper:
         self._s_cascade_decoder_pipeline = None
         self._auth_token = auth_token
         self._pipeline_type = None
+        self._pipeline_pag = False
+        self._sdxl_refiner_pag = False
         self._local_files_only = local_files_only
         self._recall_main_pipeline = None
         self._recall_secondary_pipeline = None
@@ -1000,6 +1007,8 @@ class PipelineWrapper:
 
         self._adetailer_crop_control_image = adetailer_crop_control_image
 
+        self._reject_unsupported_video_adapters()
+
         # Initialize inpaint crop info (used internally for crop/paste operations)
         self._inpaint_crop_info = None
         self._padding_mask_crop = None
@@ -1019,6 +1028,46 @@ class PipelineWrapper:
 
         self._inference_width = None
         self._inference_height = None
+
+    def _reject_unsupported_video_adapters(self):
+        """Reject video ControlNets and adapters the CLI already refuses.
+
+        MiniMax-H3 video accepts one Fun control branch. Other video model
+        types accept no ControlNet, Control LoRA, T2I adapter, or IP-Adapter.
+        """
+        if not _enums.model_type_is_video_family(self._model_type):
+            return
+
+        model_type = _enums.get_model_type_string(self._model_type)
+        if self._control_lora_uris:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'control_lora_uris cannot be used with video model types.')
+        if self._t2i_adapter_uris:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f't2i_adapter_uris cannot be used with video model types.')
+        if self._ip_adapter_uris:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'ip_adapter_uris cannot be used with video model types.')
+        if not self._controlnet_uris:
+            return
+        if not _enums.model_type_is_minimax_h3(self._model_type):
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'controlnet_uris cannot be used with --model-type {model_type}. '
+                'minimax-h3-video accepts one MiniMax-H3 Fun control branch.')
+        if len(self._controlnet_uris) != 1:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'minimax-h3-video accepts one controlnet_uris model.')
+        try:
+            parsed_control = _uris.ControlNetUri.parse(
+                self._controlnet_uris[0], _enums.ModelType.MINIMAX_H3)
+        except _uris.InvalidControlNetUriError as error:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'controlnet_uris: {error}') from error
+        if (parsed_control.start != 0.0 or parsed_control.end != 1.0
+                or parsed_control.compile):
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'minimax-h3-video controlnet_uris accepts scale and quantizer. '
+                'start, end, mode, and compile are not used.')
 
     @property
     def prompt_weighter_loader(self) -> _promptweighters.PromptWeighterLoader:
@@ -2162,6 +2211,49 @@ class PipelineWrapper:
                 decoded, user_args.decoded_latents_image_processor_uris, user_args)
         user_args.reference_images = decoded
 
+    def _promote_condition_seed_images(self, user_args: _arguments.GenerationArguments):
+        """Treat unmasked ``images`` as condition references for library callers.
+
+        The CLI copies those seeds onto ``reference_images``. Direct
+        ``PipelineWrapper(...)(images=[seed])`` does the same when
+        ``reference_images`` is unset. Masked seeds and ADetailer stay on
+        ``images``. HunyuanImage refiner already accepts either field.
+        """
+        if not _enums.model_type_image_is_condition(self._model_type):
+            return
+        if user_args.mask_images is not None or self._parsed_adetailer_detector_uris:
+            return
+        if user_args.images and not user_args.reference_images:
+            user_args.reference_images = list(user_args.images)
+            user_args.images = None
+
+    def _resize_condition_reference_images(self, user_args: _arguments.GenerationArguments):
+        """Resize condition ``reference_images`` the way img2img seeds are resized.
+
+        The CLI resizes seed images before they reach the wrapper. Library
+        callers skip that path, so the wrapper applies the same resize here.
+        Stable Cascade and MiniMax-H3-Image keep the incoming size, matching
+        the CLI. Independent references may differ in size.
+        """
+        references = user_args.reference_images
+        if not references:
+            return
+        if any(_torchutil.is_tensor(item) for item in references):
+            return
+        if (_enums.model_type_is_s_cascade_family(self._model_type)
+                or _enums.model_type_is_minimax_h3_image(self._model_type)):
+            return
+        images = [
+            item for item in references
+            if isinstance(item, PIL.Image.Image)
+        ]
+        if len(images) != len(references):
+            return
+        if not _enums.model_type_seed_images_may_differ(self._model_type):
+            self._validate_images_all_same_size('condition reference images', images)
+        user_args.reference_images = self._resize_images_to_user_dimensions(
+            images, user_args)
+
     # noinspection PyMethodMayBeStatic
     def _output_align(self) -> int:
         """
@@ -2713,9 +2805,14 @@ class PipelineWrapper:
             raise _pipelines.UnsupportedPipelineConfigError(
                 'image_seed_strength requires an input image.')
 
+        # Library callers may pass condition seeds on images. Promote those
+        # onto reference_images before decode, crop, or resize.
+        self._promote_condition_seed_images(user_args)
+
         # Condition-image models store the seed on reference_images. Decode
         # tensor seeds before crop, resize, or the pipeline call sees them.
         self._decode_reference_image_tensors(user_args)
+        self._resize_condition_reference_images(user_args)
 
         # Apply inpaint crop if enabled and we have the necessary inputs
         # This must happen first so all downstream methods work with cropped images
@@ -5277,7 +5374,9 @@ class PipelineWrapper:
             args, self._model_type, self._parsed_adetailer_detector_uris)
 
         if self._pipeline is not None:
-            if self._pipeline_type == pipeline_type:
+            if (self._pipeline_type == pipeline_type
+                    and self._pipeline_pag == pag
+                    and self._sdxl_refiner_pag == sdxl_refiner_pag):
                 return False
 
         if pag:
@@ -5308,6 +5407,8 @@ class PipelineWrapper:
                 args.sdxl_refiner_pag_adaptive_scale, _constants.DEFAULT_SDXL_REFINER_PAG_ADAPTIVE_SCALE)
 
         self._pipeline_type = pipeline_type
+        self._pipeline_pag = pag
+        self._sdxl_refiner_pag = sdxl_refiner_pag
 
         self._recall_main_pipeline = None
         self._recall_secondary_pipeline = None
@@ -6332,14 +6433,19 @@ class PipelineWrapper:
                     'TeaCache does not support group offloading.'
                 )
 
-    @staticmethod
-    def _auto_cache_dit_check(args: _arguments.GenerationArguments):
+    def _auto_cache_dit_check(self, args: _arguments.GenerationArguments):
         if args.dype_method is not None or args.dype_base_resolution is not None or \
                 args.dype_mscale is not None or \
                 args.dype_axis_scaling is not None:
             args.dype = True
         if not args.cache_dit:
             return
+
+        model_type = _enums.get_model_type_string(self._model_type)
+        if model_type not in _enums.CACHE_DIT_MODEL_TYPES:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Cache-DiT is only supported for --model-type '
+                f'{_textprocessing.oxford_comma(_enums.CACHE_DIT_MODEL_TYPES, "and")}.')
 
         for enabled, name in (
                 (_diffusion_option_enabled(args, 'tea_cache'), 'TeaCache'),
@@ -6829,6 +6935,8 @@ class PipelineWrapper:
             copy_args.set_from(args)
 
         copy_args.set_from(kwargs, missing_value_throws=False)
+
+        self._promote_condition_seed_images(copy_args)
 
         if self._cache_dit_config is not None:
             copy_args.cache_dit = True

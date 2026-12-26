@@ -30,7 +30,7 @@ class _Boxes:
 class _FakeYolo:
     model = torch.nn.Identity()
 
-    def __call__(self, image, conf):
+    def __call__(self, image, conf, device=None):
         return [types.SimpleNamespace(boxes=_Boxes(), masks=None, names={0: 'face', 1: 'hand'})]
 
 
@@ -46,7 +46,7 @@ class _Masks:
 class _FakeSam:
     model = torch.nn.Identity()
 
-    def __call__(self, image, bboxes):
+    def __call__(self, image, bboxes, device=None):
         return [types.SimpleNamespace(masks=_Masks(len(bboxes)))]
 
 

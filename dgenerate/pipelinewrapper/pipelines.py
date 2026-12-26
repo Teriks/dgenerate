@@ -3416,6 +3416,8 @@ def _flow_image_pipeline_class(
                 '--image-seeds without a mask are reference images. '
                 'A mask is Flux.2 Klein inpaint.')
         if pipeline_type == _enums.PipelineType.INPAINT:
+            # CLI preflight calls this without ``_class_name``. Loading
+            # refuses a missing or non-Klein class in ``create_pipeline``.
             if model_class_name and not klein and not help_mode:
                 raise UnsupportedPipelineConfigError(
                     'Full Flux.2 does not support inpainting or --image-seeds. '
@@ -3488,6 +3490,37 @@ def _flow_image_pipeline_class(
     if pipeline_type == _enums.PipelineType.INPAINT:
         return diffusers.QwenImageInpaintPipeline
     return diffusers.QwenImagePipeline
+
+
+def _video_pipeline_class(model_type: _enums.ModelType):
+    """Default text-to-video pipeline class for a video ``--model-type``.
+
+    Scheduler help and other class lookups use this instead of falling
+    through to ``StableDiffusionPipeline``.
+    """
+    if _enums.model_type_is_wan_animate_2(model_type):
+        return diffusers.WanAnimate2ModularPipeline
+    if _enums.model_type_is_wan_animate(model_type):
+        return diffusers.WanAnimatePipeline
+    if _enums.model_type_is_wan(model_type):
+        return diffusers.WanPipeline
+    if _enums.model_type_is_ltx2(model_type):
+        return diffusers.LTX2Pipeline
+    if _enums.model_type_is_ltx_video(model_type):
+        return diffusers.LTXPipeline
+    if _enums.model_type_is_hyvideo_15(model_type):
+        return diffusers.HunyuanVideo15Pipeline
+    if _enums.model_type_is_motif_video(model_type):
+        return diffusers.MotifVideoPipeline
+    if _enums.model_type_is_kandinsky5_video(model_type):
+        return diffusers.Kandinsky5T2VPipeline
+    if _enums.model_type_is_kandinsky6_video(model_type):
+        return diffusers.Kandinsky6TI2VAPipeline
+    if _enums.model_type_is_minimax_h3(model_type):
+        return diffusers.MiniMaxH3ModularPipeline
+    raise UnsupportedPipelineConfigError(
+        f'No video pipeline class is registered for '
+        f'--model-type {_enums.get_model_type_string(model_type)}.')
 
 
 _MODEL_INDEX_CHECKS = [
@@ -3637,7 +3670,7 @@ def get_pipeline_class(
                 'Flux --model-type values do not support multiple --ip-adapters.')
 
     if _enums.model_type_is_flux_fill(model_type):
-        if pipeline_type != _enums.PipelineType.INPAINT:
+        if pipeline_type != _enums.PipelineType.INPAINT and not help_mode:
             raise UnsupportedPipelineConfigError(
                 'Flux fill --model-type value does not support anything but inpaint mode.'
             )
@@ -3791,6 +3824,8 @@ def get_pipeline_class(
     )
     if flow_pipeline_class is not None:
         pipeline_class = flow_pipeline_class
+    elif _enums.model_type_is_video_family(model_type):
+        pipeline_class = _video_pipeline_class(model_type)
     elif _enums.model_type_is_upscaler_family(model_type):
         if controlnet_uris:
             raise UnsupportedPipelineConfigError(
@@ -3816,28 +3851,25 @@ def get_pipeline_class(
                 if not help_mode:
                     raise UnsupportedPipelineConfigError(
                         'Pix2Pix models only work in img2img / inpaint mode and cannot work without --image-seeds.')
+                if is_sdxl:
+                    pipeline_class = diffusers.StableDiffusionXLInstructPix2PixPipeline
+                elif is_sd3:
+                    pipeline_class = dgenerate.extras.ultraedit.StableDiffusion3InstructPix2PixPipeline
                 else:
-                    if is_sdxl:
-                        # noinspection PyUnusedLocal
-                        pipeline_class = diffusers.StableDiffusionXLInstructPix2PixPipeline
-                    elif is_sd3:
-                        # noinspection PyUnusedLocal
-                        pipeline_class = dgenerate.extras.ultraedit.StableDiffusion3InstructPix2PixPipeline
-                    else:
-                        # noinspection PyUnusedLocal
-                        pipeline_class = diffusers.StableDiffusionInstructPix2PixPipeline
-
-            if _enums.model_type_is_flux_kontext(model_type):
-                raise UnsupportedPipelineConfigError(
-                    'Flux Kontext models only work in img2img / inpaint mode and cannot work without --image-seeds.'
-                )
-
-            if _enums.model_type_is_flux_fill(model_type):
-                raise UnsupportedPipelineConfigError(
-                    'Flux Fill models only work in inpaint mode and cannot work without --image-seeds.'
-                )
-
-            if _enums.model_type_is_floyd_if(model_type):
+                    pipeline_class = diffusers.StableDiffusionInstructPix2PixPipeline
+            elif _enums.model_type_is_flux_kontext(model_type):
+                if not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        'Flux Kontext models only work in img2img / inpaint mode and cannot work without --image-seeds.'
+                    )
+                pipeline_class = diffusers.FluxKontextPipeline
+            elif _enums.model_type_is_flux_fill(model_type):
+                if not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        'Flux Fill models only work in inpaint mode and cannot work without --image-seeds.'
+                    )
+                pipeline_class = diffusers.FluxFillPipeline
+            elif _enums.model_type_is_floyd_if(model_type):
                 pipeline_class = diffusers.IFPipeline
             elif _enums.model_type_is_ifs(model_type):
                 if not help_mode:
@@ -3944,11 +3976,6 @@ def get_pipeline_class(
                     raise UnsupportedPipelineConfigError(
                         'Pix2Pix models are not compatible with --control-nets.')
 
-            if _enums.model_type_is_flux_fill(model_type):
-                raise UnsupportedPipelineConfigError(
-                    'Flux Fill models only work in inpaint mode.'
-                )
-
             if is_pix2pix:
                 if is_sdxl:
                     # noinspection PyUnusedLocal
@@ -3959,6 +3986,12 @@ def get_pipeline_class(
                 else:
                     # noinspection PyUnusedLocal
                     pipeline_class = diffusers.StableDiffusionInstructPix2PixPipeline
+            elif _enums.model_type_is_flux_fill(model_type):
+                if not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        'Flux Fill models only work in inpaint mode.'
+                    )
+                pipeline_class = diffusers.FluxFillPipeline
             elif _enums.model_type_is_floyd_if(model_type):
                 pipeline_class = diffusers.IFImg2ImgPipeline
             elif _enums.model_type_is_ifs(model_type):
@@ -4159,7 +4192,8 @@ def get_pipeline_class(
             # Should be impossible
             raise UnsupportedPipelineConfigError('Pipeline type not implemented.')
 
-    if lora_uris and not pipeline_class_supports_lora(pipeline_class):
+    if (lora_uris and not _enums.model_type_is_video_family(model_type)
+            and not pipeline_class_supports_lora(pipeline_class)):
         raise UnsupportedPipelineConfigError(
             f'Given current arguments, '
             f'--model-type {_enums.get_model_type_string(model_type)} '
@@ -4360,6 +4394,16 @@ def _create_pipeline(
     model_class_name = model_index.get('_class_name') if isinstance(model_index, dict) else None
     if model_class_name:
         validate_model_index_class(model_type, model_class_name, model_path)
+    if (_enums.model_type_is_flux2(model_type)
+            and pipeline_type == _enums.PipelineType.INPAINT):
+        klein = bool(
+            model_class_name
+            and str(model_class_name).startswith('Flux2Klein')
+            and not str(model_class_name).startswith('Flux2KleinKV'))
+        if not klein:
+            raise UnsupportedPipelineConfigError(
+                'Full Flux.2 does not support inpainting or --image-seeds. '
+                'Use a Flux.2 Klein checkpoint for inpaint.')
 
     single_file_pipeline_repo = None
     if _hfhub.is_single_file_model_load(model_path):
@@ -4691,7 +4735,8 @@ def _create_pipeline(
                 original_config=original_config,
                 auth_token=auth_token,
                 manual_component_uris=manual_component_uris,
-                vae_uri=vae_uri
+                vae_uri=vae_uri,
+                local_files_only=local_files_only
             )
 
             _messages.debug_log(
@@ -6019,7 +6064,8 @@ def _create_minimal_pipeline_for_component_extraction(
         manual_component_uris: dict[str, str] | None = None,
         vae_uri: _types.OptionalUri = None,
         control_lora_uris: _types.OptionalUris = None,
-        control_lora_fuse_scale: float | None = None
+        control_lora_fuse_scale: float | None = None,
+        local_files_only: bool = False
 ):
     pipeline_class = get_pipeline_class(
         model_type=model_type,
@@ -6040,7 +6086,7 @@ def _create_minimal_pipeline_for_component_extraction(
         single_file_pipeline_repo = _singlefilecompat.single_file_pretrained_repo_for_model_path(
             model_path,
             auth_token=auth_token,
-            local_files_only=False,
+            local_files_only=local_files_only,
             model_type=model_type)
     component_repo = single_file_pipeline_repo or model_path
     encoder_index = None
@@ -6051,6 +6097,7 @@ def _create_minimal_pipeline_for_component_extraction(
                 revision=revision,
                 subfolder=None if single_file_pipeline_repo else subfolder,
                 auth_token=auth_token,
+                local_files_only=local_files_only,
                 model_type=None if single_file_pipeline_repo else model_type)
         except Exception as encoder_index_error:
             _messages.debug_log(
@@ -6108,7 +6155,7 @@ def _create_minimal_pipeline_for_component_extraction(
                 dtype_fallback=dtype,
                 original_config=original_config,
                 auth_token=auth_token,
-                local_files_only=False,
+                local_files_only=local_files_only,
                 no_cache=True,
                 missing_ok=False,
                 pipeline_repo=pipeline_repo,
@@ -6183,7 +6230,7 @@ def _create_minimal_pipeline_for_component_extraction(
                     dtype_fallback=dtype,
                     original_config=original_config,
                     auth_token=auth_token,
-                    local_files_only=False,
+                    local_files_only=local_files_only,
                     no_cache=True,
                     missing_ok=True  # Allow missing for optional encoders
                 )
@@ -6228,7 +6275,7 @@ def _create_minimal_pipeline_for_component_extraction(
                         dtype_fallback=dtype,
                         original_config=original_config,
                         auth_token=auth_token,
-                        local_files_only=False,
+                        local_files_only=local_files_only,
                         no_cache=True,
                         unet_class=unet_class
                     )
@@ -6259,7 +6306,7 @@ def _create_minimal_pipeline_for_component_extraction(
                         dtype_fallback=dtype,
                         original_config=original_config,
                         auth_token=auth_token,
-                        local_files_only=False,
+                        local_files_only=local_files_only,
                         no_cache=True,
                         config=None if _hfhub.is_single_file_model_load(model_path) else model_path,
                         config_subfolder=_transformer_config_subfolder(model_type, model_path),
@@ -6274,7 +6321,7 @@ def _create_minimal_pipeline_for_component_extraction(
             dtype_fallback=dtype,
             original_config=original_config,
             auth_token=auth_token,
-            local_files_only=False,
+            local_files_only=local_files_only,
             no_cache=True,
             missing_ok=False
         )
@@ -6329,13 +6376,13 @@ def _create_minimal_pipeline_for_component_extraction(
                     model_path, creation_kwargs, dtype,
                     revision=revision, variant=variant, subfolder=subfolder,
                     prompt_upsampler_uri=prompt_upsampler_uri,
-                    token=auth_token, local_files_only=False)
+                    token=auth_token, local_files_only=local_files_only)
             elif _enums.model_type_is_minimax_h3_image(model_type):
                 import dgenerate.pipelinewrapper.minimaxh3image as _minimax_image
                 pipeline = _minimax_image.load_pipeline(
                     model_path, creation_kwargs, dtype,
                     revision=revision, variant=variant, subfolder=subfolder,
-                    token=auth_token, local_files_only=False)
+                    token=auth_token, local_files_only=local_files_only)
             else:
                 pipeline = pipeline_class.from_pretrained(
                     model_path,
@@ -6344,6 +6391,7 @@ def _create_minimal_pipeline_for_component_extraction(
                     variant=variant,
                     torch_dtype=torch_dtype,
                     subfolder=subfolder,
+                    local_files_only=local_files_only,
                     **creation_kwargs
                 )
         except Exception as e:
@@ -6365,11 +6413,13 @@ def _create_minimal_pipeline_for_component_extraction(
                 control_lora_fuse_scale,
                 [_uris.LoRAUri.parse(uri) for uri in lora_uris or ()],
                 lora_fuse_scale,
-                auth_token=auth_token)
+                auth_token=auth_token,
+                local_files_only=local_files_only)
             flux_control_loaded = True
         elif hasattr(pipeline, 'unet') and pipeline.unet is not None:
             held_controlnet = _uris.ControlLoRAUri.controlnet_from_unet(
-                pipeline.unet, control_lora_uris, fuse_scale=fuse_scale, auth_token=auth_token)
+                pipeline.unet, control_lora_uris, fuse_scale=fuse_scale,
+                auth_token=auth_token, local_files_only=local_files_only)
 
     if lora_uris and not flux_control_loaded:
         parsed_lora_uris = [_uris.LoRAUri.parse(uri) for uri in lora_uris]
@@ -6377,7 +6427,8 @@ def _create_minimal_pipeline_for_component_extraction(
             pipeline=pipeline,
             uris=parsed_lora_uris,
             fuse_scale=lora_fuse_scale if lora_fuse_scale is not None else 1.0,
-            auth_token=auth_token
+            auth_token=auth_token,
+            local_files_only=local_files_only
         )
 
     return pipeline, manual_quantizers, held_controlnet
@@ -6399,7 +6450,8 @@ def _cache_components_granular(
         manual_component_uris: dict[str, str] | None = None,
         vae_uri: _types.OptionalUri = None,
         control_lora_uris: _types.OptionalUris = None,
-        control_lora_fuse_scale: float | None = None
+        control_lora_fuse_scale: float | None = None,
+        local_files_only: bool = False
 ) -> tuple[dict[str, str], dict[str, str]]:
     cached_component_paths = {}
     components_to_load = []
@@ -6533,7 +6585,8 @@ def _cache_components_granular(
             manual_component_uris=manual_component_uris,
             vae_uri=vae_uri,
             control_lora_uris=control_lora_uris,
-            control_lora_fuse_scale=control_lora_fuse_scale
+            control_lora_fuse_scale=control_lora_fuse_scale,
+            local_files_only=local_files_only
         )
 
     if lora_uris or (control_lora_uris and _enums.model_type_is_flux(model_type)):

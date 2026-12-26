@@ -163,8 +163,21 @@ class TestModelCard(unittest.TestCase):
         self.assertEqual(
             hfcard.normalize_repo_id('https://huggingface.co/me/model-q4/tree/main'),
             'me/model-q4')
+        self.assertEqual(
+            hfcard.normalize_repo_id('https://huggingface.co/models/org/repo'),
+            'org/repo')
         with self.assertRaises(Exception):
             hfcard.normalize_repo_id('not a repo')
+
+    def test_mmproj_is_listed_and_not_a_component(self):
+        files = [
+            ('text_encoder-F16-llama.gguf', 10),
+            ('mmproj-text_encoder-F16-llama.gguf', 4),
+        ]
+        self.assertEqual(hfcard.components_in_filenames(files), ['text_encoder'])
+        predicted = hfcard._predicted_files(
+            ['F16'], [], False, True, ['text_encoder'])
+        self.assertIn('mmproj-text_encoder-F16-llama.gguf', predicted)
 
     def test_local_preview_reads_pipeline_and_component_class(self):
         with tempfile.TemporaryDirectory() as model:

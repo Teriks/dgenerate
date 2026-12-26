@@ -244,7 +244,8 @@ def choose_index(embed_basename: str, shipped_meta: dict | None, cache_meta: dic
     used as-is when its version and embedding model match.
     """
     if (shipped_meta and shipped_meta.get('version') == INDEX_VERSION
-            and shipped_meta.get('embed_model') == embed_basename):
+            and shipped_meta.get('embed_model') == embed_basename
+            and (repo_fingerprint is None or shipped_meta.get('fingerprint') == repo_fingerprint)):
         return 'shipped'
     if (cache_meta and cache_meta.get('version') == INDEX_VERSION
             and cache_meta.get('embed_model') == embed_basename

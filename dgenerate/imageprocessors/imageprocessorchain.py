@@ -42,12 +42,17 @@ class ImageProcessorChain(_imageprocessor.ImageProcessor):
         """
         :param image_processors: optional initial image processors to fill the chain, accepts an iterable
         """
-        super().__init__(loaded_by_name='chain')
-
         if image_processors is None:
-            self._image_processors = []
+            processors = []
         else:
-            self._image_processors = list(image_processors)
+            processors = list(image_processors)
+
+        # Keep the chain on the same device as its children so process()
+        # does not bounce them CPU <-> GPU on every call.
+        device = processors[0].device if processors else 'cpu'
+        super().__init__(loaded_by_name='chain', device=device)
+
+        self._image_processors = processors
 
     def _imageprocessor_names(self):
         for imageprocessor in self._image_processors:
@@ -127,6 +132,8 @@ class ImageProcessorChain(_imageprocessor.ImageProcessor):
         :param device: The device string, or torch device object
         :return: the image processor itself
         """
+        # Offload and explicit moves still reach children. The chain device
+        # matches the children, so process() does not bounce them CPU <-> GPU.
         for p in self._image_processors:
             p.to(device)
 

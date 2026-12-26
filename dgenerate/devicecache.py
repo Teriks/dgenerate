@@ -62,7 +62,7 @@ def clear_device_cache(device: torch.device | str | None = None):
         method(device)
 
     gc.collect()
-    _memory.torch_gc()
+    _memory.torch_gc(device)
 
 
 __all__ = _types.module_all()

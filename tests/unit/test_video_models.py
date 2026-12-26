@@ -1605,6 +1605,17 @@ class TestVideoModels(unittest.TestCase):
                 wan_driving_video_frames=[None] * 49,
                 wan_driving_video_fps=30)),
             (8.0, 13))
+        loop._c_config.model_type = _pipelinewrapper.ModelType.HUNYUAN_VIDEO_15
+        hunyuan = loop._scheduled_video_clip(types.SimpleNamespace(
+            video_length=3, video_fps=10, video_frames=None))
+        self.assertEqual(hunyuan, (10.0, _video_wan.wan_num_frames(3, 10, 4)))
+        self.assertNotEqual(hunyuan[1], _video_ltx.ltx_num_frames(3, 10))
+        loop._c_config.model_type = _pipelinewrapper.ModelType.MINIMAX_H3
+        import dgenerate.pipelinewrapper.minimaxh3 as _minimax
+        self.assertEqual(
+            loop._scheduled_video_clip(types.SimpleNamespace(
+                video_length=5, video_fps=24, video_frames=None)),
+            (24.0, _minimax.frames_for_seconds(5)))
 
     def test_extra_weight_directories(self):
         self.assertEqual(
@@ -4062,6 +4073,30 @@ class TestWanModels(unittest.TestCase):
         self.assertEqual(
             _videopipelines.classify_video_seed(_pipelinewrapper.ModelType.WAN, parsed),
             'wan-image')
+        parsed = _mediainput.parse_image_seed_uri(';last-frame=examples/media/beach.jpg')
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _videopipelines.classify_video_seed(_pipelinewrapper.ModelType.WAN, parsed)
+        self.assertIn('opening image', str(raised.exception))
+
+    def test_wan_rejects_video_last_frame_and_missing_start(self):
+        args = _pipelinewrapper.GenerationArguments()
+        args.end_video_frames = [PIL.Image.new('RGB', (8, 8)) for _ in range(5)]
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _video_wan._call_wan(None, args)
+        self.assertIn('still image', str(raised.exception))
+
+        args = _pipelinewrapper.GenerationArguments()
+        args.end_images = [PIL.Image.new('RGB', (8, 8))]
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _video_wan._call_wan(None, args)
+        self.assertIn('opening image', str(raised.exception))
+
+        args = _pipelinewrapper.GenerationArguments()
+        args.video_frames = [PIL.Image.new('RGB', (8, 8)) for _ in range(5)]
+        args.end_images = [PIL.Image.new('RGB', (8, 8))]
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _video_wan._call_wan(None, args)
+        self.assertIn('still opening image', str(raised.exception))
 
     def test_classify_wan_animate_seed(self):
         parsed = _mediainput.parse_image_seed_uri(

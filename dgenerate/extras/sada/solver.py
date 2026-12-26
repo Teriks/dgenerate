@@ -97,7 +97,7 @@ def patch_solver(solver_class):
                 self.sigmas[self.step_index - 1] / (torch.sqrt(1 + self.sigmas[self.step_index - 1] ** 2)),
             )
 
-            self.betas = self.betas.to('cuda')
+            self.betas = self.betas.to(device=sample.device, dtype=self.betas.dtype)
 
             beta_n = self.betas[int(self.timesteps[self.step_index])]
             s_alpha_cumprod_n = sigma_s0 / self.sigmas[self.step_index]

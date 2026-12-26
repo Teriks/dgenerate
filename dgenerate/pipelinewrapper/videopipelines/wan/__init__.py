@@ -142,6 +142,10 @@ def _classify_wan(parsed) -> str:
             or _has_path(parsed, 'reference_images'):
         return 'wan-vace'
     if parsed is not None and parsed.end_image:
+        if not parsed.images:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Wan last-frame= needs an opening image. '
+                'Use a still first frame, or a still first frame plus last-frame=.')
         return 'wan-flf'
     if parsed is not None and parsed.images:
         if parsed.multi_image_mode or len(parsed.images) > 1:
@@ -331,10 +335,21 @@ def _require_wan_flf_clip(pipe):
 def _call_wan(wrapper, user_args):
 
     family = None
+    if user_args.end_video_frames:
+        raise _pipelines.UnsupportedPipelineConfigError(
+            'Wan last-frame= must be a still image. '
+            'A video last frame is not supported.')
     if user_args.vace_video_frames or user_args.vace_mask_frames \
             or user_args.vace_reference_images:
         mode = 'wan-vace'
     elif user_args.end_images:
+        if user_args.video_frames:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Wan first-last-frame needs a still opening image. '
+                'A start video with last-frame= is not supported.')
+        if not user_args.images:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Wan last-frame= needs an opening image.')
         mode = 'wan-flf'
     elif user_args.video_frames:
         mode = 'wan-video'

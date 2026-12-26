@@ -16,7 +16,7 @@ These ``--model-type`` values are the later flow-matching image models:
     * ``hyimage-21``
     * ``minimax-h3-image``
 
-The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family. ``flux3`` has no section below. See `examples/flux3 <https://github.com/Teriks/dgenerate/tree/@REVISION/examples/flux3>`_.
+The edit, layered, Omni, Klein KV, and refiner types in the sections below are the same family.
 
 Most of these models encode the prompt with a chat template. MiniMax-H3-Image tokenizes the prompt verbatim, with no chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
@@ -146,6 +146,20 @@ A GGUF of this transformer is also width 4096, so it uses the Klein 9B module co
 
 See `examples/flux2/klein_kv/config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/flux2/klein_kv/config.dgen>`_
 and `examples/flux2/gguf/klein-kv-config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/flux2/gguf/klein-kv-config.dgen>`_.
+
+FLUX.3
+------
+
+``--model-type flux3`` is FLUX.3 Image Klein. Distilled ``black-forest-labs/flux-3-image-klein`` uses 16 steps and guidance 1. Base ``black-forest-labs/flux-3-image-klein-base`` uses 50 steps and guidance 3.5. Both repositories, and ``black-forest-labs/flux-3-image-klein-comfy``, are gated.
+
+``--image-seeds`` are reference images, up to 10, with no mask and no strength. One reference keeps its own size unless ``--output-size`` is set. A negative prompt is ignored. Omit ``--scheduler``; the modular pipeline keeps the checkpoint scheduler. ``--dtype bfloat16`` and sequential offload are the usual settings. Output size 1024.
+
+``--pipeline-prompt-enhance`` loads the Qwen3.5 upsampler and rewrites the prompt first. Omit it unless a rewrite is wanted.
+
+* `Distilled checkpoint <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/flux3/basic/distilled-config.dgen>`_
+* `Base checkpoint <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/flux3/basic/base-config.dgen>`_
+* `Reference edit <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/flux3/basic/edit-config.dgen>`_
+* `GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/flux3/gguf/distilled-config.dgen>`_
 
 Z-Image
 -------
@@ -289,7 +303,7 @@ Qwen-Image 2.1 also supports LoRAs, a GGUF transformer through ``--transformer``
 Krea 2
 ------
 
-``--model-type krea2`` is text-to-image only. There is no image-seed editing, no inpaint, and no ControlNet.
+``--model-type krea2`` is text-to-image only. There is no image-seed editing, no inpaint, and no ControlNet. ``krea/Krea-2-Raw`` and ``krea/Krea-2-Turbo`` are gated.
 
 The two checkpoints use different sampling defaults:
 
@@ -393,3 +407,15 @@ See `examples/minimax_h3_image/text_to_image/config.dgen <https://github.com/Ter
 `examples/minimax_h3_image/gguf/config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/minimax_h3_image/gguf/config.dgen>`_,
 `examples/minimax_h3_image/comfy_quant/config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/minimax_h3_image/comfy_quant/config.dgen>`_,
 and `examples/minimax_h3_image/spectrum/config.dgen <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/minimax_h3_image/spectrum/config.dgen>`_.
+
+Hunyuan-DiT
+-----------
+
+``--model-type hydit`` is Hunyuan-DiT text to image on ``Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers``. Public. This is not HunyuanVideo and not HunyuanImage 2.1.
+
+The examples use 50 steps, guidance 5, ``float16``, and ``--output-size 1024``. Width and height snap to 16. Hunyuan-DiT gets no quantizer and no offload. ``--transformer`` can replace the DiT, including a GGUF file. ControlNet, IP-Adapter, and LoRA are supported.
+
+* `Basic text-to-image <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/hydit/basic/config.dgen>`_
+* `GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/hydit/gguf/config.dgen>`_
+* `ControlNet <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/hydit/controlnet/canny-config.dgen>`_
+* `LoRA <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/hydit/lora/config.dgen>`_

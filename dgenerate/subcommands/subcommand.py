@@ -31,7 +31,13 @@ class SubCommand(_plugin.Plugin, abc.ABC):
     """
 
     # you cannot specify these via a URI
-    HIDE_ARGS = ['plugin-module-paths', 'args', 'local-files-only']
+    HIDE_ARGS = [
+        'plugin-module-paths',
+        'args',
+        'local-files-only',
+        'program-name',
+        'output-list',
+    ]
 
     def __init__(self,
                  loaded_by_name: str,

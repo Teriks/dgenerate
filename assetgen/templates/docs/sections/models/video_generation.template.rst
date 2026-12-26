@@ -347,12 +347,15 @@ other model offload modes are available as well.
 ``--transformer`` replaces the denoising transformer. The parent checkpoint
 still supplies the VAE and text encoders. ``--quantizer-map`` can name the
 transformer and the Kandinsky 5 text components. GGUF is demonstrated for
-text-to-video. The Console UI has separate text-to-video and image-to-video
+T2V Pro, Lite text-to-video, and Lite image-to-video. Distilled Pro GGUFs
+are also published. The Console UI has separate text-to-video and image-to-video
 recipes.
 
 * `Text-to-video <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/text_to_video/config.dgen>`_
 * `Image-to-video <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/image_to_video/config.dgen>`_
 * `T2V GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/text_to_video_gguf/config.dgen>`_
+* `Lite T2V GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/gguf/text-to-video-lite-config.dgen>`_
+* `Lite I2V GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/kandinsky5/gguf/image-to-video-lite-config.dgen>`_
 
 Camera LoRAs
 ~~~~~~~~~~~~
@@ -500,7 +503,7 @@ drop that audio. LTX-Video writes frames only. Conditioning stays in ``--image-s
 LTX-2.5
 ~~~~~~~
 
-``--model-type ltx2`` loads ``Lightricks/LTX-2.5-Diffusers``.
+``--model-type ltx2`` loads ``Lightricks/LTX-2.5-Diffusers``. That repository is gated.
 
 The same model type also runs the original 19B checkpoint,
 ``Lightricks/LTX-2``. Use that repository for a named 19B, LTX-2.0, or

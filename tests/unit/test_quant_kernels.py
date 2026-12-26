@@ -73,19 +73,31 @@ class TestQuantKernelDownload(unittest.TestCase):
         self.assertEqual(status, 0)
         error.assert_not_called()
 
-    def test_offline_mode_refuses_before_downloading(self):
+    def test_offline_mode_loads_cached_kernels(self):
         command = KernelWarmupSubCommand(
             loaded_by_name='kernel-warmup',
             plugin_module_paths=[], args=[], local_files_only=True)
         spec = QuantKernel('kernels-community/aiter-kernels', version=2)
         with mock.patch.object(
                 quantkernels, 'current_quant_kernel_specs', return_value=[spec]), \
-                mock.patch.object(quantkernels, 'download_quant_kernels') as download, \
-                mock.patch.object(messages, 'error') as error:
+                mock.patch.object(
+                    quantkernels, 'download_quant_kernels', return_value=0) as download:
+            status = command()
+        self.assertEqual(status, 0)
+        download.assert_called_once_with([spec])
+
+    def test_offline_mode_reports_missing_kernels(self):
+        command = KernelWarmupSubCommand(
+            loaded_by_name='kernel-warmup',
+            plugin_module_paths=[], args=[], local_files_only=True)
+        spec = QuantKernel('kernels-community/aiter-kernels', version=2)
+        with mock.patch.object(
+                quantkernels, 'current_quant_kernel_specs', return_value=[spec]), \
+                mock.patch.object(
+                    quantkernels, 'download_quant_kernels', return_value=1) as download:
             status = command()
         self.assertEqual(status, 1)
-        error.assert_called_once_with(quantkernels.OFFLINE_MESSAGE)
-        download.assert_not_called()
+        download.assert_called_once_with([spec])
 
 
 class TestInstallerKernelWarmup(unittest.TestCase):

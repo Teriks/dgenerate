@@ -1,6 +1,9 @@
 # Copyright (c) 2023, Teriks
 # BSD 3-Clause License
 
+import os
+import sys
+
 import diffusers.loaders.single_file as _df_single_file
 import diffusers.utils.hub_utils as _hub_utils
 import dgenerate.vendoredhubconfigs as _vendored
@@ -18,6 +21,31 @@ _MOVED_REPOSITORIES = {
 }
 
 _original_hf_hub_download = huggingface_hub.hf_hub_download
+_original_snapshot_download = _hf_snapshot_download
+_original_cached_file = None
+_original_cached_files = None
+try:
+    import transformers.utils.hub as _transformers_hub_for_originals
+    _original_cached_file = getattr(_transformers_hub_for_originals, 'cached_file', None)
+    _original_cached_files = getattr(_transformers_hub_for_originals, 'cached_files', None)
+except Exception:
+    _transformers_hub_for_originals = None
+
+_CONFIG_LIKE_FILES = {
+    'model_index.json',
+    'config.json',
+    'scheduler_config.json',
+    'tokenizer_config.json',
+    'special_tokens_map.json',
+    'vocab.json',
+    'tokenizer.json',
+    'merges.txt',
+    'preprocessor_config.json',
+    'text_config.json',
+    'processor_config.json',
+    'spiece.model',
+    'added_tokens.json',
+} | set(_vendored.TOKENIZER_PAYLOAD_NAMES)
 
 
 def _is_offline(kwargs: dict) -> bool:
@@ -54,39 +82,23 @@ def _get_vendored_config_path(repo_id: str) -> str:
 
 def _is_config_like_file(filename: str) -> bool:
     """Check if a filename looks like a config file we might have vendored."""
-    config_files = {
-        'model_index.json',
-        'config.json',
-        'scheduler_config.json',
-        'tokenizer_config.json',
-        'special_tokens_map.json',
-        'vocab.json',
-        'tokenizer.json',
-        'merges.txt',
-        'preprocessor_config.json',
-        'text_config.json',
-        'processor_config.json',
-        'spiece.model'
-    }
-    return filename in config_files
+    name = os.path.basename(str(filename).replace('\\', '/'))
+    return name in _CONFIG_LIKE_FILES
 
 
 def _try_vendored_config_file(repo_id: str, filename: str, subfolder: str | None = None) -> str | None:
     if not (_has_vendored_configs(repo_id) and _is_config_like_file(filename)):
         return None
 
-    try:
-        return _vendored.resolve_vendored_file(repo_id, filename, subfolder=subfolder)
-    except Exception:
-        return None
-
-    return None
+    # Missing tokenizer blobs must surface. Returning None would hide a broken
+    # install behind a later Hub miss.
+    return _vendored.resolve_vendored_file(repo_id, filename, subfolder=subfolder)
 
 
 def _snapshot_download_for_single_file(repo_id: str, *args, **kwargs) -> str:
     """
-    Replacement for diffusers.loaders.single_file.snapshot_download that resolves configs
-    from vendored hub_configs when possible, especially for config-only requests.
+    Replacement for snapshot_download that resolves configs from vendored
+    hub_configs when possible, especially for config-only requests.
     Falls back to Hugging Face snapshot_download otherwise.
     """
     allow_patterns = kwargs.get('allow_patterns')
@@ -108,12 +120,9 @@ def _snapshot_download_for_single_file(repo_id: str, *args, **kwargs) -> str:
                 # Otherwise fall back to network
 
     # Fallback to original HH snapshot_download
-    if _hf_snapshot_download is None:
+    if _original_snapshot_download is None:
         raise RuntimeError("huggingface_hub.snapshot_download unavailable")
-    return _hf_snapshot_download(_resolve_repo_id(repo_id), *args, **kwargs)
-
-
-_df_single_file.snapshot_download = _snapshot_download_for_single_file
+    return _original_snapshot_download(_resolve_repo_id(repo_id), *args, **kwargs)
 
 
 def _patched_hf_hub_download(repo_id: str, filename: str, *args, **kwargs) -> str:
@@ -135,5 +144,163 @@ def _patched_hf_hub_download(repo_id: str, filename: str, *args, **kwargs) -> st
         _resolve_repo_id(repo_id), filename, *args, **kwargs)
 
 
-# Apply the patch
+def _split_cached_filename(filename: str, subfolder: str | None) -> tuple[str, str | None]:
+    name = str(filename).replace('\\', '/')
+    folder = (subfolder or '').replace('\\', '/').strip('/') or None
+    if folder:
+        prefix = folder + '/'
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+        return name, folder
+    if '/' in name:
+        folder, name = name.rsplit('/', 1)
+        return name, folder or None
+    return name, None
+
+
+def _try_vendored_cached_file(path_or_repo_id, filename, subfolder=None) -> str | None:
+    if path_or_repo_id is None or filename is None:
+        return None
+    repo_id = str(path_or_repo_id)
+    if os.path.isdir(repo_id) or os.path.isfile(repo_id):
+        return None
+    name, folder = _split_cached_filename(filename, subfolder)
+    return _try_vendored_config_file(repo_id, name, subfolder=folder)
+
+
+def _patched_cached_file(path_or_repo_id, filename, *args, **kwargs):
+    """
+    Transformers ``cached_file`` ignores the ``hf_hub_download`` return path and
+    then looks in the Hugging Face cache. Serve vendored tokenizer files here
+    so ``from_pretrained(repo_id)`` can load them offline.
+    """
+    vendored = _try_vendored_cached_file(
+        path_or_repo_id, filename, kwargs.get('subfolder'))
+    if vendored is not None:
+        return vendored
+    if _original_cached_file is None:
+        raise RuntimeError('transformers.utils.hub.cached_file unavailable')
+    return _original_cached_file(path_or_repo_id, filename, *args, **kwargs)
+
+
+def _patched_cached_files(path_or_repo_id, filenames, *args, **kwargs):
+    repo_id = str(path_or_repo_id)
+    if os.path.isdir(repo_id) or not _has_vendored_configs(repo_id):
+        if _original_cached_files is None:
+            raise RuntimeError('transformers.utils.hub.cached_files unavailable')
+        return _original_cached_files(path_or_repo_id, filenames, *args, **kwargs)
+
+    subfolder = kwargs.get('subfolder') or ''
+    raise_missing = kwargs.get('_raise_exceptions_for_missing_entries', True)
+    resolved = []
+    missing = []
+    for filename in filenames:
+        vendored = _try_vendored_cached_file(repo_id, filename, subfolder)
+        if vendored is not None:
+            resolved.append(vendored)
+            continue
+        try:
+            resolved.append(_patched_cached_file(
+                path_or_repo_id,
+                filename,
+                cache_dir=kwargs.get('cache_dir'),
+                force_download=kwargs.get('force_download', False),
+                proxies=kwargs.get('proxies'),
+                token=kwargs.get('token'),
+                revision=kwargs.get('revision'),
+                local_files_only=kwargs.get('local_files_only', False),
+                subfolder=subfolder,
+                repo_type=kwargs.get('repo_type'),
+                user_agent=kwargs.get('user_agent'),
+                _raise_exceptions_for_gated_repo=kwargs.get(
+                    '_raise_exceptions_for_gated_repo', True),
+                _raise_exceptions_for_missing_entries=raise_missing,
+                _raise_exceptions_for_connection_errors=kwargs.get(
+                    '_raise_exceptions_for_connection_errors', True),
+                tqdm_class=kwargs.get('tqdm_class'),
+            ))
+        except Exception:
+            if raise_missing:
+                raise
+            resolved.append(None)
+            missing.append(filename)
+
+    present = [path for path in resolved if path is not None]
+    if not present:
+        return None
+    if missing and raise_missing:
+        raise OSError(
+            f'{repo_id} does not appear to have files named {tuple(missing)}')
+    return present
+
+
+def _rebind_imported_hub_function(attribute: str, original, patched) -> None:
+    """
+    Point already-imported modules at ``patched``.
+
+    Diffusers and Transformers bind ``hf_hub_download`` / ``snapshot_download``
+    by name at import. ``dgenerate.__init__`` imports those libraries before
+    this patch runs, so replacing the Hugging Face Hub export is not enough.
+    """
+    for module in list(sys.modules.values()):
+        if module is None:
+            continue
+        try:
+            current = getattr(module, attribute, None)
+        except Exception:
+            continue
+        if current is original:
+            try:
+                setattr(module, attribute, patched)
+            except Exception:
+                pass
+
+
+def _rebind_known_hub_bindings() -> None:
+    try:
+        import diffusers.configuration_utils as _configuration_utils
+        _configuration_utils.hf_hub_download = _patched_hf_hub_download
+    except Exception:
+        pass
+
+    try:
+        import transformers.utils.hub as _transformers_hub
+        if getattr(_transformers_hub, 'hf_hub_download', None) is not None:
+            _transformers_hub.hf_hub_download = _patched_hf_hub_download
+        if getattr(_transformers_hub, 'snapshot_download', None) is not None:
+            _transformers_hub.snapshot_download = _snapshot_download_for_single_file
+        if _original_cached_file is not None:
+            _transformers_hub.cached_file = _patched_cached_file
+        if _original_cached_files is not None:
+            _transformers_hub.cached_files = _patched_cached_files
+    except Exception:
+        pass
+
+    try:
+        import transformers.utils as _transformers_utils
+        if _original_cached_file is not None and getattr(
+                _transformers_utils, 'cached_file', None) is _original_cached_file:
+            _transformers_utils.cached_file = _patched_cached_file
+        if _original_cached_files is not None and getattr(
+                _transformers_utils, 'cached_files', None) is _original_cached_files:
+            _transformers_utils.cached_files = _patched_cached_files
+    except Exception:
+        pass
+
+    _df_single_file.snapshot_download = _snapshot_download_for_single_file
+
+
+# Apply the patches, then rebind names that Diffusers and Transformers already imported.
 huggingface_hub.hf_hub_download = _patched_hf_hub_download
+huggingface_hub.snapshot_download = _snapshot_download_for_single_file
+_rebind_imported_hub_function(
+    'hf_hub_download', _original_hf_hub_download, _patched_hf_hub_download)
+_rebind_imported_hub_function(
+    'snapshot_download', _original_snapshot_download, _snapshot_download_for_single_file)
+if _original_cached_file is not None:
+    _rebind_imported_hub_function(
+        'cached_file', _original_cached_file, _patched_cached_file)
+if _original_cached_files is not None:
+    _rebind_imported_hub_function(
+        'cached_files', _original_cached_files, _patched_cached_files)
+_rebind_known_hub_bindings()

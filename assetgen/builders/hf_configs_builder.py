@@ -205,6 +205,54 @@ class HfConfigsBuilder:
         self.revisions_file.parent.mkdir(parents=True, exist_ok=True)
         self.revisions_file.write_text(json.dumps(revisions, indent=2, sort_keys=True), encoding='utf-8')
 
+    def _repo_dir_name(self, repo: str) -> str:
+        return f"models--{repo.replace('/', '--')}"
+
+    def _tokenizer_blobs_present(self, repo_dir_name: str) -> bool:
+        """Return False when a recorded tokenizer blob for this repo is missing."""
+        index_path = self.output_dir / 'tokenizer_index.json'
+        blobs_dir = self.output_dir / 'blobs'
+        if not index_path.is_file():
+            return True
+        try:
+            index = json.loads(index_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            return False
+        prefix = repo_dir_name + '/'
+        for relative, digest in index.items():
+            if not isinstance(relative, str) or not relative.startswith(prefix):
+                continue
+            blob = blobs_dir / str(digest)
+            if not blob.is_file() or blob.stat().st_size == 0:
+                return False
+        return True
+
+    def _repo_files_present(self, repo_path: Path, repo_dir_name: str) -> bool:
+        if not repo_path.is_dir():
+            return False
+        if not any(repo_path.rglob('*.json')):
+            return False
+        return self._tokenizer_blobs_present(repo_dir_name)
+
+    def _verify_packaged_blobs(self):
+        index_path = self.output_dir / 'tokenizer_index.json'
+        blobs_dir = self.output_dir / 'blobs'
+        if not index_path.is_file():
+            raise RuntimeError('hub config tokenizer_index.json is missing after the build')
+        try:
+            index = json.loads(index_path.read_text(encoding='utf-8'))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(f'hub config tokenizer_index.json is unreadable: {exc}') from exc
+        missing = []
+        for relative, digest in index.items():
+            blob = blobs_dir / str(digest)
+            if not blob.is_file() or blob.stat().st_size == 0:
+                missing.append(f'{relative} -> {digest}')
+        if missing:
+            preview = ', '.join(missing[:8])
+            extra = '' if len(missing) <= 8 else f' (+{len(missing) - 8} more)'
+            raise RuntimeError(f'hub config blobs are missing: {preview}{extra}')
+
     def build(self):
         """Download essential JSON configuration files from Hugging Face repositories."""
         print("Downloading Hugging Face model configuration files...")
@@ -263,22 +311,30 @@ class HfConfigsBuilder:
             
             try:
                 # Create a directory structure: models--org--name
-                repo_dir_name = f"models--{repo.replace('/', '--')}"
+                repo_dir_name = self._repo_dir_name(repo)
                 repo_path = self.output_dir / repo_dir_name
                 source_repo = self.moved_repositories.get(repo, repo)
 
-                # One cheap metadata request, skip the download if the hub
-                # commit is the one we already have on disk
+                # Pin skip and download to the recorded Hub SHA. A matching
+                # revision is not enough if tokenizer blobs were removed.
                 hub_sha = api.repo_info(repo_id=source_repo).sha
-                if (hub_sha and revisions.get(repo) == [source_repo, hub_sha, patterns_key]
-                        and any(repo_path.rglob("*.json"))):
+                if not hub_sha:
+                    raise RuntimeError(f'Hugging Face did not return a commit SHA for {source_repo}')
+
+                recorded = revisions.get(repo)
+                if (recorded == [source_repo, hub_sha, patterns_key]
+                        and self._repo_files_present(repo_path, repo_dir_name)):
                     print(f"  ✓ Up to date ({hub_sha[:8]}), skipping")
                     success_count += 1
                     print()
                     continue
 
+                if repo_path.exists():
+                    shutil.rmtree(repo_path)
+
                 snapshot_download(
                     repo_id=source_repo,
+                    revision=hub_sha,
                     allow_patterns=essential_patterns,
                     local_dir=repo_path
                 )
@@ -292,12 +348,13 @@ class HfConfigsBuilder:
                 
                 # Count downloaded JSON files
                 json_files = list(repo_path.rglob("*.json"))
+                if not json_files:
+                    raise RuntimeError(f'no JSON config files were downloaded for {repo} at {hub_sha}')
                 print(f"  ✓ Downloaded {len(json_files)} JSON files")
                 success_count += 1
 
-                if hub_sha:
-                    revisions[repo] = [source_repo, hub_sha, patterns_key]
-                    self._save_revisions(revisions)
+                revisions[repo] = [source_repo, hub_sha, patterns_key]
+                self._save_revisions(revisions)
 
             except Exception as e:
                 print(f"  ✗ Failed to download from {repo}: {str(e)}")
@@ -316,10 +373,14 @@ class HfConfigsBuilder:
             for repo in failed_repos:
                 print(f"    - {repo}")
             print("✗ Some repositories failed to download")
-        else:
-            print(f"  ✓ All repositories downloaded successfully!")
+            raise RuntimeError(
+                'Hugging Face config download failed for: ' + ', '.join(failed_repos)
+            )
+
+        print(f"  ✓ All repositories downloaded successfully!")
         
         self._dedup_tokenizer_payloads()
+        self._verify_packaged_blobs()
 
         print(f"\nJSON config files are now available in: {self.output_dir}")
 

@@ -144,19 +144,63 @@ def _cache_root() -> pathlib.Path:
     return root
 
 
-def _link_or_copy(source: pathlib.Path, dest: pathlib.Path):
+def _copy_into_cache(source: pathlib.Path, dest: pathlib.Path):
+    """Copy ``source`` into the user cache.
+
+    Hardlinks would let a cache write mutate the install tree, so the cache
+    always gets its own copy.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() or dest.is_symlink():
-        try:
-            if dest.is_file() and dest.stat().st_size == source.stat().st_size:
-                return
-        except OSError:
-            pass
         dest.unlink()
-    try:
-        os.link(source, dest)
-    except OSError:
-        shutil.copy2(source, dest)
+    shutil.copy2(source, dest)
+
+
+def _iter_repo_files(source: pathlib.Path):
+    for dirpath, dirnames, filenames in os.walk(source):
+        dirnames[:] = [name for name in dirnames if name != BLOBS_DIR_NAME]
+        current = pathlib.Path(dirpath)
+        for filename in filenames:
+            yield current / filename
+
+
+def repo_config_fingerprint(repo_id: str, hub_dir: pathlib.Path | None = None) -> str:
+    """Hash packaged config files for ``repo_id``. Tokenizer blobs are excluded."""
+    hub_dir = hub_dir or HUB_CONFIGS_DIR
+    source = vendored_repo_source(repo_id, hub_dir)
+    digest = hashlib.sha256()
+    if not source.is_dir():
+        return digest.hexdigest()
+    for path in sorted(_iter_repo_files(source), key=lambda item: item.as_posix()):
+        relative = path.relative_to(source).as_posix()
+        digest.update(relative.encode('utf-8'))
+        digest.update(b'\0')
+        digest.update(_sha256_file(path).encode('ascii'))
+        digest.update(b'\n')
+    return digest.hexdigest()
+
+
+def materialize_fingerprint(
+        repo_id: str,
+        hub_dir: pathlib.Path | None = None) -> str:
+    """Cache identity for a materialized repo: tokenizer index plus config files."""
+    hub_dir = hub_dir or HUB_CONFIGS_DIR
+    payload = f'{index_fingerprint(hub_dir)}:{repo_config_fingerprint(repo_id, hub_dir)}'
+    return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+
+
+def _materialized_tree_complete(
+        source: pathlib.Path,
+        dest: pathlib.Path,
+        entries: dict[str, str]) -> bool:
+    for path in _iter_repo_files(source):
+        relative = path.relative_to(source)
+        if not (dest / relative).is_file():
+            return False
+    for relative in entries:
+        if not (dest / pathlib.Path(relative)).is_file():
+            return False
+    return True
 
 
 def _repo_index_entries(repo_id: str, index: dict[str, str]) -> dict[str, str]:
@@ -172,8 +216,8 @@ def materialize_vendored_repo(repo_id: str, hub_dir: pathlib.Path | None = None)
     """
     Return a directory that looks like the original vendored repo tree.
 
-    Small config files stay in the package. Tokenizer payloads are linked or
-    copied from ``blobs/`` into the user cache.
+    Small config files stay in the package. Tokenizer payloads are copied from
+    ``blobs/`` into the user cache.
     """
     hub_dir = hub_dir or HUB_CONFIGS_DIR
     source = vendored_repo_source(repo_id, hub_dir)
@@ -185,18 +229,14 @@ def materialize_vendored_repo(repo_id: str, hub_dir: pathlib.Path | None = None)
     if not entries:
         return str(source)
 
-    fingerprint = index_fingerprint(hub_dir) or 'unindexed'
+    fingerprint = materialize_fingerprint(repo_id, hub_dir)
     dest = _cache_root() / fingerprint / source.name
     marker = dest / '.dgenerate_materialized'
     expected = json.dumps(entries, sort_keys=True)
 
     with _LOCK:
         if marker.is_file() and marker.read_text(encoding='utf-8') == expected:
-            missing = [
-                relative for relative in entries
-                if not (dest / pathlib.Path(relative)).is_file()
-            ]
-            if not missing:
+            if _materialized_tree_complete(source, dest, entries):
                 return str(dest)
 
         if dest.exists():
@@ -210,14 +250,14 @@ def materialize_vendored_repo(repo_id: str, hub_dir: pathlib.Path | None = None)
             target_dir = dest / relative_dir
             target_dir.mkdir(parents=True, exist_ok=True)
             for filename in filenames:
-                _link_or_copy(current / filename, target_dir / filename)
+                _copy_into_cache(current / filename, target_dir / filename)
 
         for relative, digest in entries.items():
             blob = blob_path(digest, hub_dir)
             if not blob.is_file():
                 raise FileNotFoundError(
                     f'Missing vendored tokenizer blob {digest} for {repo_id}:{relative}')
-            _link_or_copy(blob, dest / pathlib.Path(relative))
+            _copy_into_cache(blob, dest / pathlib.Path(relative))
 
         marker.write_text(expected, encoding='utf-8')
         return str(dest)

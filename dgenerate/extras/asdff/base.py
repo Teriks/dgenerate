@@ -271,7 +271,7 @@ class AdPipelineBase:
                 model_masks=model_masks
             )
 
-            if masks is None:
+            if not masks:
                 _messages.log(
                     f"No object detected on {ordinal(i + 1)} image."
                 )

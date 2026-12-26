@@ -222,7 +222,7 @@ def prune_2d(metric: torch.Tensor,
 
                 zeros = torch.zeros_like(grid_rows)
 
-                ids = torch.stack([zeros, grid_rows, grid_cols], dim=-1).to('cuda')
+                ids = torch.stack([zeros, grid_rows, grid_cols], dim=-1).to(device=x.device)
 
                 return ids
 

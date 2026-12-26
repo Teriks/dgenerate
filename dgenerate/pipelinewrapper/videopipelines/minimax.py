@@ -249,6 +249,9 @@ def call_minimax_h3(wrapper, user_args):
         kwargs['height'] = int(height)
     if user_args.images:
         kwargs['image'] = user_args.images[0]
+    elif user_args.video_frames:
+        raise _pipelines.UnsupportedPipelineConfigError(
+            'minimax-h3-video keyframes are still images. Put a video in reference=.')
     if user_args.end_images:
         kwargs['last_image'] = user_args.end_images[0]
     if references:

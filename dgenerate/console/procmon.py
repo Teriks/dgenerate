@@ -20,10 +20,11 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import ctypes
+import platform
 import queue
 import subprocess
 import threading
-import platform
+import time
 
 import psutil
 from dgenerate.console.stdinpipe import StdinPipe
@@ -44,6 +45,8 @@ class ProcessMonitor:
         self.stdin_pipe: StdinPipe | None = None
         self.popen_kwargs: dict = {}
         self.popen_args: list = []
+        self._last_cwd: str | None = None
+        self._exit_seen_at: float | None = None
 
         # Callbacks for handling stdout, stderr, process exit, and restart events
         self.stderr_callback = lambda data: None
@@ -58,47 +61,66 @@ class ProcessMonitor:
         return self._process
 
     def cwd(self, deep=False):
+        if self._process is None:
+            return self._last_cwd
         try:
             if deep:
                 p = self._process
                 while p.children():
                     p = p.children()[0]
-                return p.cwd()
+                directory = p.cwd()
             else:
                 if platform.system() == 'Windows':
                     try:
                         # pyinstaller console mode weirdness
-                        return self._process.children()[0].children()[0].cwd()
+                        directory = self._process.children()[0].children()[0].cwd()
                     except IndexError:
-                        return self._process.cwd()
+                        directory = self._process.cwd()
                 else:
-                    return self._process.cwd()
-        except KeyboardInterrupt:
-            pass
-        except psutil.NoSuchProcess:
-            pass
+                    directory = self._process.cwd()
+        except (psutil.Error, OSError, KeyboardInterrupt):
+            return self._last_cwd
+        if directory:
+            self._last_cwd = directory
+        return directory or self._last_cwd
 
     def popen(self, *args, **kwargs):
         self.popen_args = args
         self.popen_kwargs = kwargs
+        if self.stdin_pipe is not None:
+            self.stdin_pipe.close()
         self.stdin_pipe = StdinPipe()
 
-        self._process = psutil.Popen(
-            *args,
-            **kwargs,
-            stdin=self.stdin_pipe.pipe_read,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
+        try:
+            self._process = psutil.Popen(
+                *args,
+                **kwargs,
+                stdin=self.stdin_pipe.pipe_read,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except Exception:
+            self.stdin_pipe.close()
+            self.stdin_pipe = None
+            raise
+
+        # The child inherited its own copy of the read end.
+        self.stdin_pipe.close_read()
 
         self._stderr_queue = queue.Queue()
         self._stdout_queue = queue.Queue()
 
-        self._read_stderr_thread = threading.Thread(target=self._read_stderr, daemon=True)
-        self._read_stdout_thread = threading.Thread(target=self._read_stdout, daemon=True)
+        process = self._process
+        stderr_queue = self._stderr_queue
+        stdout_queue = self._stdout_queue
+        self._read_stderr_thread = threading.Thread(
+            target=self._read_stderr, args=(process, stderr_queue), daemon=True)
+        self._read_stdout_thread = threading.Thread(
+            target=self._read_stdout, args=(process, stdout_queue), daemon=True)
 
         self._read_stderr_thread.start()
         self._read_stdout_thread.start()
+        self._exit_seen_at = None
 
     def _kill_process_tree(self):
         """
@@ -133,15 +155,9 @@ class ProcessMonitor:
         except psutil.TimeoutExpired:
             pass
 
-        # Drop our pipe ends so the reader threads are not stuck in read()
-        # after the shell and its children are gone.
-        for stream in (proc.stdout, proc.stderr):
-            if stream is None:
-                continue
-            try:
-                stream.close()
-            except OSError:
-                pass
+        # Leave stdout/stderr open so reader threads can finish the last
+        # lines after the process exits. Closing the pipes here drops that
+        # unread output. The pipes are closed after the readers hit EOF.
 
     def restart(self):
         self._kill_process_tree()
@@ -149,64 +165,112 @@ class ProcessMonitor:
     def close(self):
         self._closed = True
         self._kill_process_tree()
+        for thread in (self._read_stdout_thread, self._read_stderr_thread):
+            if thread is not None and thread.is_alive():
+                thread.join(timeout=0.5)
+        if self._readers_alive():
+            self._close_process_pipes()
+            for thread in (self._read_stdout_thread, self._read_stderr_thread):
+                if thread is not None and thread.is_alive():
+                    thread.join(timeout=0.5)
+        self._close_process_pipes()
+        self._close_stdin_pipe()
+
+    def _close_stdin_pipe(self):
+        pipe = self.stdin_pipe
+        self.stdin_pipe = None
+        if pipe is None:
+            return
+        try:
+            pipe.close()
+        except OSError:
+            pass
+
+    def _drain_queue(self, output_queue, callback, events):
+        if output_queue is None:
+            return events
+        while events <= self.events_per_tick:
+            try:
+                data = output_queue.get_nowait()
+            except queue.Empty:
+                break
+            callback(data)
+            events += 1
+        return events
+
+    def _queues_empty(self):
+        stdout_empty = self._stdout_queue is None or self._stdout_queue.empty()
+        stderr_empty = self._stderr_queue is None or self._stderr_queue.empty()
+        return stdout_empty and stderr_empty
+
+    def _readers_alive(self):
+        for thread in (self._read_stdout_thread, self._read_stderr_thread):
+            if thread is not None and thread.is_alive():
+                return True
+        return False
 
     def process_events(self):
-        return_code = None
+        if self._process is None:
+            return
 
         events = 0
+        events = self._drain_queue(self._stdout_queue, self.stdout_callback, events)
+        events = self._drain_queue(self._stderr_queue, self.stderr_callback, events)
 
-        while True:
-            if events > self.events_per_tick:
-                break
-
-            return_code = self._process.poll()
-            if return_code is not None:
-                break
-
-            try:
-                data = self._stdout_queue.get_nowait()
-                self.stdout_callback(data)
-                events += 1
-            except queue.Empty:
-                break
-
-        while True:
-            if events > self.events_per_tick:
-                break
-
-            return_code = self._process.poll()
-            if return_code is not None:
-                break
-
-            try:
-                data = self._stderr_queue.get_nowait()
-                self.stderr_callback(data)
-                events += 1
-            except queue.Empty:
-                break
-
+        return_code = self._process.poll()
         if return_code is None:
-            return_code = self._process.poll()
+            self._exit_seen_at = None
+            return
 
-        if return_code is not None and not self._closed:
-            self._kill_threads()
-            self.stdin_pipe.close()
+        if self._exit_seen_at is None:
+            self._exit_seen_at = time.monotonic()
 
-            self.process_exit_callback(return_code)
+        # The process has exited, but reader threads may still be pushing
+        # trailing lines such as "Wrote Image File". Drain those before restart.
+        if self._readers_alive():
+            if time.monotonic() - self._exit_seen_at > 1.0:
+                self._close_process_pipes()
+            return
+        if not self._queues_empty():
+            return
 
-            working_dir = self.process_restarting_callback()
+        self._kill_threads()
+        self._close_process_pipes()
+        self._close_stdin_pipe()
+        self._exit_seen_at = None
 
-            # Restart the process
-            popen_kwargs = self.popen_kwargs.copy()
-            if working_dir is not None:
-                popen_kwargs['cwd'] = working_dir
+        if self._closed:
+            return
 
-            self.popen(*self.popen_args, **popen_kwargs)
-            self.process_restarted_callback()
+        self.process_exit_callback(return_code)
+
+        working_dir = self.process_restarting_callback()
+
+        # Restart the process
+        popen_kwargs = self.popen_kwargs.copy()
+        if working_dir is not None:
+            popen_kwargs['cwd'] = working_dir
+
+        self.popen(*self.popen_args, **popen_kwargs)
+        self.process_restarted_callback()
+
+    def _close_process_pipes(self):
+        proc = self._process
+        if proc is None:
+            return
+        for stream in (proc.stdout, proc.stderr, proc.stdin):
+            if stream is None:
+                continue
+            try:
+                stream.close()
+            except OSError:
+                pass
 
     def _kill_threads(self):
         reader_threads = [self._read_stdout_thread, self._read_stderr_thread]
         for thread in reader_threads:
+            if thread is None or not thread.is_alive() or thread.native_id is None:
+                continue
             # there is no better way than to raise an exception on the thread,
             # the threads will live forever if they are blocking on read even if they are daemon threads,
             # and there is no platform independent non-blocking read IO with a subprocess
@@ -215,25 +279,27 @@ class ProcessMonitor:
                 ctypes.pythonapi.PyThreadState_SetAsyncExc(thread.native_id, 0)
                 raise SystemError('PyThreadState_SetAsyncExc failed')
 
-    def _read_stderr(self):
-        line_reader = TerminalLineReader(self._process.stderr)
+    def _read_stderr(self, process, output_queue):
+        line_reader = TerminalLineReader(process.stderr)
 
         try:
-            while self._process.poll() is None:
+            while True:
                 line = line_reader.readline()
-                if line is not None and line != b'':
-                    self._stderr_queue.put(line)
+                if not line:
+                    break
+                output_queue.put(line)
         except (OSError, ValueError):
             # The pipe is closed when the process tree is killed.
             return
 
-    def _read_stdout(self):
-        line_reader = TerminalLineReader(self._process.stdout)
+    def _read_stdout(self, process, output_queue):
+        line_reader = TerminalLineReader(process.stdout)
 
         try:
-            while self._process.poll() is None:
+            while True:
                 line = line_reader.readline()
-                if line is not None and line != b'':
-                    self._stdout_queue.put(line)
+                if not line:
+                    break
+                output_queue.put(line)
         except (OSError, ValueError):
             return

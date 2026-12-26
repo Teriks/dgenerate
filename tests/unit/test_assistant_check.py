@@ -330,9 +330,27 @@ class TestAssistantCheck(unittest.TestCase):
 
     def test_gguf_as_model_path(self):
         report = check_config(_cfg(
-            'path/to/flux1-dev-Q4_K_S.gguf',
+            'path/to/sdxl.gguf',
+            '--model-type sdxl --prompts "a fox"',
+        ))
+        self.assertFalse(report['ok'], report)
+        self.assertIn('.gguf', _messages(report).lower())
+
+    def test_flux_gguf_as_model_ok(self):
+        report = check_config(_cfg(
+            'https://huggingface.co/city96/FLUX.1-dev-gguf/blob/main/flux1-dev-Q4_K_S.gguf',
             '--model-type flux --dtype bfloat16',
+            '--model-cpu-offload',
+            '--quantizer bnb;bits=4 --quantizer-map text_encoder_2',
             '--prompts "a fox"',
+        ))
+        self.assertNotIn('not the model path', _messages(report).lower())
+        self.assertNotIn('transformer replacement', _messages(report).lower())
+
+    def test_gguf_query_string_does_not_bypass_unet_check(self):
+        report = check_config(_cfg(
+            'path/to/model.gguf?download=true',
+            '--model-type sdxl --prompts "a fox"',
         ))
         self.assertFalse(report['ok'], report)
         self.assertIn('.gguf', _messages(report).lower())
@@ -527,7 +545,8 @@ class TestAssistantCheck(unittest.TestCase):
             '--prompts "the dog wags its tail"',
         ))
         self.assertFalse(report['ok'], report)
-        self.assertIn('last_images', _messages(report))
+        text = _messages(report)
+        self.assertTrue('last_images' in text or 'last_animations' in text, report)
 
     def test_image_to_video_last_images_ok(self):
         report = check_config(_cfg(
@@ -1108,6 +1127,81 @@ class TestAssistantCheck(unittest.TestCase):
             '--model-type flux2 --prompts "a red fox"',
         ))
         self.assertIn('memory flags', _messages(report))
+
+    def test_hyimage_refiner_example_is_not_an_sdxl_refiner(self):
+        with open('examples/hyimage_21/refiner/config.dgen', encoding='utf-8') as handle:
+            report = check_config(handle.read())
+        self.assertNotIn('SDXL refiner', _messages(report))
+        self.assertNotIn('denoising-start', _messages(report))
+
+    def test_cd_and_import_do_not_change_cwd(self):
+        import os
+        import tempfile
+        start = os.getcwd()
+        folder = tempfile.mkdtemp()
+        try:
+            report = check_config(_cfg(
+                r'\cd ' + folder,
+                r'\import json',
+                'stabilityai/stable-diffusion-xl-base-1.0',
+                '--model-type sdxl --prompts "a fox"',
+            ))
+            self.assertEqual(os.getcwd(), start)
+            self.assertTrue(report['invocations'], report)
+        finally:
+            os.chdir(start)
+
+    def test_submit_rejects_missing_files_and_placeholders(self):
+        from dgenerate.assistant.check import consider_submission
+        missing_ok, missing_text, _ = consider_submission(_cfg(
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --image-seeds guessed_output.png --prompts "a fox"',
+        ))
+        self.assertFalse(missing_ok, missing_text)
+        self.assertIn('guessed_output.png', missing_text)
+        placeholder_ok, placeholder_text, _ = consider_submission(_cfg(
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --image-seeds path/to/photo.png --prompts "a fox"',
+        ))
+        self.assertFalse(placeholder_ok, placeholder_text)
+        self.assertIn('path/to/photo.png', placeholder_text)
+
+    def test_last_animations_on_krea2(self):
+        report = check_config(_cfg(
+            'krea/Krea-2-Raw',
+            '--model-type krea2 --dtype bfloat16',
+            '--image-seeds {{ quote(first(last_animations)) }}',
+            '--prompts "a fox"',
+        ))
+        self.assertFalse(report['ok'], report)
+        self.assertIn('last_animations', _messages(report))
+
+    def test_last_animations_on_minimax_keyframe(self):
+        report = check_config(_cfg(
+            'MiniMaxAI/MiniMax-H3',
+            '--model-type minimax-h3-video --dtype bfloat16',
+            '--model-sequential-offload',
+            '--image-seeds {{ quote(first(last_animations)) }}',
+            '--prompts "a fox"',
+        ), memory=(True, 24.0, True, False))
+        self.assertFalse(report['ok'], report)
+        self.assertIn('last_animations', _messages(report))
+
+    def test_still_invocation_does_not_set_last_animations(self):
+        report = check_config(_cfg(
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --prompts "a dog"',
+            '',
+            'Lightricks/LTX-2.5-Diffusers',
+            '--model-type ltx2 --dtype bfloat16',
+            '--model-sequential-offload',
+            '--image-seeds {{ quote(first(last_animations)) }}',
+            '--video-lengths 2',
+            '--prompts "the dog wags its tail"',
+        ))
+        self.assertFalse(report['ok'], report)
+        text = _messages(report)
+        self.assertTrue('last_images' in text or 'last_animations' in text, report)
 
     def test_z_image_omni_unreleased(self):
         report = check_config(_cfg(

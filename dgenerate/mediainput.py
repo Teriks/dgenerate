@@ -263,58 +263,75 @@ class VideoReader(_imageprocessors.ImageProcessorMixin, AnimationReader):
         """
         self._filename = file
         self._file_source = file_source
-        if isinstance(file, str):
-            try:
-                self._container = av.open(file, 'r')
-            except av.error.InvalidDataError:
+        self._container = None
+        try:
+            if isinstance(file, str):
+                try:
+                    self._container = av.open(file, 'r')
+                except av.error.InvalidDataError:
+                    raise MediaIdentificationError(
+                        f'Error loading video file, unknown format or invalid data: "{file_source}"')
+            else:
+                _, ext = os.path.splitext(file_source)
+                if not ext:
+                    raise MediaIdentificationError(
+                        'Cannot determine the format of a video file from a file_source lacking a file extension.')
+                self._container = av.open(file, format=ext.lstrip('.').lower())
+
+            if not self._container.streams.video:
                 raise MediaIdentificationError(
-                    f'Error loading video file, unknown format or invalid data: "{file_source}"')
-        else:
-            _, ext = os.path.splitext(file_source)
-            if not ext:
-                raise MediaIdentificationError(
-                    'Cannot determine the format of a video file from a file_source lacking a file extension.')
-            self._container = av.open(file, format=ext.lstrip('.').lower())
+                    f'Video file has no video stream: "{file_source}"')
 
-        self._aspect_correct = aspect_correct
-        self._align = align
-        self._resize_resolution = resize_resolution
+            self._aspect_correct = aspect_correct
+            self._align = align
+            self._resize_resolution = resize_resolution
 
-        width = int(self._container.streams.video[0].width)
-        height = int(self._container.streams.video[0].height)
+            stream = self._container.streams.video[0]
+            stream.thread_type = "AUTO"
+            width = int(stream.width)
+            height = int(stream.height)
+            rotation = _video_display_rotation(self._container, stream)
+            if abs(rotation) % 180 == 90:
+                width, height = height, width
 
-        # predict size after processing
-        width, height = _image.resize_image_calc(
-            old_size=(width, height),
-            new_size=resize_resolution,
-            aspect_correct=aspect_correct,
-            align=align
-        )
+            # predict size after processing
+            width, height = _image.resize_image_calc(
+                old_size=(width, height),
+                new_size=resize_resolution,
+                aspect_correct=aspect_correct,
+                align=align
+            )
 
-        fps = float(self._container.streams.video[0].average_rate)
-        frame_duration = 1000 / fps
-        total_frames = self._container.streams.video[0].frames
+            fps = _video_stream_fps(stream, file_source)
+            frame_duration = 1000 / fps
+            total_frames = stream.frames
 
-        self._container.streams.video[0].thread_type = "AUTO"
+            if total_frames <= 0:
+                # webm decode bug?
+                total_frames = sum(1 for _ in self._container.decode(video=0))
+                self._container.seek(0)
+            self._iter = self._container.decode(video=0)
 
-        if total_frames <= 0:
-            # webm decode bug?
-            total_frames = sum(1 for _ in self._container.decode(video=0))
-            self._container.seek(0)
-        self._iter = self._container.decode(video=0)
-
-        super().__init__(width=width,
-                         height=height,
-                         fps=fps,
-                         frame_duration=frame_duration,
-                         total_frames=total_frames,
-                         image_processor=image_processor)
+            super().__init__(width=width,
+                             height=height,
+                             fps=fps,
+                             frame_duration=frame_duration,
+                             total_frames=total_frames,
+                             image_processor=image_processor)
+        except Exception:
+            if self._container is not None:
+                self._container.close()
+                self._container = None
+            raise
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self._container.close()
+        if self._container is not None:
+            self._container.close()
+            self._container = None
 
     def __next__(self):
-        rgb_image = next(self._iter).to_image()
+        frame = next(self._iter)
+        rgb_image = _orient_video_frame(frame)
         rgb_image.filename = self._file_source
         return self.process_image(image=rgb_image,
                                   resize_resolution=self._resize_resolution,
@@ -366,20 +383,29 @@ class AnimatedImageReader(_imageprocessors.ImageProcessorMixin, AnimationReader)
 
         self._file_source = file_source
 
-        self._iter = PIL.ImageSequence.Iterator(self._img)
         self._aspect_correct = aspect_correct
         self._align = align
         self._resize_resolution = resize_resolution
 
         total_frames = self._img.n_frames
 
+        # WebP stores duration on the decoded frame, not on the opened image.
+        try:
+            self._img.seek(0)
+            self._img.load()
+        except EOFError:
+            pass
+
         frame_duration = self._img.info.get('duration', 0)
+        if isinstance(frame_duration, (list, tuple)):
+            frame_duration = frame_duration[0] if frame_duration else 0
 
         if frame_duration == 0:
             # 10 frames per second for bugged gifs / webp
             frame_duration = 100
 
         frame_duration = float(frame_duration)
+        self._img.seek(0)
 
         fps = 1000 / frame_duration
 
@@ -398,17 +424,21 @@ class AnimatedImageReader(_imageprocessors.ImageProcessorMixin, AnimationReader)
                          total_frames=total_frames,
                          image_processor=image_processor)
 
+        self._iter = PIL.ImageSequence.Iterator(self._img)
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         self._img.close()
 
     def __next__(self) -> PIL.Image.Image:
-        with next(self._iter) as img:
-            rgb_image = _image.to_rgb(img)
-            rgb_image.filename = self._file_source
-            return self.process_image(image=rgb_image,
-                                      resize_resolution=self._resize_resolution,
-                                      aspect_correct=self._aspect_correct,
-                                      align=self._align)
+        # GIF and some other formats yield the parent image itself.
+        # Closing that object would make the next frame unreadable.
+        img = next(self._iter)
+        rgb_image = _image.to_rgb(img)
+        rgb_image.filename = self._file_source
+        return self.process_image(image=rgb_image,
+                                  resize_resolution=self._resize_resolution,
+                                  aspect_correct=self._aspect_correct,
+                                  align=self._align)
 
 
 class MockImageAnimationReader(_imageprocessors.ImageProcessorMixin, AnimationReader):
@@ -891,6 +921,86 @@ def mimetype_is_animated_image(mimetype: str) -> bool:
     :return: bool
     """
     return mimetype in get_supported_animated_image_mimetypes()
+
+
+_PNG_MIMETYPES = frozenset({'image/png', 'application/png', 'application/x-png'})
+
+
+def _rewind_media(file) -> None:
+    seek = getattr(file, 'seek', None)
+    if callable(seek):
+        try:
+            seek(0)
+        except Exception:
+            return
+
+
+def _stream_is_animated_png(file) -> bool:
+    """True when a PNG stream contains an APNG ``acTL`` chunk."""
+    owned = isinstance(file, str)
+    handle = open(file, 'rb') if owned else file
+    try:
+        header = handle.read(8)
+        if header != b'\x89PNG\r\n\x1a\n':
+            return False
+        while True:
+            length_bytes = handle.read(4)
+            if len(length_bytes) < 4:
+                return False
+            length = int.from_bytes(length_bytes, 'big')
+            chunk_type = handle.read(4)
+            if chunk_type == b'acTL':
+                return True
+            if chunk_type in (b'IEND', b'') or len(chunk_type) < 4:
+                return False
+            handle.seek(length + 4, os.SEEK_CUR)
+    except Exception:
+        return False
+    finally:
+        if owned:
+            handle.close()
+        else:
+            _rewind_media(file)
+
+
+def mimetype_is_png(mimetype: str) -> bool:
+    return mimetype in _PNG_MIMETYPES
+
+
+def _video_stream_fps(stream, file_source: str) -> float:
+    for rate in (stream.average_rate, getattr(stream, 'guessed_rate', None), stream.base_rate):
+        if not rate:
+            continue
+        fps = float(rate)
+        if fps > 0:
+            return fps
+    raise MediaIdentificationError(
+        f'Video file has no usable frame rate: "{file_source}"')
+
+
+def _video_display_rotation(container, stream) -> int:
+    """Display rotation in degrees, from the first decoded frame."""
+    try:
+        frame = next(container.decode(video=0))
+        rotation = int(getattr(frame, 'rotation', 0) or 0)
+    except Exception:
+        rotation = 0
+    try:
+        container.seek(0)
+    except Exception:
+        pass
+    return rotation
+
+
+def _orient_video_frame(frame) -> PIL.Image.Image:
+    """Convert a decoded video frame and apply its display rotation."""
+    rgb_image = frame.to_image()
+    rotation = int(getattr(frame, 'rotation', 0) or 0)
+    if rotation:
+        oriented = rgb_image.rotate(rotation, expand=True)
+        rgb_image.close()
+        return oriented
+    return rgb_image
 
 
 def mimetype_is_static_image(mimetype: str) -> bool:
@@ -2364,7 +2474,8 @@ def create_animation_reader(mimetype: str,
     :return: :py:class:`.AnimationReader`
     """
 
-    if mimetype_is_animated_image(mimetype):
+    if mimetype_is_animated_image(mimetype) or (
+            mimetype_is_png(mimetype) and _stream_is_animated_png(file)):
         return AnimatedImageReader(file=file,
                                    file_source=file_source,
                                    resize_resolution=resize_resolution,
@@ -2505,13 +2616,17 @@ def load_rgb_frames(path: str,
     mime_type, stream = fetch_media_data_stream(
         path, local_files_only=local_files_only)
     try:
-        if mimetype_is_static_image(mime_type):
+        if mimetype_is_static_image(mime_type) and not (
+                mimetype_is_png(mime_type) and _stream_is_animated_png(stream)):
             return [create_image(
                 stream,
                 file_source=path,
                 resize_resolution=resize_resolution,
                 aspect_correct=aspect_correct,
                 align=align)], None
+
+        if mimetype_is_png(mime_type):
+            mime_type = 'image/apng'
 
         if not (mimetype_is_video(mime_type) or mimetype_is_animated_image(mime_type)):
             raise UnknownMimetypeError(

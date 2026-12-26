@@ -49,7 +49,10 @@ class TestMsvcEnv(unittest.TestCase):
                 self.assertEqual(os.environ['INCLUDE'], r'C:\inc')
                 self.assertEqual(os.environ['LIB'], r'C:\lib')
                 self.assertTrue(os.environ['PATH'].startswith(r'C:\cldir'))
-                self.assertIn('>nul', calls[1])
+                self.assertEqual(
+                    calls[1][:5],
+                    ['cmd.exe', '/u', '/c', 'call', r'C:\VS\VC\Auxiliary\Build\vcvars64.bat'])
+                self.assertEqual(calls[1][5:], ['&&', 'set'])
         finally:
             self._restore('INCLUDE', saved_include)
             self._restore('LIB', saved_lib)

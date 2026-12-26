@@ -118,8 +118,13 @@ class LatentsProcessor(_plugin.Plugin, abc.ABC):
                          argument_error_type=_exceptions.LatentsProcessorArgumentError,
                          **kwargs)
 
+        if device is not None:
+            if not _torchutil.is_valid_device_string(device):
+                raise _exceptions.LatentsProcessorArgumentError(
+                    f'Invalid device argument, {_torchutil.invalid_device_message(device, cap=False)}')
+
         self.__model_type = model_type
-        self.__device = device
+        self.__device = device if device else 'cpu'
         self.__local_files_only = local_files_only
         self.__auth_token = auth_token.strip() if isinstance(auth_token, str) and auth_token.strip() else None
         self.__size_estimate = 0
@@ -396,9 +401,12 @@ class LatentsProcessor(_plugin.Plugin, abc.ABC):
     def __to(self, device: torch.device | str, attempt=0):
         device = torch.device(device)
 
-        if device.type != 'cpu':
+        previous_device = self.__modules_device
+        previous_on_cpu = previous_device.type == 'cpu'
+        next_on_cpu = device.type == 'cpu'
+        if previous_on_cpu and not next_on_cpu:
             _latents_processor_cache.size -= self.__size_estimate
-        else:
+        elif not previous_on_cpu and next_on_cpu:
             _latents_processor_cache.size += self.__size_estimate
 
         self.__modules_device = device

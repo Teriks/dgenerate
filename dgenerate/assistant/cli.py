@@ -84,7 +84,7 @@ def _context_too_small(n_ctx: int, needed: int, *, retrieved: bool) -> str:
         'including room for the reply. Raise --ctx.')
 
 
-def deep_check(config: str, run_dir: str) -> dict:
+def deep_check(config: str, run_dir: str, offline: bool = False) -> dict:
     """
     Run :mod:`dgenerate.assistant.check` in a subprocess so the config runner's
     global state and working directory changes stay out of this process.
@@ -95,6 +95,8 @@ def deep_check(config: str, run_dir: str) -> dict:
             f.write(config)
         env = dict(os.environ)
         env['PYTHONPATH'] = os.pathsep.join(p for p in (_PACKAGE_PARENT, env.get('PYTHONPATH')) if p)
+        if offline or env.get('HF_HUB_OFFLINE', '').strip() in ('1', 'true', 'True', 'TRUE'):
+            env['HF_HUB_OFFLINE'] = '1'
         result = subprocess.run([sys.executable, '-m', 'dgenerate.assistant.check', path],
                                 cwd=run_dir, env=env, capture_output=True, text=True, timeout=600)
         lines = result.stdout.strip().splitlines()
@@ -111,6 +113,21 @@ def deep_check(config: str, run_dir: str) -> dict:
 def _problem(entry: dict) -> str:
     line = entry.get('line')
     return f'line {line}: {entry["message"]}' if line else entry['message']
+
+
+def _placeholder_problems(warnings: list[dict]) -> list[str]:
+    """``path/to/`` placeholders are not accepted as a finished config."""
+    problems = []
+    seen = set()
+    for entry in warnings:
+        path = entry.get('placeholder')
+        if not path or path in seen:
+            continue
+        seen.add(path)
+        problems.append(_problem(entry) + ' Replace this placeholder with a real input path or '
+                                          '{{ quote(first(last_images)) }}. Use last_animations '
+                                          'only for a video file from a previous video step.')
+    return problems
 
 
 def _guessed_files(warnings: list[dict], files: list[_prompt.RequestFile]) -> list[str]:
@@ -302,6 +319,10 @@ def main(argv: list[str], prog: str = 'assistant', local_files_only: bool = Fals
     _models.set_progress_styles(
         args.progress_plain, args.progress_thought, args.progress_tool, args.progress_talk)
     args.offline = args.offline_mode or local_files_only
+    if args.offline:
+        os.environ['HF_HUB_OFFLINE'] = '1'
+        import dgenerate.hfhub as _hfhub
+        _hfhub.enable_offline_mode()
     if not _catalog.xllamacpp_installed():
         log('error: xllamacpp is not installed. Install it with: pip install dgenerate[xllamacpp]')
         return 1
@@ -399,7 +420,7 @@ def main(argv: list[str], prog: str = 'assistant', local_files_only: bool = Fals
         raised_placeholders = set()
         baseline = set()
         if editor:
-            base_report = deep_check(editor, run_dir)
+            base_report = deep_check(editor, run_dir, offline=args.offline)
             baseline = {entry['message'] for entry in base_report.get('errors', [])}
 
         def keep_new(problems: list[str]) -> list[str]:
@@ -447,16 +468,9 @@ def main(argv: list[str], prog: str = 'assistant', local_files_only: bool = Fals
                 problems.append(f'{option} is not a dgenerate option{hint}')
                 suggested += matches
 
-            if not problems and getattr(chat, 'config_was_submitted', False):
-                report = {
-                    'ok': True,
-                    'errors': [],
-                    'warnings': [],
-                    'invocations': chat.submitted_invocations,
-                }
-            elif not problems:
+            if not problems:
                 log('Checking the config with dgenerate')
-                report = deep_check(config, run_dir)
+                report = deep_check(config, run_dir, offline=args.offline)
                 if report.get('ok') is None:
                     log(f'Done in {elapsed:.1f}s')
                     closed = True
@@ -464,6 +478,7 @@ def main(argv: list[str], prog: str = 'assistant', local_files_only: bool = Fals
                     break
                 problems = keep_new(
                     [_problem(e) for e in report['errors']] + _guessed_files(report['warnings'], files))
+                problems += _placeholder_problems(report['warnings'])
                 if not files:
                     problems += _chainable_placeholders(request, config, report['warnings'], raised_placeholders)
                 suggested = [o for p in problems for o in _prompt.options_in(p) if index.argument(o)]

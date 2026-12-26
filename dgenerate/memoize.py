@@ -227,25 +227,30 @@ class ObjectCache:
         :raise ObjectCacheKeyError: If the object is not a member of the cache.
         """
         identity = id(value)
-        if identity in self.__id_to_key:
-            for action in self.__on_un_cache:
-                action(self, value)
-
-            key = self.__id_to_key[identity]
-            del self.__cache[key]
-            del self.__id_to_key[identity]
-
-            if identity in self.__id_to_extra_ids:
-                for extra_id in self.__id_to_extra_ids[identity]:
-                    del self.__id_to_key[extra_id]
-                    self.__id_to_metadata.pop(extra_id, None)
-                del self.__id_to_extra_ids[identity]
-
-            if identity in self.__id_to_metadata:
-                del self.__id_to_metadata[identity]
-        else:
+        if identity not in self.__id_to_key:
             raise ObjectCacheKeyError(
                 f'Object: {value}, not a member of cache: {self.name}')
+
+        key = self.__id_to_key[identity]
+        cached = self.__cache.get(key, value)
+        primary = id(cached)
+
+        for action in self.__on_un_cache:
+            action(self, cached)
+
+        self.__cache.pop(key, None)
+        self.__id_to_key.pop(primary, None)
+        self.__id_to_metadata.pop(primary, None)
+
+        extra_ids = self.__id_to_extra_ids.pop(primary, [])
+        if identity != primary and identity not in extra_ids:
+            extra_ids = list(extra_ids) + [identity]
+        for extra_id in extra_ids:
+            self.__id_to_key.pop(extra_id, None)
+            self.__id_to_metadata.pop(extra_id, None)
+        if identity != primary:
+            self.__id_to_key.pop(identity, None)
+            self.__id_to_metadata.pop(identity, None)
 
     def get_metadata(self, value) -> CachedObjectMetadata | None:
         """
@@ -391,11 +396,12 @@ def disable_memoization_context(disabled=True):
     """
     global _MEMOIZE_DISABLED
 
+    previous = _MEMOIZE_DISABLED
     _MEMOIZE_DISABLED = disabled
     try:
         yield
     finally:
-        _MEMOIZE_DISABLED = False
+        _MEMOIZE_DISABLED = previous
 
 
 def memoize(cache: dict[str, typing.Any] | ObjectCache,

@@ -465,7 +465,8 @@ class LLM4GENPromptWeighter(_promptweighter.PromptWeighter):
                 model_type=_enums.ModelType.SD,
                 dtype=self.dtype,
                 local_files_only=self.local_files_only,
-                device=self.device
+                device=self.device,
+                auth_token=token
             )
         else:
             self._weighter = None

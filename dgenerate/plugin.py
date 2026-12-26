@@ -422,7 +422,7 @@ class Plugin:
                 name = _type_name(t)
                 if _types.is_union(t):
                     return set(itertools.chain.from_iterable(
-                        [_resolve_union(t) for t in arg.type.__args__]))
+                        [_resolve_union(inner) for inner in t.__args__]))
                 return [name]
 
             type_name = _type_name(arg.type)

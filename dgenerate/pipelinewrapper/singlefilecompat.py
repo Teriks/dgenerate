@@ -242,12 +242,25 @@ def _hyimage_split_fused_qkv_base(key: str, fused_suffix: str, out_prefix: str) 
     return stem[: -len(fused_suffix)] + out_prefix
 
 
+def _hyimage_dense_weight(weight):
+    """Dequantize a packed GGUF tensor before HunyuanImage splits it.
+
+    ``torch.chunk`` / ``torch.split`` on a ``GGUFParameter`` keep the packed
+    layout, so the fused QKV and ``linear1`` pieces never match Diffusers.
+    Flux.3 dequantizes the same way before splitting ``qkv``.
+    """
+    if getattr(weight, 'quant_type', None) is None:
+        return weight
+    from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+    return dequantize_gguf_tensor(weight)
+
+
 def _hyimage_split_fused_linear_weights(state_dict: dict) -> dict:
     result = {}
     for key, weight in state_dict.items():
         base = _hyimage_split_fused_qkv_base(key, '.img_attn_qkv', '.img_attn_')
         if base is not None and key.startswith('double_blocks'):
-            q, k, v = torch.chunk(weight, 3, dim=0)
+            q, k, v = torch.chunk(_hyimage_dense_weight(weight), 3, dim=0)
             kind = key.rsplit('.', 1)[1]
             result[base + f'q.{kind}'] = q
             result[base + f'k.{kind}'] = k
@@ -255,7 +268,7 @@ def _hyimage_split_fused_linear_weights(state_dict: dict) -> dict:
             continue
         base = _hyimage_split_fused_qkv_base(key, '.txt_attn_qkv', '.txt_attn_')
         if base is not None and key.startswith('double_blocks'):
-            q, k, v = torch.chunk(weight, 3, dim=0)
+            q, k, v = torch.chunk(_hyimage_dense_weight(weight), 3, dim=0)
             kind = key.rsplit('.', 1)[1]
             result[base + f'q.{kind}'] = q
             result[base + f'k.{kind}'] = k
@@ -266,7 +279,8 @@ def _hyimage_split_fused_linear_weights(state_dict: dict) -> dict:
             if linear2_key not in state_dict:
                 result[key] = weight
                 continue
-            hidden_size = state_dict[linear2_key].shape[0]
+            weight = _hyimage_dense_weight(weight)
+            hidden_size = _hyimage_dense_weight(state_dict[linear2_key]).shape[0]
             if key.endswith('.weight'):
                 q, k, v, mlp = torch.split(
                     weight, [hidden_size, hidden_size, hidden_size, weight.shape[0] - 3 * hidden_size], dim=0)
@@ -331,7 +345,7 @@ def _hyimage_pop_or_split_qkv_triple(state_dict: dict, block: str, attn: str, ki
             state_dict.pop(f'{base}v.{kind}'),
         )
     qkv_key = f'{base}qkv.{kind}'
-    fused = state_dict.pop(qkv_key)
+    fused = _hyimage_dense_weight(state_dict.pop(qkv_key))
     return torch.chunk(fused, 3, dim=0)
 
 
@@ -406,8 +420,10 @@ def convert_hunyuanimage_transformer_checkpoint_to_diffusers(
         converted_state_dict[f'{block_prefix}norm2.bias'] = original_state_dict.pop(
             f'txt_in.individual_token_refiner.blocks.{i}.norm2.bias')
 
-        qkv_weight = original_state_dict.pop(f'txt_in.individual_token_refiner.blocks.{i}.self_attn_qkv.weight')
-        qkv_bias = original_state_dict.pop(f'txt_in.individual_token_refiner.blocks.{i}.self_attn_qkv.bias')
+        qkv_weight = _hyimage_dense_weight(original_state_dict.pop(
+            f'txt_in.individual_token_refiner.blocks.{i}.self_attn_qkv.weight'))
+        qkv_bias = _hyimage_dense_weight(original_state_dict.pop(
+            f'txt_in.individual_token_refiner.blocks.{i}.self_attn_qkv.bias'))
         q_weight, k_weight, v_weight = torch.chunk(qkv_weight, 3, dim=0)
         q_bias, k_bias, v_bias = torch.chunk(qkv_bias, 3, dim=0)
         converted_state_dict[f'{block_prefix}attn.to_q.weight'] = q_weight
@@ -817,7 +833,11 @@ def _sd_family_unet_config_is_sd2(config: dict) -> bool:
     return dim == 1024
 
 
-def _sd_family_checkpoint_path_is_sd2(model_path: str, *, local_files_only: bool) -> bool:
+def _sd_family_checkpoint_path_is_sd2(
+        model_path: str,
+        *,
+        local_files_only: bool,
+        auth_token: str | None = None) -> bool:
     """
     True when a ``--model-type sd`` checkpoint is SD 2.x rather than SD 1.x.
 
@@ -827,12 +847,14 @@ def _sd_family_checkpoint_path_is_sd2(model_path: str, *, local_files_only: bool
     """
     import dgenerate.hfhub as _hfhub
 
+    token = _hfhub.resolve_auth_token(auth_token)
+
     if _hfhub.is_single_file_model_load(model_path):
         path = model_path
         if not os.path.isfile(path):
             try:
                 path = _hfhub.webcache_or_hf_blob_download(
-                    path, local_files_only=local_files_only)
+                    path, local_files_only=local_files_only, auth_token=token)
             except Exception:
                 return False
         lower = path.lower()
@@ -844,7 +866,7 @@ def _sd_family_checkpoint_path_is_sd2(model_path: str, *, local_files_only: bool
             else:
                 import diffusers.loaders.single_file as _single_file
                 checkpoint = _single_file.load_single_file_checkpoint(
-                    path, local_files_only=local_files_only)
+                    path, token=token, local_files_only=local_files_only)
                 shapes = _shapes_from_checkpoint(checkpoint)
         except Exception:
             return False
@@ -868,6 +890,7 @@ def _sd_family_checkpoint_path_is_sd2(model_path: str, *, local_files_only: bool
             'config.json',
             subfolder='unet',
             local_files_only=local_files_only,
+            token=token,
         )
         with open(downloaded, encoding='utf-8') as file:
             return _sd_family_unet_config_is_sd2(json.load(file))
@@ -879,7 +902,8 @@ def _sd_family_use_sd2_builtin_vae(
         model_type,
         model_path: str | None,
         *,
-        local_files_only: bool) -> bool:
+        local_files_only: bool,
+        auth_token: str | None = None) -> bool:
     """SD 2.x checkpoints need the SD 2.1 VAE, not the SD 1.5 fine-tune."""
     import dgenerate.pipelinewrapper.enums as _enums
 
@@ -892,14 +916,15 @@ def _sd_family_use_sd2_builtin_vae(
     if not (sd15 and sd2) or not model_path:
         return False
     return _sd_family_checkpoint_path_is_sd2(
-        model_path, local_files_only=local_files_only)
+        model_path, local_files_only=local_files_only, auth_token=auth_token)
 
 
 def _sd_family_builtin_vae_source(
         model_type,
         model_path: str | None = None,
         *,
-        local_files_only: bool = False) -> tuple[str, str | None] | None:
+        local_files_only: bool = False,
+        auth_token: str | None = None) -> tuple[str, str | None] | None:
     """``(repo, subfolder)`` for the SD-family built-in VAE, or ``None``."""
     import dgenerate.pipelinewrapper.enums as _enums
 
@@ -910,7 +935,8 @@ def _sd_family_builtin_vae_source(
             or _enums.model_type_is_sd2_family(model_type)):
         return None
     if _sd_family_use_sd2_builtin_vae(
-            model_type, model_path, local_files_only=local_files_only):
+            model_type, model_path, local_files_only=local_files_only,
+            auth_token=auth_token):
         return (
             _SD_FAMILY_BUILTIN_SD2_VAE_REPO,
             _SD_FAMILY_BUILTIN_SD2_VAE_SUBFOLDER)
@@ -932,7 +958,8 @@ def _sd_family_builtin_vae_uri(
         dtype,
         model_path: str | None = None,
         *,
-        local_files_only: bool = False):
+        local_files_only: bool = False,
+        auth_token: str | None = None):
     """
     :class:`~dgenerate.pipelinewrapper.uris.VAEUri` for the SD-family built-in VAE.
 
@@ -941,7 +968,8 @@ def _sd_family_builtin_vae_uri(
     import dgenerate.pipelinewrapper.uris as _uris
 
     source = _sd_family_builtin_vae_source(
-        model_type, model_path, local_files_only=local_files_only)
+        model_type, model_path, local_files_only=local_files_only,
+        auth_token=auth_token)
     if source is None:
         raise ValueError(
             f'no SD-family built-in VAE for model type {model_type!r}')
@@ -956,13 +984,15 @@ def _sd_family_builtin_vae_uri(
 def _sd_family_missing_embedded_vae_message(
         local_files_only: bool,
         model_type,
-        model_path: str | None = None) -> str:
+        model_path: str | None = None,
+        auth_token: str | None = None) -> str:
     """Error text when an SD-family checkpoint has no embedded VAE."""
     import dgenerate.pipelinewrapper.enums as _enums
 
     model_type_name = _enums.get_model_type_string(model_type)
     source = _sd_family_builtin_vae_source(
-        model_type, model_path, local_files_only=local_files_only)
+        model_type, model_path, local_files_only=local_files_only,
+        auth_token=auth_token)
     repo, subfolder = (None, None) if source is None else source
     if repo and subfolder:
         repo = f'{repo};subfolder={subfolder}'

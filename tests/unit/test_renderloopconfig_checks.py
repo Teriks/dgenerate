@@ -90,6 +90,21 @@ class RenderLoopConfigCheckTests(unittest.TestCase):
         self._cfg('sd', image_seeds=[f'{IMAGE};mask={MASK};latents=https://example.com/a.pt']).check()
         self._cfg('sd', image_seeds=['latents: https://example.com/a.pt']).check()
 
+    def test_copy_does_not_alias_prompts(self):
+        from dgenerate.prompt import Prompt
+
+        config = self._cfg('sd')
+        config.prompts = [Prompt.parse('hello')]
+        copied = config.copy()
+        self.assertIsNot(copied.prompts[0], config.prompts[0])
+        copied.prompts[0].positive = 'changed'
+        self.assertEqual(config.prompts[0].positive, 'hello')
+
+    def test_empty_seeds_are_rejected(self):
+        with self.assertRaisesRegex(_rlc.RenderLoopConfigError, 'seeds'):
+            self._cfg('sd', seeds=[], seeds_to_images=True,
+                      image_seeds=[IMAGE]).check()
+
 
 if __name__ == '__main__':
     unittest.main()

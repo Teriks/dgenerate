@@ -47,12 +47,16 @@ class LatentsProcessorChain(_latentsprocessor.LatentsProcessor):
         else:
             self._latents_processors = list(latents_processors)
         
-        # Use the model_type from the first processor if available, otherwise default to SD
+        # Use the model_type and device from the first processor if available,
+        # otherwise default to SD / cpu. Matching the child device keeps
+        # process() from bouncing children CPU <-> GPU on every call.
         model_type = _enums.ModelType.SD
+        device = 'cpu'
         if self._latents_processors:
             model_type = self._latents_processors[0].model_type
+            device = self._latents_processors[0].device
         
-        super().__init__(loaded_by_name='chain', model_type=model_type)
+        super().__init__(loaded_by_name='chain', model_type=model_type, device=device)
 
     def _latentsprocessor_names(self):
         for latentsprocessor in self._latents_processors:
@@ -106,7 +110,8 @@ class LatentsProcessorChain(_latentsprocessor.LatentsProcessor):
         :param device: The device string, or torch device object
         :return: the latents processor itself
         """
-        # Move all processors in the chain to the device
+        # Offload and explicit moves still reach children. The chain device
+        # matches the children, so process() does not bounce them CPU <-> GPU.
         for p in self._latents_processors:
             p.to(device)
 

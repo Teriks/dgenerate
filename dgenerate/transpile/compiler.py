@@ -125,6 +125,12 @@ def logical_events(text: str) -> list[tuple]:
         ).run_string(text)
     except batchprocessor.BatchProcessError as exc:
         events.append(('raise', str(exc)))
+        return events
+    from dgenerate.batchprocess.jinjabalancechecker import JinjaBalanceChecker
+    checker = JinjaBalanceChecker()
+    checker.put_source(text)
+    if getattr(checker, '_incomplete', False):
+        events.append(('raise', 'Template Syntax Error: unclosed template block'))
     return events
 
 
@@ -1376,7 +1382,7 @@ class Transpiler:
                 positional = action
         fields = []
         index = 0
-        if positional is not None and argv and not str(argv[0]).startswith('-'):
+        if positional is not None and argv and not _is_option_token(argv[0]):
             rendered = _value_expr(argv[0], hole_python, hole_quoted, globs)
             if rendered is None:
                 return None
@@ -1402,7 +1408,7 @@ class Transpiler:
             elif action.nargs in {'+', '*'}:
                 count = 0
                 values = []
-                while index < len(argv) and not str(argv[index]).startswith('-'):
+                while index < len(argv) and not _is_option_token(argv[index]):
                     values.append(str(argv[index]))
                     index += 1
                 if action.nargs == '+' and not values:
@@ -2046,16 +2052,27 @@ class Transpiler:
         if op.IS() is not None:
             name = op.ID().getText() if op.ID() is not None else ''
             negated = op.NOT() is not None
-            if name == 'defined':
-                check = f'script.defined({text})'
-                return f'(not {check})' if negated else check
-            if name == 'undefined':
-                check = f'script.defined({text})'
-                return check if negated else f'(not {check})'
+            check = self._jinja_test(text, name)
+            return f'(not {check})' if negated else check
         rendered = self._cmp(op)
         if rhs is None:
             return text
         return f'({text} {rendered} {rhs})'
+
+    def _jinja_test(self, text, name):
+        """Python for one Jinja ``is`` test, including tests with no right-hand value."""
+        if name == 'defined':
+            return f'script.defined({text})'
+        if name == 'undefined':
+            return f'(not script.defined({text}))'
+        if name == 'none':
+            return f'({text} is None)'
+        if name == 'true':
+            return f'({text} is True)'
+        if name == 'false':
+            return f'({text} is False)'
+        self.needs_runtime = True
+        return f'script.test({name!r}, {text})'
 
     def _cmp(self, ctx):
         if ctx.NOT() is not None and ctx.IN() is not None:
@@ -2068,6 +2085,12 @@ class Transpiler:
                 return 'is not None'
             if name == 'undefined':
                 return 'is None'
+            if name == 'none':
+                return 'is not None' if ctx.NOT() is not None else 'is None'
+            if name == 'true':
+                return 'is not True' if ctx.NOT() is not None else 'is True'
+            if name == 'false':
+                return 'is not False' if ctx.NOT() is not None else 'is False'
             if ctx.NOT() is not None:
                 return f'is not {name}' if name else 'is not'
             return f'is {name}' if name else 'is'
@@ -2759,6 +2782,18 @@ def _split_first(text):
     return parts[0], parts[1]
 
 
+def _is_option_token(token) -> bool:
+    """True when ``token`` is an option, not a negative number such as ``-1``."""
+    text = str(token)
+    if not text.startswith('-') or text == '-':
+        return False
+    try:
+        float(text)
+    except ValueError:
+        return True
+    return False
+
+
 def _option_values(parser, argv):
     """Map each destination to the option token and the raw strings that set it."""
     options = {}
@@ -2771,7 +2806,7 @@ def _option_values(parser, argv):
             positional = action
     found = {}
     index = 0
-    if positional is not None and argv and not str(argv[0]).startswith('-'):
+    if positional is not None and argv and not _is_option_token(argv[0]):
         found[positional.dest] = (positional.dest, [str(argv[0])], positional)
         index = 1
     while index < len(argv):
@@ -2787,7 +2822,7 @@ def _option_values(parser, argv):
             count = 1
         elif action.nargs in {'+', '*'}:
             values = []
-            while index < len(argv) and not str(argv[index]).startswith('-'):
+            while index < len(argv) and not _is_option_token(argv[index]):
                 values.append(str(argv[index]))
                 index += 1
             found[action.dest] = (token, values, action)

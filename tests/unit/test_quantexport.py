@@ -3,6 +3,7 @@ import os
 import pickle
 import tempfile
 import unittest
+import unittest.mock
 
 import gguf
 import numpy
@@ -512,6 +513,50 @@ class TestQuantExportFiles(unittest.TestCase):
                 r'C:\cache\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\model.safetensors',
                 'text_encoder_2'),
             'text_encoder_2')
+        self.assertTrue(quantexport.is_weight_index(
+            'diffusion_pytorch_model.safetensors.index.fp16.json'))
+        self.assertTrue(quantexport.single_weight_reference(
+            'https://huggingface.co/org/repo/blob/main/transformer/'
+            'diffusion_pytorch_model.safetensors.index.fp16.json'))
+
+    def test_variant_index_loads_as_shards(self):
+        import safetensors.torch
+        with tempfile.TemporaryDirectory() as folder:
+            shard = 'diffusion_pytorch_model-00001-of-00001.safetensors'
+            safetensors.torch.save_file({'weight': torch.ones(2, 2)}, os.path.join(folder, shard))
+            index = {
+                'weight_map': {'weight': shard},
+            }
+            path = os.path.join(folder, 'diffusion_pytorch_model.safetensors.index.fp16.json')
+            with open(path, 'w', encoding='utf-8') as handle:
+                json.dump(index, handle)
+            found = quantexport.find_weight_file(folder, variant='fp16')
+            self.assertEqual(os.path.basename(found), os.path.basename(path))
+            state = quantexport.load_component_state(folder, variant='fp16')
+            self.assertEqual(float(state['weight'].sum()), 4.0)
+
+    def test_folder_discovery_finds_pt_pth_and_ckpt(self):
+        for suffix in ('.pt', '.pth', '.ckpt'):
+            with self.subTest(suffix=suffix), tempfile.TemporaryDirectory() as folder:
+                torch.save({'weight': torch.zeros(2, 2)}, os.path.join(folder, 'custom' + suffix))
+                found = quantexport.find_weight_file(folder)
+                self.assertIsNotNone(found)
+                self.assertTrue(found.endswith(suffix))
+                state = quantexport.load_component_state(folder)
+                self.assertIn('weight', state)
+
+    def test_clip_sidecars_copy_and_later_encoders_still_copy_missing_files(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second, \
+                tempfile.TemporaryDirectory() as output:
+            with open(os.path.join(first, 'config.json'), 'w', encoding='utf-8') as handle:
+                handle.write('{"model_type": "clip"}')
+            quantexport._copy_text_sidecars(
+                first, output, {'model_type': 'clip_text_model', 'architectures': ['CLIPTextModel']})
+            self.assertTrue(os.path.isfile(os.path.join(output, 'config.json')))
+            with open(os.path.join(second, 'tokenizer.json'), 'w', encoding='utf-8') as handle:
+                handle.write('{}')
+            quantexport._copy_text_sidecars(second, output, {'model_type': 't5'})
+            self.assertTrue(os.path.isfile(os.path.join(output, 'tokenizer.json')))
 
 
 class TestQuantizeSubCommand(unittest.TestCase):
@@ -593,6 +638,31 @@ class TestQuantizeSubCommand(unittest.TestCase):
             ])()
             self.assertEqual(status, 0)
             self.assertTrue(os.path.isfile(os.path.join(other, 'text_encoder-Q8_0.gguf')))
+
+    def test_hub_download_asks_for_tokenizer_and_variant_indexes(self):
+        captured = {}
+
+        def fake_snapshot(**kwargs):
+            captured.update(kwargs)
+            return 'cached'
+
+        with unittest.mock.patch(
+                'dgenerate.subcommands.quantize.huggingface_hub.snapshot_download',
+                fake_snapshot):
+            path = quantize_command._acquire_repository(
+                'org/repo', ['text_encoder'], None, None, False, llama=True)
+        self.assertEqual(path, 'cached')
+        patterns = captured['allow_patterns']
+        for needed in (
+                'modular_model_index.json',
+                'text_encoder/tokenizer.model',
+                'text_encoder/vocab.txt',
+                'text_encoder/merges.txt',
+                'text_encoder/preprocessor_config.json',
+                'text_encoder/*.index.*.json',
+                'tokenizer/**',
+                '**/scheduler_config.json'):
+            self.assertIn(needed, patterns)
 
     def test_llama_flag_writes_llama_cpp_names_and_excludes_comfy(self):
         import safetensors.torch

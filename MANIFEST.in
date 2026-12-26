@@ -9,3 +9,4 @@ recursive-include dgenerate/translators/data *.json
 recursive-include dgenerate/assistant/data *.npz *.rst
 recursive-include dgenerate/pipelinewrapper/hub_configs *.json *.txt *.model
 recursive-include dgenerate/pipelinewrapper/hub_configs/blobs *
+recursive-include dgenerate/extras LICENSE LICENSE.txt LICENCE NOTICE

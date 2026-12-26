@@ -80,7 +80,7 @@ def run_silent_install(version=None, branch=None, extras=None, install_msvc=Fals
             return False
 
         # Import non-GUI components
-        from network_installer.github_client import GitHubClient
+        from network_installer.github_client import GitHubClient, normalize_release_tag
         
         # Use the UV installer on every platform.
         print("Using UV installer")
@@ -95,14 +95,18 @@ def run_silent_install(version=None, branch=None, extras=None, install_msvc=Fals
 
         # Determine source reference
         if version:
+            version = normalize_release_tag(version)
             ref = version
             print(f"Installing version: {version}")
         elif branch:
             ref = branch
             print(f"Installing branch: {branch}")
         else:
-            ref = "master"
-            print("Installing latest release (master)")
+            ref = github_client.get_latest_release_tag()
+            if not ref:
+                print("ERROR: Could not resolve GitHub's latest stable release")
+                return False
+            print(f"Installing latest release ({ref})")
 
         # Download source
         print("Downloading source code...")
@@ -116,7 +120,7 @@ def run_silent_install(version=None, branch=None, extras=None, install_msvc=Fals
         print(f"Source downloaded to: {source_dir}")
 
         commit_hash, release_branch, is_pre_release = _silent_release_info(
-            github_client, version=version, branch=branch)
+            github_client, version=version, branch=branch, latest_tag=None if version or branch else ref)
 
         # Create installer
         installer = installer_class(log_callback=print, source_dir=source_dir)
@@ -181,13 +185,14 @@ def _short_commit(github_client, ref: str) -> str | None:
     return None
 
 
-def _silent_release_info(github_client, version: str | None, branch: str | None):
+def _silent_release_info(github_client, version: str | None, branch: str | None,
+                        latest_tag: str | None = None):
     """
     Commit, branch, and pre-release flag written into release.json.
 
     Matches the GUI installer: a branch install is a pre-release, a version
     install follows that release's prerelease flag, and the default install
-    tracks master as a stable release.
+    uses GitHub's latest stable release tag.
     """
     if branch:
         print(f"Resolving commit for branch {branch}...")
@@ -197,10 +202,14 @@ def _silent_release_info(github_client, version: str | None, branch: str | None)
         print(f"Resolving commit for release {version}...")
         release = github_client.get_release_by_tag(version)
         is_pre_release = bool(release.get('prerelease', False)) if release else False
-        return _short_commit(github_client, version), 'master', is_pre_release
+        return _short_commit(github_client, version), version, is_pre_release
 
-    print("Resolving commit for master...")
-    return _short_commit(github_client, 'master'), 'master', False
+    tag = latest_tag or github_client.get_latest_release_tag()
+    if not tag:
+        print("Warning: could not resolve the latest stable release tag")
+        return None, None, False
+    print(f"Resolving commit for latest release {tag}...")
+    return _short_commit(github_client, tag), tag, False
 
 
 def _default_extras(source_dir: str) -> list[str]:

@@ -35,6 +35,7 @@ import dgenerate.image as _image
 from ultralytics import SAM as _SAM
 from ultralytics.models.sam.build import sam_model_map as _sam_model_map_u
 
+import dgenerate.imageprocessors.util as _util
 import dgenerate.messages as _messages
 import dgenerate.textprocessing as _textprocessing
 import dgenerate.types as _types
@@ -393,7 +394,8 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
                 self._model = self.load_object_cached(
                     tag=self._model_path,
                     estimated_size=self.size_estimate,
-                    method=lambda: _SAM(asset),
+                    method=lambda: _util.load_ultralytics_model(
+                        lambda path: _SAM(path), self._model_path, asset),
                 )
                 self.register_module(self._model.model)
             except Exception as e:
@@ -439,6 +441,8 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
             ),
             device=self.device,
             model_offload=self.model_offload,
+            local_files_only=self.local_files_only,
+            auth_token=self.auth_token,
         )
         try:
             return processor.process(
@@ -667,7 +671,8 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
             if batch_points and all_boxes:
                 # Process points first
                 if batch_points:
-                    sam_result = self._model(input_image, points=batch_points, labels=batch_labels)[0]
+                    sam_result = self._model(
+                        input_image, points=batch_points, labels=batch_labels, device=self.device)[0]
                     if sam_result.masks is not None and len(sam_result.masks) > 0:
                         # Extract each mask individually
                         for i in range(len(sam_result.masks)):
@@ -675,7 +680,8 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
                 
                 # Process boxes
                 if all_boxes:
-                    sam_result = self._model(input_image, bboxes=all_boxes)[0]
+                    sam_result = self._model(
+                        input_image, bboxes=all_boxes, device=self.device)[0]
                     if sam_result.masks is not None and len(sam_result.masks) > 0:
                         # Extract each mask individually
                         for i in range(len(sam_result.masks)):
@@ -689,7 +695,8 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
                 
             elif batch_points:
                 # Only points
-                sam_result = self._model(input_image, points=batch_points, labels=batch_labels)[0]
+                sam_result = self._model(
+                    input_image, points=batch_points, labels=batch_labels, device=self.device)[0]
                 if sam_result.masks is not None and len(sam_result.masks) > 0:
                     # Extract each mask individually
                     for i in range(len(sam_result.masks)):
@@ -699,7 +706,8 @@ class USAMProcessor(_imageprocessor.ImageProcessor):
                         
             elif all_boxes:
                 # Only boxes
-                sam_result = self._model(input_image, bboxes=all_boxes)[0]
+                sam_result = self._model(
+                    input_image, bboxes=all_boxes, device=self.device)[0]
                 if sam_result.masks is not None and len(sam_result.masks) > 0:
                     # Extract each mask individually
                     for i in range(len(sam_result.masks)):

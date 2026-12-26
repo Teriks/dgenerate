@@ -8,7 +8,7 @@ class T5ProjectionConfig(T5Config):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.project_in_dim = kwargs.get("project_in_dim", 768)
-        self.project_out_dim = kwargs.get("out_dim", 4096)
+        self.project_out_dim = kwargs.get("project_out_dim", kwargs.get("out_dim", 4096))
 
 class T5EncoderWithProjection(T5PreTrainedModel):
     config_class = T5ProjectionConfig

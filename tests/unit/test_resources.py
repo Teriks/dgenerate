@@ -212,40 +212,26 @@ class TestNetworkInstallFlag(unittest.TestCase):
 
 
 class TestDownloadReleaseInstaller(unittest.TestCase):
-    def _serve(self, handler):
-        import threading
-        from http.server import HTTPServer
-
-        server = HTTPServer(('127.0.0.1', 0), handler)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        self.addCleanup(server.shutdown)
-        self.addCleanup(server.server_close)
-        return server
+    def _response(self, body):
+        response = mock.MagicMock()
+        response.raise_for_status = mock.Mock()
+        response.headers = {'Content-Length': str(len(body))}
+        response.iter_content = mock.Mock(return_value=[body])
+        response.__enter__.return_value = response
+        response.__exit__.return_value = False
+        return response
 
     def test_reports_progress_and_writes_the_file(self):
         import os
         import tempfile
-        from http.server import BaseHTTPRequestHandler
 
         body = b'installer-bytes'
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                self.send_response(200)
-                self.send_header('Content-Length', str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, format, *args):
-                return
-
-        server = self._serve(Handler)
         progress = []
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch('dgenerate.resources.requests.get', return_value=self._response(body)):
             dest = os.path.join(directory, 'installer')
             ok = resources.download_release_installer(
-                f'http://127.0.0.1:{server.server_address[1]}/installer',
+                'https://github.com/Teriks/dgenerate/releases/download/v6.0.0/installer.exe',
                 dest,
                 progress=lambda done, total: progress.append((done, total)))
             self.assertTrue(ok)
@@ -256,29 +242,27 @@ class TestDownloadReleaseInstaller(unittest.TestCase):
     def test_cancel_stops_between_chunks(self):
         import os
         import tempfile
-        from http.server import BaseHTTPRequestHandler
 
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                body = b'x' * (1024 * 256 + 10)
-                self.send_response(200)
-                self.send_header('Content-Length', str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, format, *args):
-                return
-
-        server = self._serve(Handler)
-        with tempfile.TemporaryDirectory() as directory:
+        body = b'x' * (1024 * 256 + 10)
+        response = self._response(body)
+        response.iter_content = mock.Mock(
+            return_value=[body[:1024 * 256], body[1024 * 256:]])
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch('dgenerate.resources.requests.get', return_value=response):
             dest = os.path.join(directory, 'installer')
             ok = resources.download_release_installer(
-                f'http://127.0.0.1:{server.server_address[1]}/installer',
+                'https://objects.githubusercontent.com/github-production-release-asset/installer',
                 dest,
                 cancel=lambda: True)
             self.assertFalse(ok)
             with open(dest, 'rb') as downloaded:
                 self.assertLess(len(downloaded.read()), 1024 * 256 + 10)
+
+    def test_rejects_non_github_urls(self):
+        self.assertFalse(resources.download_release_installer(
+            'http://127.0.0.1/installer', 'unused'))
+        self.assertFalse(resources.download_release_installer(
+            'https://example.com/installer.exe', 'unused'))
 
 
 if __name__ == '__main__':

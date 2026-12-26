@@ -48,6 +48,48 @@ class TestToDiffusersSubCommand(unittest.TestCase):
 
         self.assertEqual([c['variant'] for c in save_calls], ['fp16', None])
 
+    def test_empty_dtypes_uses_default_and_writes_output(self):
+        create_calls = []
+        save_calls = []
+
+        def fake_create_pipeline(**kwargs):
+            create_calls.append(kwargs)
+            return types.SimpleNamespace(pipeline=object())
+
+        def fake_save(pipeline, output, variant=None, desc=None):
+            save_calls.append({'output': output, 'variant': variant, 'desc': desc})
+
+        with tempfile.TemporaryDirectory() as out_dir:
+            cmd = _to_diffusers.ToDiffusersSubCommand(
+                loaded_by_name='to-diffusers',
+                plugin_module_paths=[],
+                args=[
+                    'model.safetensors',
+                    '--dtypes',
+                    '--output', out_dir,
+                ],
+            )
+            with mock.patch.object(_pipelinewrapper, 'create_pipeline', side_effect=fake_create_pipeline), \
+                    mock.patch.object(_weightsave, 'save_pipeline_with_progress', side_effect=fake_save):
+                self.assertEqual(cmd(), 0)
+
+        self.assertEqual(len(create_calls), 1)
+        self.assertEqual(create_calls[0]['dtype'], dgenerate.DataType.AUTO)
+        self.assertEqual(len(save_calls), 1)
+        self.assertEqual(save_calls[0]['output'], out_dir)
+
+    def test_invalid_model_type_is_a_usage_error(self):
+        cmd = _to_diffusers.ToDiffusersSubCommand(
+            loaded_by_name='to-diffusers',
+            plugin_module_paths=[],
+            args=[
+                'model.safetensors',
+                '--model-type', 'not-a-type',
+                '--output', 'out_dir',
+            ],
+        )
+        self.assertEqual(cmd(), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

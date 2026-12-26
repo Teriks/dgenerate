@@ -63,6 +63,8 @@ class PromptUpscaleDirective(_configrunnerplugin.ConfigRunnerPlugin):
             return self._parser.return_code
 
         if parsed_args.setp:
+            if self.config_runner is not None:
+                self.config_runner.user_define_check(parsed_args.setp)
             prompts = []
             subcommand = _subcommandloader.SubCommandLoader().load(
                 'prompt-upscale',

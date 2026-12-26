@@ -239,11 +239,12 @@ class Prompt:
         def list_of(the_type, v):
             try:
                 values = ast.literal_eval(v)
-                if not isinstance(values, collections.abc.Iterable):
+                # A bare string is iterable, so ``"blur"`` would otherwise
+                # become ``['b', 'l', 'u', 'r']``. Require a real list.
+                if not isinstance(values, list):
                     raise ValueError()
-                values = list(values)
-                for idx, v in enumerate(values):
-                    values[idx] = the_type(v)
+                for idx, item in enumerate(values):
+                    values[idx] = the_type(item)
                 return values
             except (ValueError, SyntaxError) as e:
                 raise ValueError(f"Invalid value, expected iterable and got: {v}") from e

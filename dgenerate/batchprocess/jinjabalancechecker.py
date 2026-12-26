@@ -34,6 +34,9 @@ class JinjaBalanceChecker:
         self._token_stack = []
         self._block_balancing_stack = []
         self._cur_name = None
+        self._set_has_assign = False
+        self._incomplete = False
+        self._source = ''
 
         # State for incremental lexing
         self._pos = 0
@@ -44,23 +47,59 @@ class JinjaBalanceChecker:
         self._line_starting = True
         self._buffer = ''
 
+    def _reset_lex_state(self):
+        self._token_stack = []
+        self._block_balancing_stack = []
+        self._cur_name = None
+        self._set_has_assign = False
+        self._incomplete = False
+        self._pos = 0
+        self._lineno = 1
+        self._lex_state_stack = ["root"]
+        self._lex_balancing_stack = []
+        self._newlines_stripped = 0
+        self._line_starting = True
+        self._buffer = self._source
+
     def put_source(self, source):
         """Tokenizes the input character-by-character incrementally."""
-        self._buffer += source
+        self._source += source
+        self._reset_lex_state()
 
-        for lineno, token_type, token_value in self._tokeniter():
-            if token_type == jinja2.lexer.TOKEN_BLOCK_BEGIN:
+        try:
+            tokens = list(self._tokeniter())
+        except jinja2.exceptions.TemplateSyntaxError as e:
+            message = str(e)
+            if 'Missing end of raw directive' in message or 'Missing end of comment tag' in message:
+                self._incomplete = True
+                return
+            raise
+
+        for lineno, token_type, token_value in tokens:
+            if token_type == jinja2.lexer.TOKEN_RAW_BEGIN:
+                self._block_balancing_stack.append('raw')
+
+            elif token_type == jinja2.lexer.TOKEN_RAW_END:
+                self._balance_end_block('endraw')
+
+            elif token_type == jinja2.lexer.TOKEN_BLOCK_BEGIN:
                 self._token_stack.append(jinja2.lexer.TOKEN_BLOCK_BEGIN)
+                self._set_has_assign = False
 
             elif token_type == jinja2.lexer.TOKEN_NAME:
                 if self._token_stack and self._token_stack[-1] == jinja2.lexer.TOKEN_BLOCK_BEGIN:
                     self._cur_name = token_value
                     self._token_stack.append(jinja2.lexer.TOKEN_NAME)
 
+            elif token_type == jinja2.lexer.TOKEN_OPERATOR:
+                if self._cur_name == 'set' and token_value == '=':
+                    self._set_has_assign = True
+
             elif token_type == jinja2.lexer.TOKEN_BLOCK_END:
                 if self._token_stack and self._token_stack[-1] == jinja2.lexer.TOKEN_NAME:
                     self._handle_block_end()
                     self._token_stack.clear()
+                    self._cur_name = None
 
     def _tokeniter(self):
         while self._buffer:
@@ -106,6 +145,10 @@ class JinjaBalanceChecker:
 
                     for idx, token in enumerate(tokens):
                         if isinstance(token, jinja2.lexer.Failure):
+                            if self._pos >= len(self._buffer) or 'Missing end of raw' in token.message \
+                                    or 'Missing end of comment' in token.message:
+                                self._incomplete = True
+                                return
                             raise token(self._lineno, None)
                         elif token == "#bygroup":
                             for key, value in m.groupdict().items():
@@ -183,6 +226,11 @@ class JinjaBalanceChecker:
 
             if not matched:
                 if self._pos >= source_length:
+                    if self._lex_state_stack[-1] in (
+                            jinja2.lexer.TOKEN_RAW_BEGIN,
+                            jinja2.lexer.TOKEN_COMMENT_BEGIN):
+                        self._incomplete = True
+                        return
                     self._buffer = ''
                     self._pos = 0
                     return
@@ -193,15 +241,24 @@ class JinjaBalanceChecker:
 
             # Update buffer and reset position if fully processed
             if self._pos >= source_length:
+                if self._lex_state_stack[-1] in (
+                        jinja2.lexer.TOKEN_RAW_BEGIN,
+                        jinja2.lexer.TOKEN_COMMENT_BEGIN):
+                    self._incomplete = True
+                    return
                 self._buffer = ''
                 self._pos = 0
 
     def _handle_block_end(self):
         if self._cur_name:
-            if self._cur_name in {'endif', 'endfor', 'endblock', 'endmacro', 'endfilter', 'endcall'}:
+            if self._cur_name in {
+                    'endif', 'endfor', 'endblock', 'endmacro', 'endfilter',
+                    'endcall', 'endwith', 'endset'}:
                 self._balance_end_block(self._cur_name)
-            elif self._cur_name in {'if', 'for', 'block', 'macro', 'filter', 'call'}:
+            elif self._cur_name in {'if', 'for', 'block', 'macro', 'filter', 'call', 'with'}:
                 self._block_balancing_stack.append(self._cur_name)
+            elif self._cur_name == 'set' and not self._set_has_assign:
+                self._block_balancing_stack.append('set')
             elif self._cur_name in {'else', 'elif'}:
                 pass
 
@@ -215,4 +272,9 @@ class JinjaBalanceChecker:
             self._block_balancing_stack.pop()
 
     def is_balanced(self):
-        return len(self._lex_state_stack) == 1 and len(self._token_stack) == 0 and len(self._block_balancing_stack) == 0
+        return (
+            not self._incomplete
+            and len(self._lex_state_stack) == 1
+            and len(self._token_stack) == 0
+            and len(self._block_balancing_stack) == 0
+        )

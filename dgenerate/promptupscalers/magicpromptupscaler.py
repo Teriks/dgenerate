@@ -142,7 +142,34 @@ def _legacy_rope_scaling_to_parameters(config_dict: dict) -> dict | None:
     return params
 
 
-def _try_native_causal_lm_config(model_name: str, local_files_only: bool):
+# Known MagicPrompt / prompt-upscaler repositories that historically needed
+# remote modeling code. Arbitrary user-named models require an explicit opt-in.
+_TRUST_REMOTE_CODE_REPOS = frozenset({
+    'gustavosta/magicprompt-stable-diffusion',
+    'succinctly/text2image-prompt-generator',
+    'daspartho/prompt-extend',
+    'microsoft/phi-3-mini-4k-instruct',
+    'microsoft/phi-3-mini-128k-instruct',
+})
+
+
+def _model_repo_id(model_name: str) -> str | None:
+    blob = _hfhub.HFBlobLink.parse(model_name)
+    if blob is not None:
+        return blob.repo_id
+    if os.path.exists(model_name) or _hfhub.is_single_file_model_load(model_name):
+        return None
+    return model_name
+
+
+def _allow_trust_remote_code(model_name: str, opt_in: bool) -> bool:
+    if opt_in:
+        return True
+    repo_id = _model_repo_id(model_name)
+    return isinstance(repo_id, str) and repo_id.lower() in _TRUST_REMOTE_CODE_REPOS
+
+
+def _try_native_causal_lm_config(model_name: str, local_files_only: bool, token: str | None = None):
     """
     Build a native transformers config when the hub JSON points at outdated
     remote code (``auto_map``) that breaks on modern generate/RoPE.
@@ -150,7 +177,7 @@ def _try_native_causal_lm_config(model_name: str, local_files_only: bool):
     """
     try:
         config_dict, _ = transformers.PretrainedConfig.get_config_dict(
-            model_name, local_files_only=local_files_only)
+            model_name, local_files_only=local_files_only, token=token)
     except Exception:
         return None
 
@@ -470,6 +497,11 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
     to run custom pattern substitutions or python functions
     over the LLM's raw output, and overrides the built-in cleanup
     excluding "smart-truncate" which occurs before your configuration.
+
+    The "trust-remote-code" argument allows Transformers to execute custom
+    modeling code from the named repository. It defaults to False. Known
+    MagicPrompt repositories may still use remote code when native loading
+    is unavailable. Arbitrary user-named models require this opt-in.
     """
 
     NAMES = ['magicprompt']
@@ -516,6 +548,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
                  max_attempts: int = 10,
                  smart_truncate: bool = False,
                  cleanup_config: str | None = None,
+                 trust_remote_code: bool = False,
                  **kwargs
                  ):
         """
@@ -639,6 +672,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
                 _pipelinewrapper_util.fetch_model_files_with_size(
                     model,
                     local_files_only=self.local_files_only,
+                    auth_token=self.auth_token,
                     extensions={'.safetensors', '.bin'})
             )
 
@@ -688,6 +722,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
         self.set_size_estimate(estimated_size)
 
         self._gguf = gguf
+        self._trust_remote_code = bool(trust_remote_code)
         self._pipeline = self.load_object_cached(
             tag='|'.join((
                 model, weight_name or '', mmproj or '',
@@ -833,8 +868,11 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
                        quantization_config: typing.Optional[typing.Any] = None) -> _TextGenerationPipeline:
 
         native_config = _try_native_causal_lm_config(
-            model_name, self.local_files_only)
-        trust_remote_code = native_config is None
+            model_name, self.local_files_only, token=self.auth_token)
+        trust_remote_code = (
+            native_config is None
+            and _allow_trust_remote_code(model_name, self._trust_remote_code)
+        )
 
         if native_config is not None:
             config = native_config
@@ -845,7 +883,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
             try:
                 config = transformers.AutoConfig.from_pretrained(
                     model_name,
-                    trust_remote_code=True,
+                    trust_remote_code=trust_remote_code,
                     local_files_only=self.local_files_only,
                     token=self.auth_token
                 )
@@ -879,7 +917,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
         try:
             tokenizer = transformers.AutoTokenizer.from_pretrained(
                 model_name,
-                trust_remote_code=True,
+                trust_remote_code=trust_remote_code,
                 local_files_only=self.local_files_only,
                 token=self.auth_token
             )
@@ -897,10 +935,12 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
                               dtype: torch.dtype,
                               quantization_config: typing.Optional[typing.Any] = None
                               ) -> _ImageTextGenerationPipeline:
+        trust_remote_code = _allow_trust_remote_code(
+            model_name, self._trust_remote_code)
         try:
             config = transformers.AutoConfig.from_pretrained(
                 model_name,
-                trust_remote_code=True,
+                trust_remote_code=trust_remote_code,
                 local_files_only=self.local_files_only,
                 token=self.auth_token,
             )
@@ -909,7 +949,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
                 f'Could not load config for "{model_name}": {e}') from e
 
         load_kwargs: dict[str, typing.Any] = dict(
-            trust_remote_code=True,
+            trust_remote_code=trust_remote_code,
             dtype=dtype,
             quantization_config=quantization_config,
             device_map=self.device if quantization_config else None,
@@ -933,7 +973,7 @@ class MagicPromptUpscaler(_llmupscalermixin.LLMPromptUpscalerMixin, _promptupsca
         try:
             processor = transformers.AutoProcessor.from_pretrained(
                 model_name,
-                trust_remote_code=True,
+                trust_remote_code=trust_remote_code,
                 local_files_only=self.local_files_only,
                 token=self.auth_token,
             )

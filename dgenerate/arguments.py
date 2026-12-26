@@ -366,10 +366,13 @@ def _type_image_coordinate(coord):
     if coord is None:
         return 0, 0
 
-    r = coord.split(',')
+    parts = coord.split(',')
+    if len(parts) != 2:
+        raise argparse.ArgumentTypeError(
+            'Coordinates must be two integer values separated by a comma, for example "0,0"')
 
     try:
-        return int(r[0]), int(r[1])
+        return int(parts[0]), int(parts[1])
     except ValueError:
         raise argparse.ArgumentTypeError('Coordinates must be integer values')
 
@@ -867,26 +870,24 @@ def _type_sada_sys(val: str) -> int:
 
 def _type_sada_acc_ranges(val: str) -> list[int]:
     try:
-        if ',' in val:
-            ranges = [int(x.strip()) for x in val.split(',')]
-            if len(ranges) == 2:
-                start, end = ranges
-                if start > end:
-                    raise argparse.ArgumentTypeError(
-                        f'SADA acceleration range start value ({start}) must be less than or equal to end value ({end})'
-                    )
-        else:
-            raise argparse.ArgumentTypeError(
-                'SADA acceleration ranges must possess at least two values'
-            )
-        if not all(x >= 3 for x in ranges):
-            raise argparse.ArgumentTypeError(
-                'All SADA acceleration range values must be at least 3'
-            )
+        ranges = [int(x.strip()) for x in val.split(',')]
     except ValueError:
         raise argparse.ArgumentTypeError(
-            'SADA acceleration ranges must be a comma-separated list of '
-            'integers >= 3, or a single integer >= 3'
+            'SADA acceleration ranges must be a comma-separated start,end pair '
+            'of integers >= 3'
+        )
+    if len(ranges) != 2:
+        raise argparse.ArgumentTypeError(
+            'SADA acceleration ranges must be a start,end pair, for example "10,47"'
+        )
+    start, end = ranges
+    if start > end:
+        raise argparse.ArgumentTypeError(
+            f'SADA acceleration range start value ({start}) must be less than or equal to end value ({end})'
+        )
+    if not all(x >= 3 for x in ranges):
+        raise argparse.ArgumentTypeError(
+            'All SADA acceleration range values must be at least 3'
         )
     return ranges
 
@@ -945,6 +946,10 @@ def _type_sigmas(val: str) -> list[float] | str:
     try:
         if val.startswith('expr:'):
             sigmas = val.removeprefix('expr:').strip()
+            if not sigmas:
+                raise argparse.ArgumentTypeError(
+                    'Sigmas expression "expr:" must include an expression body'
+                )
         elif ',' in val:
             sigmas = [float(x.strip()) for x in val.split(',')]
         else:

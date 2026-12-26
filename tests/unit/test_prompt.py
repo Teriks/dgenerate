@@ -85,6 +85,19 @@ class TestPromptDelimiterEscape(unittest.TestCase):
         with self.assertRaises(BatchProcessError):
             read_text(path, encoding='cp1252')
 
+    def test_embedded_list_rejects_a_bare_string(self):
+        import dgenerate.pipelinewrapper.arguments as _arguments
+        from dgenerate.prompt import PromptEmbeddedArgumentError
+
+        prompt = Prompt.parse('a cat <latents-processors: "blur">')
+        args = _arguments.GenerationArguments()
+        with self.assertRaises(PromptEmbeddedArgumentError):
+            prompt.set_embedded_args_on(args)
+
+        listed = Prompt.parse('a cat <latents-processors: ["blur"]>')
+        listed.set_embedded_args_on(args)
+        self.assertEqual(args.latents_processors, ['blur'])
+
 
 if __name__ == '__main__':
     unittest.main()

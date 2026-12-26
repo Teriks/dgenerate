@@ -33,12 +33,47 @@ import dgenerate.quantize.repoquant as _repoquant
 import dgenerate.subcommands.subcommand as _subcommand
 
 
+_HUB_CONFIG_PATTERNS = (
+    'model_index.json',
+    'modular_model_index.json',
+    '**/config.json',
+    '**/scheduler_config.json',
+    '**/preprocessor_config.json',
+    '**/processor_config.json',
+    '**/tokenizer.json',
+    '**/tokenizer_config.json',
+    '**/tokenizer.model',
+    '**/vocab.txt',
+    '**/vocab.json',
+    '**/merges.txt',
+    '**/special_tokens_map.json',
+    '**/added_tokens.json',
+    '**/*index.json',
+    '**/*.index.*.json',
+    '**/*.safetensors',
+    '**/*.bin',
+    '**/*.pt',
+    '**/*.pth',
+    '**/*.ckpt',
+)
+
+
+def _tokenizer_sibling(subfolder: str) -> str | None:
+    name = subfolder.strip('/\\').replace('\\', '/')
+    if name == 'text_encoder':
+        return 'tokenizer'
+    if name.startswith('text_encoder_'):
+        return 'tokenizer_' + name[len('text_encoder_'):]
+    return None
+
+
 def _acquire_repository(model: str,
                         subfolders: list[str] | None,
                         revision: str | None,
                         token: str | None,
                         local_files_only: bool,
-                        weight_name: str | None = None) -> str:
+                        weight_name: str | None = None,
+                        llama: bool = False) -> str:
     """A local diffusers folder, downloading a Hub repository into the cache when needed."""
     if os.path.isdir(model):
         return os.path.abspath(model)
@@ -49,28 +84,49 @@ def _acquire_repository(model: str,
     if os.path.exists(model):
         raise _quantexport.QuantExportError(f'"{model}" is not a diffusers folder.')
 
-    patterns = ['model_index.json']
+    patterns = ['model_index.json', 'modular_model_index.json']
+    extra = [
+        'scheduler_config.json',
+        'preprocessor_config.json',
+        'processor_config.json',
+        'tokenizer.json',
+        'tokenizer_config.json',
+        'tokenizer.model',
+        'vocab.txt',
+        'vocab.json',
+        'merges.txt',
+        'special_tokens_map.json',
+        'added_tokens.json',
+        '*index.json',
+        '*.index.*.json',
+        '*.safetensors',
+        '*.bin',
+        '*.pt',
+        '*.pth',
+        '*.ckpt',
+    ]
     if subfolders:
         for name in subfolders:
             prefix = name.strip('/\\').replace('\\', '/')
-            patterns.extend([
-                f'{prefix}/config.json',
-                f'{prefix}/*index.json',
-                f'{prefix}/*.safetensors',
-                f'{prefix}/*.bin',
-                f'{prefix}/*.pt',
-                f'{prefix}/*.pth',
-                f'{prefix}/*.ckpt',
-            ])
-    else:
+            patterns.append(f'{prefix}/config.json')
+            for item in extra:
+                patterns.append(f'{prefix}/{item}')
+            if llama:
+                sibling = _tokenizer_sibling(prefix)
+                if sibling:
+                    patterns.append(f'{sibling}/**')
+                    for item in extra:
+                        patterns.append(f'{sibling}/{item}')
         patterns.extend([
-            '**/config.json',
-            '**/*index.json',
-            '**/*.safetensors',
-            '**/*.bin',
-            '**/*.pt',
-            '**/*.pth',
-            '**/*.ckpt',
+            'scheduler/scheduler_config.json',
+            '**/scheduler_config.json',
+        ])
+    else:
+        patterns.extend(_HUB_CONFIG_PATTERNS)
+        patterns.extend([
+            'tokenizer/**',
+            'tokenizer_2/**',
+            'scheduler/**',
         ])
     if weight_name:
         relative = weight_name.replace('\\', '/').lstrip('/')
@@ -129,7 +185,7 @@ def _ensure_index_shards(path: str,
                          token: str | None,
                          local_files_only: bool) -> None:
     """Download the shards named by an index when the source is a blob link."""
-    if not path.endswith('.index.json'):
+    if not _quantexport.is_weight_index(path):
         return
     with open(path, encoding='utf-8') as handle:
         weight_map = json.load(handle).get('weight_map') or {}
@@ -467,7 +523,8 @@ class QuantizeSubCommand(_subcommand.SubCommand):
                     args.revision,
                     token,
                     local_files_only,
-                    args.weight_name)
+                    args.weight_name,
+                    llama=args.llama)
                 components = _quantexport.weight_targets(
                     root, args.subfolders, args.variant, args.weight_name)
             if file_formats and root is not None:
@@ -515,7 +572,8 @@ class QuantizeSubCommand(_subcommand.SubCommand):
         if not single:
             cleaned = str(args.model).split('?', 1)[0].split('#', 1)[0].lower()
             single = cleaned.endswith((
-                '.safetensors', '.bin', '.pt', '.pth', '.ckpt', '.index.json'))
+                '.safetensors', '.bin', '.pt', '.pth', '.ckpt', '.index.json')
+            ) or _quantexport.is_weight_index(cleaned)
         if single:
             if args.subfolders:
                 raise _quantexport.QuantExportError(

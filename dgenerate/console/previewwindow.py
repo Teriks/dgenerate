@@ -165,60 +165,77 @@ class _PreviewWindow(tk.Tk):
             self._ended = True
 
     def _poll(self):
-        with self._lock:
-            frame, self._frame = self._frame, None
-            ended = self._ended
-        if frame is not None:
-            self._show(*frame)
-        elif self._photos:
-            self._anim_tick += 1
-            # About 8fps. A video latent has far fewer frames than the finished clip.
-            if self._anim_tick % 4 == 0:
-                self._photo_index = (self._photo_index + 1) % len(self._photos)
-                self._picture.configure(image=self._photos[self._photo_index])
-                self._picture.image = self._photos[self._photo_index]
+        ended = False
+        frame = None
+        try:
+            with self._lock:
+                frame, self._frame = self._frame, None
+                ended = self._ended
+            if frame is not None:
+                try:
+                    self._show(*frame)
+                except Exception as e:
+                    print(f'Generation preview window skipped a frame: {e}', file=sys.stderr)
+            elif self._photos:
+                self._anim_tick += 1
+                # About 8fps. A video latent has far fewer frames than the finished clip.
+                if self._anim_tick % 4 == 0:
+                    self._photo_index = (self._photo_index + 1) % len(self._photos)
+                    self._picture.configure(image=self._photos[self._photo_index])
+                    self._picture.image = self._photos[self._photo_index]
+        except Exception as e:
+            print(f'Generation preview window poll failed: {e}', file=sys.stderr)
         if ended and frame is None:
-            self.destroy()
+            try:
+                self.destroy()
+            except tk.TclError:
+                pass
             return
-        self.after(30, self._poll)
+        try:
+            self.after(30, self._poll)
+        except tk.TclError:
+            return
 
     def _show(self, meta, pixels):
-        width = int(meta['width'])
-        height = int(meta['height'])
-        count = max(int(meta.get('count', 1)), 0)
-        if width > 0 and height > 0 and count:
-            frame_bytes = width * height * 3
-            photos = []
-            for index in range(count):
-                image = PIL.Image.frombytes(
-                    'RGB', (width, height), pixels[index * frame_bytes:(index + 1) * frame_bytes])
-                photos.append(PIL.ImageTk.PhotoImage(image, master=self))
-            self._photos = tuple(photos)
-            self._photo_index = 0
-            self._anim_tick = 0
-            self._picture.configure(image=photos[0])
-            self._picture.image = photos[0]
+        try:
+            width = int(meta['width'])
+            height = int(meta['height'])
+            count = max(int(meta.get('count', 1)), 0)
+            if width > 0 and height > 0 and count:
+                frame_bytes = width * height * 3
+                photos = []
+                for index in range(count):
+                    image = PIL.Image.frombytes(
+                        'RGB', (width, height), pixels[index * frame_bytes:(index + 1) * frame_bytes])
+                    photos.append(PIL.ImageTk.PhotoImage(image, master=self))
+                self._photos = tuple(photos)
+                self._photo_index = 0
+                self._anim_tick = 0
+                self._picture.configure(image=photos[0])
+                self._picture.image = photos[0]
 
-        step = meta.get('step')
-        total = meta.get('total_steps')
-        if step is None:
-            status = 'Waiting for the first step...'
-        else:
-            steps = f'{step}/{total}' if total else str(step)
-            status = f'{meta.get("pipeline", "")}: step {steps}'
-            if count > 1:
-                status += f', {count} frames'
-            if not meta.get('calibrated', True):
-                status += ', false color until this model finishes once'
-        self._status.configure(text=status)
+            step = meta.get('step')
+            total = meta.get('total_steps')
+            if step is None:
+                status = 'Waiting for the first step...'
+            else:
+                steps = f'{step}/{total}' if total else str(step)
+                status = f'{meta.get("pipeline", "")}: step {steps}'
+                if count > 1:
+                    status += f', {count} frames'
+                if not meta.get('calibrated', True):
+                    status += ', false color until this model finishes once'
+            self._status.configure(text=status)
 
-        # The loading placeholder is shown once. The first real frame
-        # places the window again, at the size of that picture.
-        if not self._shown or (self._photos and not self._fitted):
-            self._shown = True
-            if self._photos:
-                self._fitted = True
-            self._place()
+            # The loading placeholder is shown once. The first real frame
+            # places the window again, at the size of that picture.
+            if not self._shown or (self._photos and not self._fitted):
+                self._shown = True
+                if self._photos:
+                    self._fitted = True
+                self._place()
+        except Exception as e:
+            print(f'Generation preview window could not show a frame: {e}', file=sys.stderr)
 
     def _place(self):
         self.update_idletasks()

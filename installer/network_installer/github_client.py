@@ -25,6 +25,7 @@ GitHub API client for downloading dgenerate source code.
 
 import json
 import os
+import re
 import ssl
 import tempfile
 import urllib.error
@@ -34,6 +35,25 @@ import zipfile
 
 import certifi
 from packaging import version as pkg_version
+
+from network_installer.safe_extract import safe_extract_zip
+
+
+_RELEASE_TAG_RE = re.compile(r'^\d')
+
+
+def normalize_release_tag(version: str | None) -> str | None:
+    """Return a GitHub release tag. Bare versions such as 5.0.0 become v5.0.0."""
+    if version is None:
+        return None
+    tag = version.strip()
+    if not tag:
+        return tag
+    if tag.lower() == 'pre-release':
+        return 'pre-release'
+    if _RELEASE_TAG_RE.match(tag):
+        return 'v' + tag
+    return tag
 
 
 class GitHubClient:
@@ -52,56 +72,93 @@ class GitHubClient:
         context.load_verify_locations(certifi.where())
         return context
 
+    def _request_json(self, url: str):
+        req = urllib.request.Request(url)
+        req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
+        req.add_header('Accept', 'application/vnd.github+json')
+        with urllib.request.urlopen(req, context=self._ssl_context) as response:
+            payload = json.loads(response.read().decode('utf-8'))
+            return payload, response.headers.get('Link', '')
+
+    @staticmethod
+    def _next_page_url(link_header: str) -> str | None:
+        if not link_header:
+            return None
+        for part in link_header.split(','):
+            section = part.strip()
+            if 'rel="next"' not in section:
+                continue
+            start = section.find('<')
+            end = section.find('>')
+            if start != -1 and end != -1 and end > start:
+                return section[start + 1:end]
+        return None
+
+    def _paginate(self, url: str) -> list[dict]:
+        items: list[dict] = []
+        while url:
+            payload, link_header = self._request_json(url)
+            if not isinstance(payload, list):
+                break
+            items.extend(payload)
+            url = self._next_page_url(link_header)
+        return items
+
     def get_latest_release(self) -> dict | None:
-        """Get information about the latest release."""
+        """Get GitHub's latest non-prerelease, non-draft release."""
         try:
             url = f"{self.repo_url}/releases/latest"
-            req = urllib.request.Request(url)
-            req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
-            with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                return json.loads(response.read().decode('utf-8'))
+            payload, _ = self._request_json(url)
+            if isinstance(payload, dict) and payload.get('tag_name') and not payload.get('prerelease', False):
+                return payload
+            print("Error getting latest release: GitHub did not return a stable release")
+            return None
         except urllib.error.URLError as e:
             print(f"Error getting latest release: {e}")
             return None
 
-    def get_tags(self, per_page: int = 500) -> list[dict]:
+    def get_latest_release_tag(self) -> str | None:
+        """Return the tag name of GitHub's latest stable release."""
+        release = self.get_latest_release()
+        if not release:
+            return None
+        tag_name = release.get('tag_name')
+        return tag_name if isinstance(tag_name, str) and tag_name else None
+
+    def get_tags(self, per_page: int = 100) -> list[dict]:
         """
         Get list of Git tags.
 
-        :param per_page: Number of tags to fetch
+        :param per_page: Page size for GitHub pagination (capped at 100)
         :return: List of tag dictionaries
         """
         try:
-            url = f"{self.repo_url}/tags?per_page={per_page}"
-            req = urllib.request.Request(url)
-            req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
-            with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                return json.loads(response.read().decode('utf-8'))
+            page_size = max(1, min(int(per_page), 100))
+            url = f"{self.repo_url}/tags?per_page={page_size}"
+            return self._paginate(url)
         except urllib.error.URLError as e:
             print(f"Error getting tags: {e}")
             return []
 
-    def get_releases(self, per_page: int = 10, include_prereleases: bool = False) -> list[dict]:
+    def get_releases(self, per_page: int = 100, include_prereleases: bool = False) -> list[dict]:
         """
         Get list of releases.
 
-        :param per_page: Number of releases to fetch
+        :param per_page: Page size for GitHub pagination (capped at 100)
         :param include_prereleases: Whether to include pre-releases in the results
         :return: List of release dictionaries, filtered to exclude pre-releases unless include_prereleases is True
         """
         try:
-            url = f"{self.repo_url}/releases?per_page={per_page}"
-            req = urllib.request.Request(url)
-            req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
-            with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                releases = json.loads(response.read().decode('utf-8'))
+            page_size = max(1, min(int(per_page), 100))
+            url = f"{self.repo_url}/releases?per_page={page_size}"
+            releases = self._paginate(url)
 
-                # Filter out pre-releases and the "pre-release" tag unless explicitly requested
-                if not include_prereleases:
-                    releases = [r for r in releases if
-                                not r.get('prerelease', False) and r.get('tag_name') != 'pre-release']
+            # Filter out pre-releases and the "pre-release" tag unless explicitly requested
+            if not include_prereleases:
+                releases = [r for r in releases if
+                            not r.get('prerelease', False) and r.get('tag_name') != 'pre-release']
 
-                return releases
+            return releases
         except urllib.error.URLError as e:
             print(f"Error getting releases: {e}")
             return []
@@ -218,7 +275,10 @@ class GitHubClient:
         """
         try:
             # Download ZIP archive
-            archive_url = f"https://github.com/{self.repo_owner}/{self.repo_name}/archive/{ref}.zip"
+            archive_url = (
+                f"https://github.com/{self.repo_owner}/{self.repo_name}/archive/"
+                f"{urllib.parse.quote(ref, safe='/')}.zip"
+            )
 
             if extract_to is None:
                 extract_to = tempfile.mkdtemp(prefix=f"{self.repo_name}_")
@@ -234,7 +294,8 @@ class GitHubClient:
             req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
 
             with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                zip_path = os.path.join(extract_to, f"{self.repo_name}-{ref}.zip")
+                zip_name = f"{self.repo_name}-{ref.replace('/', '_').replace(os.sep, '_')}.zip"
+                zip_path = os.path.join(extract_to, zip_name)
 
                 # GitHub codeload often omits Content-Length (chunked encoding).
                 content_length = response.headers.get('Content-Length')
@@ -257,7 +318,7 @@ class GitHubClient:
                 # Extract the ZIP file
                 print(f"Extracting to {extract_to}...")
                 with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                    zip_ref.extractall(extract_to)
+                    safe_extract_zip(zip_ref, extract_to)
 
                 # Remove the ZIP file
                 os.remove(zip_path)
@@ -298,11 +359,9 @@ class GitHubClient:
     def get_commit_info(self, ref: str = "master") -> dict | None:
         """Get information about a specific commit."""
         try:
-            url = f"{self.repo_url}/commits/{ref}"
-            req = urllib.request.Request(url)
-            req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
-            with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                return json.loads(response.read().decode('utf-8'))
+            url = f"{self.repo_url}/commits/{urllib.parse.quote(ref, safe='')}"
+            payload, _ = self._request_json(url)
+            return payload if isinstance(payload, dict) else None
         except urllib.error.URLError as e:
             print(f"Error getting commit info: {e}")
             return None
@@ -311,10 +370,8 @@ class GitHubClient:
         """Get one release by tag name, including pre-releases."""
         try:
             url = f"{self.repo_url}/releases/tags/{urllib.parse.quote(tag, safe='')}"
-            req = urllib.request.Request(url)
-            req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
-            with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                return json.loads(response.read().decode('utf-8'))
+            payload, _ = self._request_json(url)
+            return payload if isinstance(payload, dict) else None
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
@@ -326,7 +383,7 @@ class GitHubClient:
 
     def search_releases(self, query: str) -> list[dict]:
         """Search releases by tag name or title."""
-        releases = self.get_releases(per_page=100)
+        releases = self.get_releases(include_prereleases=False)
         query_lower = query.lower()
 
         matching_releases = []

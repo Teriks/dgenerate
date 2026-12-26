@@ -30,6 +30,7 @@ The controlnet "mode" option may be set to one of:
     # and then feed that image to Flux using the ControlNet
     # union repository, with the mode specified as "pose"
 
+    # black-forest-labs/FLUX.1-schnell is gated.
     dgenerate black-forest-labs/FLUX.1-schnell \
     --model-type flux \
     --dtype bfloat16 \

@@ -81,10 +81,11 @@ class NoiseProcessor(_latentsprocessor.LatentsProcessor):
         :return: Latents tensor with scheduler-based noise injection, shape [B, C, H, W]
         """
 
-        # Create generator for reproducible noise if seed is provided
+        # Create generator for reproducible noise if seed is provided.
+        # CUDA generators must live on the same device as the latents.
         generator = None
         if self._seed is not None:
-            generator = torch.Generator()
+            generator = torch.Generator(device=latents.device)
             generator.manual_seed(self._seed)
 
         # Validate timestep against scheduler limits
@@ -94,11 +95,16 @@ class NoiseProcessor(_latentsprocessor.LatentsProcessor):
                 raise self.argument_error(
                     f"Timestep {self._timestep} exceeds scheduler's maximum timestep {max_timestep}")
 
-        # Create timestep tensor
-        timesteps = torch.tensor([self._timestep], dtype=torch.long)
+        # Create timestep tensor on the latents device
+        timesteps = torch.tensor(
+            [self._timestep], dtype=torch.long, device=latents.device)
 
-        # Generate noise using the same distribution as the scheduler
-        noise = torch.randn(latents.shape, generator=generator, dtype=latents.dtype)
+        # Generate noise using the same distribution, device, and dtype as the latents
+        noise = torch.randn(
+            latents.shape,
+            generator=generator,
+            dtype=latents.dtype,
+            device=latents.device)
 
         # Use scheduler to add noise properly
         if hasattr(pipeline.scheduler, 'add_noise'):

@@ -37,7 +37,7 @@ from datetime import datetime
 from importlib.resources import files
 from tkinter import ttk, filedialog
 
-from network_installer.github_client import GitHubClient
+from network_installer.github_client import GitHubClient, normalize_release_tag
 from network_installer.platform_detection import (
     cap_torch_version_for_xformers,
     detect_gpu,
@@ -68,7 +68,7 @@ class DGenerateInstallerGUI:
         :param preset_branch: Development branch to preselect on the source screen.
         :param preset_install_msvc: Pre-check the Visual Studio Build Tools option.
         """
-        self.preset_version = preset_version
+        self.preset_version = normalize_release_tag(preset_version) if preset_version else preset_version
         self.preset_branch = preset_branch
         self.preset_install_msvc = preset_install_msvc
         self.install_msvc = False
@@ -1423,17 +1423,18 @@ class DGenerateInstallerGUI:
                 source_type = self.latest_release_var.get()
 
                 if source_type == "latest":
-                    ref = "master"
-                    # For latest, we'll get the commit from the master branch
-                    self.commit_hash = self._get_latest_commit("master")
-                    self.branch_name = "master"
+                    ref = self.github_client.get_latest_release_tag()
+                    if not ref:
+                        raise RuntimeError("Could not resolve GitHub's latest stable release")
+                    self.commit_hash = self._get_release_commit(ref)
+                    self.branch_name = ref
                     self.is_pre_release = False
                 elif source_type == "specific":
                     release_name = self.release_var.get().split(" - ")[0]
                     ref = release_name
-                    # For releases, get the commit from the release
+                    # For releases, get the commit from the release tag
                     self.commit_hash = self._get_release_commit(release_name)
-                    self.branch_name = "master"  # Releases are typically from master
+                    self.branch_name = release_name
                     self.is_pre_release = self._is_pre_release(release_name)
                 else:  # branch
                     ref = self.branch_var.get()
@@ -1539,11 +1540,19 @@ class DGenerateInstallerGUI:
     def _get_release_commit(self, release_name: str) -> str:
         """Get the commit hash for a specific release."""
         try:
-            # Get the release details (including pre-releases for lookup)
-            releases = self.github_client.get_releases(include_prereleases=True)
-            for release in releases:
-                if release['tag_name'] == release_name:
-                    return release['target_commitish'][:7]  # Short commit hash
+            # Resolve the tag to a commit SHA. GitHub's target_commitish is often
+            # a branch name such as master, not the tagged commit.
+            info = self.github_client.get_commit_info(release_name)
+            sha = info.get('sha') if isinstance(info, dict) else None
+            if isinstance(sha, str) and sha:
+                return sha[:7]
+
+            release = self.github_client.get_release_by_tag(release_name)
+            if release:
+                info = self.github_client.get_commit_info(release.get('tag_name') or release_name)
+                sha = info.get('sha') if isinstance(info, dict) else None
+                if isinstance(sha, str) and sha:
+                    return sha[:7]
             return "unknown"
         except Exception as e:
             print(f"Error getting release commit for {release_name}: {e}")
@@ -1552,10 +1561,9 @@ class DGenerateInstallerGUI:
     def _is_pre_release(self, release_name: str) -> bool:
         """Check if a release is a pre-release."""
         try:
-            releases = self.github_client.get_releases()
-            for release in releases:
-                if release['tag_name'] == release_name:
-                    return release.get('prerelease', False)
+            release = self.github_client.get_release_by_tag(release_name)
+            if release:
+                return bool(release.get('prerelease', False))
             return False
         except Exception as e:
             print(f"Error checking pre-release status for {release_name}: {e}")

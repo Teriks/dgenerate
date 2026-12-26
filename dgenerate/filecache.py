@@ -27,6 +27,7 @@ import os
 import pathlib
 import re
 import sqlite3
+import threading
 import time
 import typing
 import urllib.parse
@@ -105,6 +106,98 @@ _RETRYABLE_DOWNLOAD_ERRORS = (
 
 def _download_host(url: str) -> str:
     return urllib.parse.urlparse(url).netloc or 'download'
+
+
+_TOKEN_QUERY_KEYS = frozenset({'token', 'access_token', 'auth_token'})
+_HF_HOSTS = ('huggingface.co', 'hf.co')
+
+
+def _normalize_mimetype(value) -> str:
+    if not value:
+        return 'unknown'
+    return str(value).split(';', 1)[0].strip().lower() or 'unknown'
+
+
+def cache_url_key(url: str) -> str:
+    """Cache key for ``url``, without credential query parameters such as ``token``."""
+    parsed = urllib.parse.urlparse(url)
+    query = [
+        (key, value)
+        for key, value in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+        if key.lower() not in _TOKEN_QUERY_KEYS
+    ]
+    return urllib.parse.urlunparse(parsed._replace(query=urllib.parse.urlencode(query)))
+
+
+def _hf_related_host(host: str | None) -> bool:
+    name = (host or '').lower()
+    return any(name == item or name.endswith('.' + item) for item in _HF_HOSTS)
+
+
+def is_model_download_url(url: str) -> bool:
+    """True when ``url`` is a model file download even if the name is missing."""
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or '').lower()
+    path = parsed.path or ''
+    if host in {
+            'civitai.com', 'www.civitai.com', 'civitai.red', 'www.civitai.red'} and (
+            path.startswith('/api/download')):
+        return True
+    if _hf_related_host(host) and ('/resolve/' in path or '/blob/' in path):
+        return True
+    suffix = os.path.splitext(path)[1].lower().lstrip('.')
+    return suffix in _filetypes.model_extension_set()
+
+
+class _HuggingFaceSession(requests.Session):
+    """Keep ``Authorization`` on redirects among Hugging Face hosts, including ``hf.co``."""
+
+    def rebuild_auth(self, prepared_request, response):
+        headers = prepared_request.headers
+        if 'Authorization' not in headers:
+            return
+        original = urllib.parse.urlparse(response.request.url).hostname
+        redirected = urllib.parse.urlparse(prepared_request.url).hostname
+        if _hf_related_host(original) and _hf_related_host(redirected):
+            return
+        super().rebuild_auth(prepared_request, response)
+
+
+_DOWNLOAD_SESSION = None
+_DOWNLOAD_SESSION_LOCK = threading.Lock()
+
+
+def _download_session() -> requests.Session:
+    global _DOWNLOAD_SESSION
+    with _DOWNLOAD_SESSION_LOCK:
+        if _DOWNLOAD_SESSION is None:
+            _DOWNLOAD_SESSION = _HuggingFaceSession()
+        return _DOWNLOAD_SESSION
+
+
+def _headers_have_authorization(headers) -> bool:
+    return any(str(key).lower() == 'authorization' for key in (headers or {}))
+
+
+def _http_get(url, headers=None, **kwargs):
+    if _headers_have_authorization(headers):
+        return _download_session().get(url, headers=headers, **kwargs)
+    return requests.get(url, headers=headers, **kwargs)
+
+
+def _http_head(url, headers=None, **kwargs):
+    if _headers_have_authorization(headers):
+        return _download_session().head(url, headers=headers, **kwargs)
+    return requests.head(url, headers=headers, **kwargs)
+
+
+def _content_length_from_head(url, headers, timeout) -> int:
+    try:
+        head = _http_head(
+            url, headers=dict(headers or {}), timeout=timeout, allow_redirects=True)
+        return _header_int(head.headers.get('Content-Length'))
+    except requests.RequestException:
+        return 0
 
 
 def _url_for_warning(url: str) -> str:
@@ -274,6 +367,8 @@ def download_url_to_file(
     progress = None
     headers_accepted = False
     host = _download_host(url)
+    etag = None
+    last_modified = None
 
     try:
         attempt = 1
@@ -281,8 +376,11 @@ def download_url_to_file(
             req_headers = dict(headers or {})
             if downloaded and path is not None:
                 req_headers['Range'] = f'bytes={downloaded}-'
+                validator = etag or last_modified or req_headers.get('If-Range')
+                if validator:
+                    req_headers['If-Range'] = validator
             try:
-                with requests.get(
+                with _http_get(
                         url,
                         headers=req_headers,
                         stream=True,
@@ -291,15 +389,7 @@ def download_url_to_file(
                         _start, total = _parse_content_range(
                             response.headers.get('Content-Range'))
                         if total is None and downloaded:
-                            try:
-                                head = requests.head(
-                                    url,
-                                    headers=dict(headers or {}),
-                                    timeout=timeout,
-                                    allow_redirects=True)
-                                total = _header_int(head.headers.get('Content-Length'))
-                            except requests.RequestException:
-                                total = None
+                            total = _content_length_from_head(url, headers, timeout) or None
                         if downloaded and total is not None and downloaded == total:
                             return path
                         if (downloaded and total is not None and downloaded > total
@@ -334,6 +424,11 @@ def download_url_to_file(
                         on_response(response)
                         headers_accepted = True
 
+                    if etag is None:
+                        etag = response.headers.get('ETag') or response.headers.get('Etag')
+                    if last_modified is None:
+                        last_modified = response.headers.get('Last-Modified')
+
                     if response.status_code == 206:
                         start, ranged_total = _parse_content_range(
                             response.headers.get('Content-Range'))
@@ -351,6 +446,9 @@ def download_url_to_file(
                     else:
                         downloaded = 0
                         total = _header_int(response.headers.get('Content-Length'))
+
+                    if not total:
+                        total = _content_length_from_head(url, headers, timeout)
 
                     content_encoding = response.headers.get('Content-Encoding')
                     verify_length = (
@@ -384,6 +482,13 @@ def download_url_to_file(
                             f'Download from {host} ended early '
                             f'({_format_byte_size(downloaded)} of '
                             f'{_format_byte_size(expected)}).')
+                    if not expected and verify_length:
+                        verified = _content_length_from_head(url, headers, timeout)
+                        if verified and downloaded != verified:
+                            raise requests.ConnectionError(
+                                f'Download from {host} ended early '
+                                f'({_format_byte_size(downloaded)} of '
+                                f'{_format_byte_size(verified)}).')
                     return path
             except _RETRYABLE_DOWNLOAD_ERRORS as exc:
                 if path and os.path.isfile(path) and resume:
@@ -432,6 +537,7 @@ class KeyValueStore:
         self.cursor = None
         self.file_lock = filelock.FileLock(db_path + ".lock")
         self._lock_counter = 0
+        self._thread_lock = threading.RLock()
 
     def __enter__(self):
         """
@@ -439,34 +545,42 @@ class KeyValueStore:
 
         :return: This key-value store.
         """
-        if self._lock_counter == 0:
-            self.file_lock.acquire()
-            try:
-                self.connection = sqlite3.connect(self.db_path)
-                _register_cache_sql(self.connection)
-                self.cursor = self.connection.cursor()
-                self.cursor.execute(
-                    "CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, creation_date TIMESTAMP)")
-            except Exception:
-                if self.connection is not None:
-                    self.connection.close()
-                    self.connection = None
-                    self.cursor = None
-                self.file_lock.release()
-                raise
+        self._thread_lock.acquire()
+        try:
+            if self._lock_counter == 0:
+                self.file_lock.acquire()
+                try:
+                    self.connection = sqlite3.connect(self.db_path)
+                    _register_cache_sql(self.connection)
+                    self.cursor = self.connection.cursor()
+                    self.cursor.execute(
+                        "CREATE TABLE IF NOT EXISTS store (key TEXT PRIMARY KEY, value TEXT, creation_date TIMESTAMP)")
+                except Exception:
+                    if self.connection is not None:
+                        self.connection.close()
+                        self.connection = None
+                        self.cursor = None
+                    self.file_lock.release()
+                    raise
 
-        self._lock_counter += 1
-        return self
+            self._lock_counter += 1
+            return self
+        except Exception:
+            self._thread_lock.release()
+            raise
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         """
         Exit a context managed by this key-value store.
         """
-        self._lock_counter -= 1
-        if self._lock_counter == 0:
-            self.connection.commit()
-            self.connection.close()
-            self.file_lock.release()
+        try:
+            self._lock_counter -= 1
+            if self._lock_counter == 0:
+                self.connection.commit()
+                self.connection.close()
+                self.file_lock.release()
+        finally:
+            self._thread_lock.release()
 
     def get(self, key: str, default=None):
         """
@@ -737,6 +851,14 @@ def _cache_value_extension_sql() -> str:
     )
 
 
+def _nameless_model_file(metadata: dict | None, url: str | None = None) -> bool:
+    if isinstance(metadata, dict) and metadata.get('model'):
+        return True
+    if url and is_model_download_url(url):
+        return True
+    return False
+
+
 def _expiry_cutoff(delta: datetime.timedelta | None,
                    now: datetime.datetime) -> datetime.datetime | None:
     if delta is None or delta == datetime.timedelta.max:
@@ -913,7 +1035,8 @@ class WebCacheExpiry:
     def delta_for(self,
                   path: str | None = None,
                   metadata: dict | None = None,
-                  ext: str | None = None) -> datetime.timedelta | None:
+                  ext: str | None = None,
+                  url: str | None = None) -> datetime.timedelta | None:
         """
         Expiry interval for a cached file.
 
@@ -933,6 +1056,10 @@ class WebCacheExpiry:
         for category, delta in self._categories.items():
             if key and key in _category_extensions(category):
                 return delta
+        if not key and _nameless_model_file(metadata, url):
+            models = self._categories.get('models')
+            if models is not None:
+                return models
         return self._other
 
     def _expired_where(self, now: datetime.datetime) -> tuple[str, list]:
@@ -956,6 +1083,16 @@ class WebCacheExpiry:
             clauses.append(f"WHEN ext IN ({','.join('?' * len(names))}) THEN ?")
             params.extend(names)
             params.append(_expiry_cutoff(delta, now))
+        models_delta = self._categories.get('models')
+        if models_delta is not None:
+            clauses.append(
+                "WHEN ext = '' AND ("
+                "json_extract(value, '$.metadata.model') IN (1, 'true', 'True') "
+                "OR key LIKE '%/api/download%' "
+                "OR key LIKE '%/resolve/%' "
+                "OR key LIKE '%/blob/%'"
+                ") THEN ?")
+            params.append(_expiry_cutoff(models_delta, now))
         if clauses:
             case = 'CASE ' + ' '.join(clauses) + ' ELSE ? END'
         else:
@@ -1247,10 +1384,34 @@ class WebFileCache(FileCache):
         else:
             self.partial_expiry_delta = parse_partial_expiry_delta(partial_expiry_delta)
         self._local_files_only = False
+        self._url_locks_guard = threading.Lock()
+        self._url_locks: dict[str, threading.Lock] = {}
         try:
             self._clear_old_files()
         except sqlite3.Error:
             self._remove_cache_files_except_locks()
+
+    def _url_lock(self, key: str) -> threading.Lock:
+        with self._url_locks_guard:
+            lock = self._url_locks.get(key)
+            if lock is None:
+                lock = threading.Lock()
+                self._url_locks[key] = lock
+            return lock
+
+    def get(self, key) -> CachedFile | None:
+        if isinstance(key, str) and (key.startswith('http://') or key.startswith('https://')):
+            stripped = cache_url_key(key)
+            found = super().get(stripped)
+            if found is not None or stripped == key:
+                return found
+            return super().get(key)
+        return super().get(key)
+
+    def add(self, key, file_data, metadata=None, ext=None):
+        if isinstance(key, str) and (key.startswith('http://') or key.startswith('https://')):
+            key = cache_url_key(key)
+        return super().add(key, file_data, metadata, ext)
 
     @property
     def local_files_only(self) -> bool:
@@ -1322,7 +1483,8 @@ class WebFileCache(FileCache):
                 filename = metadata.get('filename')
                 if filename:
                     ext = os.path.splitext(str(filename))[1]
-        delta = self.expiry.delta_for(ext=ext)
+        metadata = meta.get('metadata') if isinstance(meta, dict) else None
+        delta = self.expiry.delta_for(ext=ext, metadata=metadata if isinstance(metadata, dict) else None)
         # forever keeps a finished file. The partial is not finished.
         if delta == datetime.timedelta.max:
             return self.partial_expiry_delta
@@ -1339,6 +1501,8 @@ class WebFileCache(FileCache):
             if not entry.is_file():
                 continue
             name = entry.name
+            if name.endswith('.lock'):
+                continue
             if name.endswith('.meta'):
                 partial_path = os.path.join(partial_dir, name[:-len('.meta')])
             else:
@@ -1364,6 +1528,29 @@ class WebFileCache(FileCache):
             except OSError:
                 pass
 
+    def _replace_cached_file(self, source_path: str, file_path: str) -> str:
+        """Replace ``file_path`` with ``source_path``, retrying a Windows lock."""
+        last_error = None
+        for attempt in range(8):
+            try:
+                os.replace(source_path, file_path)
+                return file_path
+            except PermissionError as error:
+                last_error = error
+                time.sleep(min(0.05 * (2 ** attempt), 0.4))
+            except OSError as error:
+                last_error = error
+                break
+        # The destination is still open. Keep the download under a new name.
+        fallback = self._generate_unique_filename(os.path.splitext(file_path)[1])
+        try:
+            os.replace(source_path, fallback)
+            return fallback
+        except OSError:
+            if last_error is not None:
+                raise last_error
+            raise
+
     def _store_downloaded_file(self, key: str, source_path: str,
                                metadata: dict, ext: str | None) -> CachedFile:
         with self.kv_store as kv:
@@ -1372,7 +1559,7 @@ class WebFileCache(FileCache):
             else:
                 file_path = self._generate_unique_filename(ext)
 
-        os.replace(source_path, file_path)
+        file_path = self._replace_cached_file(source_path, file_path)
         meta_path = source_path + '.meta'
         if os.path.isfile(meta_path):
             try:
@@ -1385,6 +1572,16 @@ class WebFileCache(FileCache):
             kv[key] = json.dumps(entry_data)
         return CachedFile(entry_data)
 
+    def _unlink_expired(self, path: str) -> bool:
+        """Delete an expired cache file. ``False`` when Windows still has it open."""
+        try:
+            os.unlink(path)
+            return True
+        except FileNotFoundError:
+            return True
+        except PermissionError:
+            return False
+
     def _clear_old_files(self):
         """
         Clears files that are older than their expiry interval.
@@ -1393,19 +1590,52 @@ class WebFileCache(FileCache):
         SQL delete: the extension is read from the stored JSON, and rows that
         match no rule are left in place.
         """
+        expired = []
         if self.expiry.is_uniform:
-            for key, cached_file in self.delete_older_than(self.expiry.uniform_delta):
-                try:
-                    os.unlink(cached_file.path)
-                except FileNotFoundError:
-                    pass
+            try:
+                cutoff = datetime.datetime.now() - self.expiry.uniform_delta
+            except OverflowError:
+                cutoff = datetime.datetime.min
+            with self.kv_store as kv:
+                kv.cursor.execute(
+                    "SELECT key, value FROM store WHERE creation_date < ?", (cutoff,))
+                expired = kv.cursor.fetchall()
         else:
             where_sql, params = self.expiry._expired_where(datetime.datetime.now())
-            for key, value in self.kv_store.delete_matching(where_sql, params):
-                try:
-                    os.unlink(CachedFile(json.loads(value)).path)
-                except FileNotFoundError:
-                    pass
+            extension_sql = _cache_value_extension_sql()
+            select_sql = f"""
+                WITH keyed AS (
+                    SELECT key, value, creation_date,
+                        CASE
+                            WHEN value IS NULL THEN 0
+                            WHEN json_valid(value) = 0 THEN 0
+                            WHEN json_type(value) != 'object' THEN 0
+                            WHEN json_type(value, '$.path') IS NULL THEN 0
+                            WHEN json_type(value, '$.metadata') IS NULL THEN 0
+                            ELSE 1
+                        END AS eligible,
+                        {extension_sql} AS ext
+                    FROM store
+                )
+                SELECT key, value FROM keyed WHERE {where_sql}
+            """
+            with self.kv_store as kv:
+                kv.cursor.execute(select_sql, params)
+                expired = kv.cursor.fetchall()
+        removed = []
+        for key, value in expired:
+            try:
+                path = CachedFile(json.loads(value)).path
+            except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+                removed.append(key)
+                continue
+            if self._unlink_expired(path):
+                removed.append(key)
+        if removed:
+            with self.kv_store as kv:
+                kv.cursor.executemany(
+                    "DELETE FROM store WHERE key=?",
+                    [(key,) for key in removed])
         self._clear_old_partials()
 
     def request_mimetype(self, url, local_files_only: bool = False,
@@ -1426,7 +1656,7 @@ class WebFileCache(FileCache):
         with self:
             exists = self.get(url)
             if exists is not None:
-                return exists.metadata['mime-type']
+                return (exists.metadata or {}).get('mime-type') or 'unknown'
 
         # Check if we're in offline mode (either from property or parameter)
         if self._local_files_only or local_files_only:
@@ -1439,10 +1669,10 @@ class WebFileCache(FileCache):
         if extra_headers:
             headers.update(extra_headers)
 
-        with requests.get(url, headers=headers, stream=True,
-                          timeout=_DOWNLOAD_TIMEOUT) as req:
+        with _http_get(url, headers=headers, stream=True,
+                       timeout=_DOWNLOAD_TIMEOUT) as req:
             req.raise_for_status()
-            mime_type = req.headers['content-type']
+            mime_type = _normalize_mimetype(req.headers.get('content-type'))
 
         return mime_type
 
@@ -1490,15 +1720,17 @@ class WebFileCache(FileCache):
         self._clear_old_files()
 
         def _mimetype_is_supported(mimetype):
+            mime = _normalize_mimetype(mimetype)
             if mimetype_is_supported is not None:
-                return mimetype_is_supported(mimetype)
+                return mimetype_is_supported(mime)
             return True
 
         # Check if we're in offline mode (either from property or parameter)
         is_offline = self._local_files_only or local_files_only
+        cache_key = cache_url_key(url)
 
         if not overwrite:
-            cached_file = self.get(url)
+            cached_file = self.get(cache_key)
             if cached_file is not None and os.path.exists(cached_file.path):
                 # The lookup above locks the cache. The name request is a
                 # network call and must not hold that lock.
@@ -1515,64 +1747,93 @@ class WebFileCache(FileCache):
                 f'file for "{url}" was not found in the local cache.'
             )
 
-        partial_path = self._partial_download_path(url)
-        state = self._read_partial_state(partial_path)
+        partial_path = self._partial_download_path(cache_key)
+        lock_path = partial_path + '.lock'
+        with self._url_lock(cache_key), filelock.FileLock(lock_path, preserve_lock_file=True):
+            if not overwrite:
+                cached_file = self.get(cache_key)
+                if cached_file is not None and os.path.exists(cached_file.path):
+                    self._backfill_filename(
+                        url, cached_file,
+                        local_files_only=is_offline,
+                        extra_headers=extra_headers)
+                    return cached_file
 
-        def on_response(response):
-            mime_type = response.headers.get('content-type', 'unknown')
+            state = self._read_partial_state(partial_path)
 
-            if not _mimetype_is_supported(mime_type):
-                raise unknown_mimetype_exception(
-                    f'Unknown mimetype "{mime_type}" from URL "{url}". '
-                    f'Expected: {mime_acceptable_desc}')
+            def on_response(response):
+                mime_type = _normalize_mimetype(response.headers.get('content-type'))
 
-            state['metadata'] = {'mime-type': mime_type}
-            stored_name = _download_filename(url, response)
-            if stored_name:
-                state['metadata']['filename'] = stored_name
-                _, ext = os.path.splitext(stored_name)
-            else:
-                _warn_missing_disposition(
-                    url, 'the response had no Content-Disposition filename')
-                try:
-                    fallback = pyrfc6266.requests_response_to_filename(response)
-                except Exception:
-                    fallback = ''
-                _, ext = os.path.splitext(str(fallback))
-            state['ext'] = ext
-            self._write_partial_state(partial_path, {
-                'metadata': state['metadata'],
-                'ext': ext,
-            })
+                if not _mimetype_is_supported(mime_type):
+                    raise unknown_mimetype_exception(
+                        f'Unknown mimetype "{mime_type}" from URL "{url}". '
+                        f'Expected: {mime_acceptable_desc}')
 
-        if tqdm_pbar is not None:
-            _messages.log(f'Downloading: "{url}"', underline=True)
+                state['metadata'] = {'mime-type': mime_type}
+                stored_name = _download_filename(url, response)
+                if stored_name:
+                    state['metadata']['filename'] = stored_name
+                    _, ext = os.path.splitext(stored_name)
+                else:
+                    _warn_missing_disposition(
+                        url, 'the response had no Content-Disposition filename')
+                    try:
+                        fallback = pyrfc6266.requests_response_to_filename(response)
+                    except Exception:
+                        fallback = ''
+                    _, ext = os.path.splitext(str(fallback))
+                if not ext and is_model_download_url(cache_key):
+                    state['metadata']['model'] = True
+                state['ext'] = ext
+                partial_state = {
+                    'metadata': state['metadata'],
+                    'ext': ext,
+                }
+                etag = response.headers.get('ETag') or response.headers.get('Etag')
+                last_modified = response.headers.get('Last-Modified')
+                if etag:
+                    partial_state['etag'] = etag
+                if last_modified:
+                    partial_state['last_modified'] = last_modified
+                self._write_partial_state(partial_path, partial_state)
 
-        headers = {'User-Agent': user_agent()}
-        if extra_headers:
-            headers.update(extra_headers)
+            if tqdm_pbar is not None:
+                _messages.log(f'Downloading: "{_url_for_warning(url)}"', underline=True)
 
-        download_url_to_file(
-            url,
-            partial_path,
-            headers=headers,
-            on_response=on_response,
-            tqdm_pbar=tqdm_pbar)
+            headers = {'User-Agent': user_agent()}
+            if extra_headers:
+                headers.update(extra_headers)
+            validator = state.get('etag') or state.get('last_modified')
+            if validator and os.path.isfile(partial_path) and os.path.getsize(partial_path):
+                headers['If-Range'] = validator
 
-        if 'metadata' not in state:
-            saved = self._read_partial_state(partial_path)
-            state['metadata'] = saved.get('metadata') or {'mime-type': 'unknown'}
-            state['ext'] = saved.get('ext')
+            download_url_to_file(
+                url,
+                partial_path,
+                headers=headers,
+                on_response=on_response,
+                tqdm_pbar=tqdm_pbar)
 
-        return self._store_downloaded_file(
-            url, partial_path, state['metadata'], state.get('ext'))
+            if 'metadata' not in state:
+                saved = self._read_partial_state(partial_path)
+                state['metadata'] = saved.get('metadata') or {'mime-type': 'unknown'}
+                state['ext'] = saved.get('ext')
+            if not state.get('ext') and is_model_download_url(cache_key):
+                state['metadata']['model'] = True
+
+            return self._store_downloaded_file(
+                cache_key, partial_path, state['metadata'], state.get('ext'))
 
     def _remember_filename(self, url: str, cached_file: CachedFile, filename: str) -> None:
         metadata = dict(cached_file.metadata or {})
         metadata['filename'] = filename
         cached_file.metadata = metadata
+        cache_key = cache_url_key(url)
         with self.kv_store as kv:
-            raw = kv.get(url)
+            raw = kv.get(cache_key)
+            if raw is None and cache_key != url:
+                raw = kv.get(url)
+                cache_key = url if raw is not None else cache_key
             if raw is None:
                 return
             entry = json.loads(raw)
@@ -1580,7 +1841,7 @@ class WebFileCache(FileCache):
             # Keep creation_date. Replacing the row would refresh the expiry.
             kv.cursor.execute(
                 "UPDATE store SET value=? WHERE key=?",
-                (json.dumps(entry), url))
+                (json.dumps(entry), cache_key))
 
     def _fetch_disposition_filename(self, url: str,
                                     extra_headers: dict | None = None) -> tuple[str | None, str | None]:
@@ -1593,8 +1854,8 @@ class WebFileCache(FileCache):
         if extra_headers:
             headers.update(extra_headers)
         try:
-            with requests.get(url, headers=headers, stream=True,
-                              timeout=_DOWNLOAD_TIMEOUT) as response:
+            with _http_get(url, headers=headers, stream=True,
+                           timeout=_DOWNLOAD_TIMEOUT) as response:
                 response.raise_for_status()
                 filename = _content_disposition_filename(response)
         except requests.RequestException as error:

@@ -69,7 +69,7 @@ def get_web_cache_directory() -> str:
     user_cache_path = os.environ.get('DGENERATE_CACHE')
 
     if user_cache_path is not None:
-        path = os.path.join(user_cache_path, 'web')
+        path = os.path.join(os.path.expanduser(user_cache_path), 'web')
     else:
         path = os.path.expanduser(os.path.join('~', '.cache', 'dgenerate', 'web'))
 

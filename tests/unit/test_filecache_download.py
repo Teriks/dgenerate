@@ -39,6 +39,9 @@ class TestDownloadUrlToFile(unittest.TestCase):
 
     def setUp(self):
         self._sleep = patch('dgenerate.filecache.time.sleep').start()
+        patch(
+            'dgenerate.filecache.requests.head',
+            side_effect=requests.ConnectionError('no head')).start()
         self.addCleanup(patch.stopall)
 
     def _headers(self, length, **extra):
@@ -264,6 +267,9 @@ class TestWebFileCacheDownload(unittest.TestCase):
 
     def setUp(self):
         patch('dgenerate.filecache.time.sleep').start()
+        patch(
+            'dgenerate.filecache.requests.head',
+            side_effect=requests.ConnectionError('no head')).start()
         self.addCleanup(patch.stopall)
 
     def test_failed_download_is_resumed_on_the_next_call(self):
@@ -321,7 +327,9 @@ class TestWebFileCacheDownload(unittest.TestCase):
             self.assertIsNone(cache.get(url))
             partials = [
                 path for path in pathlib.Path(directory, '.partials').iterdir()
-                if path.is_file() and not path.name.endswith('.meta')]
+                if path.is_file()
+                and not path.name.endswith('.meta')
+                and not path.name.endswith('.lock')]
             self.assertEqual(len(partials), 1)
             self.assertEqual(partials[0].read_bytes(), payload[:5])
 
@@ -540,3 +548,140 @@ class TestWebFileCacheDownload(unittest.TestCase):
                 cached = cache.download(url, tqdm_pbar=None)
             warning.assert_called_once()
             self.assertNotIn('filename', cached.metadata)
+
+    def test_civitai_cache_key_drops_the_token(self):
+        payload = b'weights'
+        url = 'https://civitai.com/api/download/models/1?fileId=3&token=secret-token'
+        requests_seen = []
+
+        def fake_get(request_url, headers=None, stream=None, timeout=None):
+            requests_seen.append(request_url)
+            return _Response(
+                200,
+                {
+                    'Content-Type': 'application/octet-stream',
+                    'Content-Length': str(len(payload)),
+                    'Content-Disposition': 'attachment; filename="weights.safetensors"',
+                },
+                [payload],
+                request_url)
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = WebFileCache(
+                os.path.join(directory, 'cache.db'),
+                directory,
+                expiry_delta=datetime.timedelta(hours=12))
+            with patch('dgenerate.filecache.requests.get', fake_get):
+                cached = cache.download(url, tqdm_pbar=None)
+            self.assertEqual(requests_seen, [url])
+            keys = list(cache.keys())
+            self.assertEqual(len(keys), 1)
+            self.assertNotIn('token=', keys[0])
+            self.assertIn('fileId=3', keys[0])
+            self.assertIsNotNone(cache.get(url))
+            self.assertIsNotNone(cache.get(
+                'https://civitai.com/api/download/models/1?fileId=3&token=rotated'))
+            with open(cached.path, 'rb') as handle:
+                self.assertEqual(handle.read(), payload)
+
+    def test_nameless_civitai_download_is_kept_as_a_model(self):
+        payload = b'weights'
+        url = 'https://civitai.com/api/download/models/714161?fileId=628851'
+
+        def fake_get(request_url, headers=None, stream=None, timeout=None):
+            return _Response(
+                200,
+                {
+                    'Content-Type': 'application/octet-stream',
+                    'Content-Length': str(len(payload)),
+                },
+                [payload],
+                request_url)
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = WebFileCache(
+                os.path.join(directory, 'cache.db'),
+                directory,
+                expiry_delta='models;forever,other;hours=12')
+            with patch('dgenerate.filecache.requests.get', fake_get), \
+                    patch('dgenerate.filecache._messages.warning'):
+                cached = cache.download(url, tqdm_pbar=None)
+            self.assertTrue(cached.metadata.get('model'))
+            self.assertEqual(
+                cache.expiry.delta_for(cached.path, cached.metadata, url=url),
+                datetime.timedelta.max)
+
+    def test_missing_content_type_does_not_raise(self):
+        payload = b'abc'
+        url = 'https://cdn.example/file.bin'
+
+        def fake_get(request_url, headers=None, stream=None, timeout=None):
+            return _Response(
+                200,
+                {'Content-Length': str(len(payload))},
+                [payload],
+                request_url)
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = WebFileCache(
+                os.path.join(directory, 'cache.db'),
+                directory,
+                expiry_delta=datetime.timedelta(hours=12))
+            with patch('dgenerate.filecache.requests.get', fake_get), \
+                    patch('dgenerate.filecache._messages.warning'):
+                cached = cache.download(url, tqdm_pbar=None)
+            self.assertEqual(cached.metadata['mime-type'], 'unknown')
+
+    def test_truncated_body_without_content_length_is_not_stored(self):
+        url = 'https://cdn.example/model.bin'
+
+        def fake_get(request_url, headers=None, stream=None, timeout=None):
+            return _Response(200, {'Content-Type': 'application/octet-stream'}, [b'abc'], request_url)
+
+        def fake_head(request_url, headers=None, timeout=None, allow_redirects=None):
+            return _Response(200, {'Content-Length': '10'}, [], request_url)
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache = WebFileCache(
+                os.path.join(directory, 'cache.db'),
+                directory,
+                expiry_delta=datetime.timedelta(hours=12))
+            with patch('dgenerate.filecache.requests.get', fake_get), \
+                    patch('dgenerate.filecache.requests.head', fake_head):
+                with self.assertRaises(requests.ConnectionError):
+                    cache.download(url, tqdm_pbar=None)
+            self.assertIsNone(cache.get(url))
+
+    def test_resume_sends_if_range_when_etag_was_stored(self):
+        payload = b'abcdefghij'
+        url = 'https://cdn.example/model.bin'
+        calls = []
+
+        def fake_get(request_url, headers=None, stream=None, timeout=None):
+            headers = dict(headers or {})
+            calls.append(headers)
+            start = int(headers['Range'].split('=', 1)[1].rstrip('-'))
+            rest = payload[start:]
+            return _Response(
+                206,
+                {
+                    'Content-Type': 'application/octet-stream',
+                    'Content-Length': str(len(rest)),
+                    'Content-Range': f'bytes {start}-{len(payload) - 1}/{len(payload)}',
+                    'ETag': '"abc"',
+                },
+                [rest],
+                request_url)
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'model.bin')
+            with open(path, 'wb') as handle:
+                handle.write(payload[:4])
+            with patch('dgenerate.filecache.requests.get', fake_get):
+                download_url_to_file(
+                    url, path, tqdm_pbar=None,
+                    headers={'If-Range': '"abc"'})
+            with open(path, 'rb') as handle:
+                self.assertEqual(handle.read(), payload)
+        self.assertEqual(calls[0]['Range'], 'bytes=4-')
+        self.assertEqual(calls[0]['If-Range'], '"abc"')

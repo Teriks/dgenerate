@@ -141,7 +141,18 @@ def _auth_token_from_cli_args(func):
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         cli_args = kwargs['args'] if 'args' in kwargs else (args[0] if args else None)
-        with _hfhub.auth_token_context(_arguments.parse_auth_token(cli_args)[0]):
+        throw = kwargs['throw'] if 'throw' in kwargs else (args[3] if len(args) > 3 else False)
+        log_error = kwargs['log_error'] if 'log_error' in kwargs else (args[4] if len(args) > 4 else True)
+        try:
+            token, _ = _arguments.parse_auth_token(cli_args)
+        except _arguments.DgenerateUsageError as error:
+            if log_error:
+                _messages.error(f'dgenerate: error: {str(error).strip()}')
+            if throw:
+                raise
+            yield DgenerateExitEvent(func, 1)
+            return
+        with _hfhub.auth_token_context(token):
             yield from func(*args, **kwargs)
 
     return wrapper
@@ -279,7 +290,13 @@ def invoke_dgenerate_events(
         return
 
     if plugin_module_paths:
-        _plugin.import_plugins(plugin_module_paths)
+        try:
+            _plugin.import_plugins(plugin_module_paths)
+        except (_plugin.ModuleFileNotFoundError,
+                _plugin.PluginNotFoundError,
+                _plugin.PluginArgumentError) as e:
+            yield rethrow_with_message(e)
+            return
 
 
     try:
@@ -433,6 +450,11 @@ def invoke_dgenerate_events(
     if sub_command_name is not None:
         verbose, verbose_rest = _arguments.parse_verbose(sub_command_name_rest)
         offline_mode, offline_mode_rest = _arguments.parse_offline_mode(verbose_rest)
+        try:
+            _, sub_command_args = _arguments.parse_auth_token(offline_mode_rest)
+        except _arguments.DgenerateUsageError as e:
+            yield rethrow_with_message(e)
+            return
 
         if verbose:
             _messages.push_level(_messages.DEBUG)
@@ -444,15 +466,20 @@ def invoke_dgenerate_events(
                 return_code=_load_sub_command(
                     uri=sub_command_name,
                     plugin_module_paths=plugin_module_paths,
-                    args=offline_mode_rest,
+                    args=sub_command_args,
                     verbose=verbose,
                     local_files_only=offline_mode)())
         except (_plugin.PluginNotFoundError,
                 _plugin.PluginArgumentError,
+                _plugin.ModuleFileNotFoundError,
+                _subcommands.SubCommandNotFoundError,
+                _subcommands.SubCommandArgumentError,
                 _hfhub.NonHFDownloadError,
                 _d_exceptions.ModelNotFoundError,
                 _d_exceptions.ConfigNotFoundError,
-                _webcache.WebFileCacheOfflineModeException) as e:
+                _webcache.WebFileCacheOfflineModeException,
+                OSError,
+                ValueError) as e:
             yield rethrow_with_message(e)
         except Exception as e:
             yield rethrow_with_message(e, expected=False)
@@ -545,9 +572,11 @@ def invoke_dgenerate_events(
             _globalconfig.restore_config_context():
 
         if arguments.global_config is not None:
-            global_config_ext = os.path.splitext(arguments.global_config)[1]
+            global_config_ext = os.path.splitext(arguments.global_config)[1].lstrip('.').lower()
+            if global_config_ext == 'yml':
+                global_config_ext = 'yaml'
             try:
-                with open(arguments.global_config, 'r') as global_config_file:
+                with open(arguments.global_config, 'r', encoding='utf-8') as global_config_file:
                     _globalconfig.load_config(global_config_file, mode=global_config_ext)
             except Exception as e:
                 _messages.log(f'Could not load global config file: {e}')

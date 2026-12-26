@@ -164,6 +164,34 @@ class TestCivitaiDownloadToken(unittest.TestCase):
             self._restore_token(previous)
 
 
+class TestSdFamilyFingerprintAuthToken(unittest.TestCase):
+
+    def test_sd2_fingerprint_download_passes_auth_token(self):
+        import json
+        import tempfile
+        from unittest.mock import patch
+
+        import dgenerate.pipelinewrapper.singlefilecompat as singlefilecompat
+
+        with tempfile.NamedTemporaryFile(
+                suffix='.json', delete=False, mode='w', encoding='utf-8') as handle:
+            json.dump({'cross_attention_dim': 1024}, handle)
+            config_path = handle.name
+        try:
+            with patch(
+                    'huggingface_hub.hf_hub_download',
+                    return_value=config_path) as hub:
+                is_sd2 = singlefilecompat._sd_family_checkpoint_path_is_sd2(
+                    'org/sd2-fingerprint-repo',
+                    local_files_only=True,
+                    auth_token='fingerprint-token')
+            self.assertTrue(is_sd2)
+            hub.assert_called()
+            self.assertEqual(hub.call_args.kwargs.get('token'), 'fingerprint-token')
+        finally:
+            os.remove(config_path)
+
+
 class TestHuggingFaceAuthorizationHeader(unittest.TestCase):
 
     def test_only_huggingface_hosts(self):

@@ -20,14 +20,14 @@ class LeresDetector:
         self.pix2pixmodel = pix2pixmodel
 
     @classmethod
-    def from_pretrained(cls, pretrained_model_or_path, filename=None, pix2pix_filename=None, cache_dir=None, local_files_only=False):
+    def from_pretrained(cls, pretrained_model_or_path, filename=None, pix2pix_filename=None, cache_dir=None, local_files_only=False, token=None):
         filename = filename or "res101.pth"
         pix2pix_filename = pix2pix_filename or "latest_net_G.pth"
 
         if os.path.isdir(pretrained_model_or_path):
             model_path = os.path.join(pretrained_model_or_path, filename)
         else:
-            model_path = hf_hub_download(pretrained_model_or_path, filename, cache_dir=cache_dir, local_files_only=local_files_only)
+            model_path = hf_hub_download(pretrained_model_or_path, filename, cache_dir=cache_dir, local_files_only=local_files_only, token=token)
             
         checkpoint = torch.load(model_path, map_location=torch.device('cpu'))
 
@@ -38,11 +38,11 @@ class LeresDetector:
         if os.path.isdir(pretrained_model_or_path):
             model_path = os.path.join(pretrained_model_or_path, pix2pix_filename)
         else:
-            model_path = hf_hub_download(pretrained_model_or_path, pix2pix_filename, cache_dir=cache_dir, local_files_only=local_files_only)
+            model_path = hf_hub_download(pretrained_model_or_path, pix2pix_filename, cache_dir=cache_dir, local_files_only=local_files_only, token=token)
 
         opt = TestOptions().parse()
-        if not torch.cuda.is_available():
-            opt.gpu_ids = []  # cpu mode
+        # Load pix2pix on CPU. Detector.to(device) places it on the processor device.
+        opt.gpu_ids = []
         pix2pixmodel = Pix2Pix4DepthModel(opt)
         pix2pixmodel.save_dir = os.path.dirname(model_path)
         pix2pixmodel.load_networks('latest')
@@ -51,9 +51,19 @@ class LeresDetector:
         return cls(model, pix2pixmodel)
 
     def to(self, device):
+        device = torch.device(device)
         self.model.to(device)
-        # TODO - refactor pix2pix implementation to support device migration
-        # self.pix2pixmodel.to(device)
+        pix2pix = self.pix2pixmodel
+        pix2pix.device = device
+        if device.type == 'cuda':
+            pix2pix.gpu_ids = [0 if device.index is None else device.index]
+        else:
+            pix2pix.gpu_ids = []
+        net = getattr(pix2pix, 'netG', None)
+        if net is not None:
+            if isinstance(net, torch.nn.DataParallel):
+                net = net.module
+            pix2pix.netG = net.to(device)
         return self
 
     def __call__(self, input_image, thr_a=0, thr_b=0, boost=False, detect_resolution=512, image_resolution=512, output_type="pil"):

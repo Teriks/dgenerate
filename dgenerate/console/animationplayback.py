@@ -1403,7 +1403,7 @@ class _StreamDecoder:
                 stamp = float(decoded.pts * self._stream.time_base)
             # OpenGL rejects a row-padded view from the decoder. A packed copy
             # is what glTexSubImage2D can upload, including widths such as 990.
-            self._frame = np.ascontiguousarray(decoded.to_ndarray(format='rgb24'))
+            self._frame = _frame_rgb_array(decoded)
             self._time = stamp
 
     def _seek(self, seconds: float):
@@ -1430,6 +1430,19 @@ def open_animation(path: str) -> AnimationClip | None:
     return None
 
 
+def _frame_rgb_array(frame) -> np.ndarray:
+    """Decode one video frame and apply its display rotation."""
+    rotation = int(getattr(frame, 'rotation', 0) or 0)
+    if not rotation:
+        return np.ascontiguousarray(frame.to_ndarray(format='rgb24'))
+    image = frame.to_image()
+    oriented = image.rotate(rotation, expand=True)
+    image.close()
+    array = np.ascontiguousarray(np.asarray(oriented.convert('RGB')))
+    oriented.close()
+    return array
+
+
 def _open_pil_animation(path: str) -> AnimationClip | None:
     image = PIL.Image.open(path)
     frames = getattr(image, 'n_frames', 1)
@@ -1439,8 +1452,12 @@ def _open_pil_animation(path: str) -> AnimationClip | None:
     arrays = []
     times = []
     cursor = 0.0
+    # WebP fills duration only after a frame is loaded.
+    image.seek(0)
+    image.load()
     for index in range(frames):
         image.seek(index)
+        image.load()
         delay = image.info.get('duration', 100) or 100
         arrays.append(np.asarray(image.convert('RGB')))
         times.append(cursor)
@@ -1500,7 +1517,7 @@ def _preload_video(container, stream, rate: float):
             stamp = len(frames) * step
         else:
             stamp = float(decoded.pts * stream.time_base)
-        frames.append(np.ascontiguousarray(decoded.to_ndarray(format='rgb24')))
+        frames.append(_frame_rgb_array(decoded))
         times.append(stamp)
         if sum(frame.nbytes for frame in frames) > _PRELOAD_BYTES:
             break

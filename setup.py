@@ -78,33 +78,95 @@ def poetry_lockfile_deps():
         yield package
 
 
+_POETRY_PLATFORM_TOKEN = re.compile(
+    r'^(?:not_)?(?:linux|darwin|windows|unix|cygwin)$',
+    re.IGNORECASE,
+)
+
+
+def _target_platform_names() -> tuple[str, str]:
+    """Return (platform_system, sys_platform) for the wheel or install target."""
+    mapping = {
+        'windows': ('Windows', 'win32'),
+        'linux': ('Linux', 'linux'),
+        'darwin': ('Darwin', 'darwin'),
+    }
+    if dgenerate_platform in mapping:
+        return mapping[dgenerate_platform]
+    system = platform.system()
+    sys_platform = {
+        'Windows': 'win32',
+        'Linux': 'linux',
+        'Darwin': 'darwin',
+    }.get(system, system.lower())
+    return system, sys_platform
+
+
+def _poetry_platform_matches(platform_field: str) -> bool:
+    """Honor Poetry platform values such as not_darwin, linux, darwin, windows."""
+    current = dgenerate_platform
+    tokens = [token.strip().lower() for token in platform_field.split(',') if token.strip()]
+    if not tokens:
+        return True
+
+    saw_positive = False
+    matched_positive = False
+    for token in tokens:
+        if token.startswith('not_'):
+            if current == token[4:]:
+                return False
+        else:
+            saw_positive = True
+            if current == token:
+                matched_positive = True
+    if saw_positive:
+        return matched_positive
+    return True
+
+
+def _marker_environment() -> dict:
+    """PEP 508 environment for the target platform and current interpreter."""
+    try:
+        from packaging.markers import default_environment
+        env = default_environment()
+    except Exception:
+        env = {}
+
+    system, sys_platform = _target_platform_names()
+    env['platform_system'] = system
+    env['sys_platform'] = sys_platform
+    env['platform_machine'] = platform.machine()
+    env['platform_python_implementation'] = platform.python_implementation()
+    env['python_version'] = f'{sys.version_info.major}.{sys.version_info.minor}'
+    env['python_full_version'] = platform.python_version()
+    env['implementation_name'] = getattr(sys.implementation, 'name', 'cpython')
+    env.setdefault('extra', '')
+    return env
+
+
+def _rewrite_poetry_not_darwin(marker_expression: str) -> str:
+    """Poetry writes the fake sys_platform value not_darwin into lockfile markers."""
+    return re.sub(
+        r'sys_platform\s*==\s*[\'"]not_darwin[\'"]',
+        'sys_platform != "darwin"',
+        marker_expression,
+    )
+
+
 def _should_include_dependency(marker_expression: str) -> bool:
     """Check if dependency should be included based on marker expression."""
-    if not marker_expression or marker_expression == "sys_platform == \"not_darwin\"":
+    if not marker_expression:
         return True
-    
-    # Define the environment variables that markers can use
-    marker_env = {
-        'platform_system': platform.system(),  # 'Windows', 'Linux', 'Darwin'
-        'platform_machine': platform.machine(),  # 'x86_64', 'amd64', 'arm64', etc.
-        'platform_python_implementation': platform.python_implementation(),  # 'CPython', 'PyPy'
-        'sys_platform': {
-            'Windows': 'win32',
-            'Linux': 'linux', 
-            'Darwin': 'darwin'
-        }.get(platform.system(), platform.system().lower()),
-        'extra': None,  # This would be set during extras processing
-    }
-    
+
+    stripped = marker_expression.strip()
+    tokens = [token.strip() for token in stripped.split(',') if token.strip()]
+    if tokens and all(_POETRY_PLATFORM_TOKEN.match(token) for token in tokens):
+        return _poetry_platform_matches(stripped)
+
+    rewritten = _rewrite_poetry_not_darwin(stripped)
     try:
-        # Replace double quotes with single quotes to avoid issues
-        safe_expression = marker_expression.replace('"', "'")
-        
-        # Replace python_version comparisons with True since we can't properly eval them
-        # This assumes that if the dependency is in the lockfile, python_version requirements are satisfied
-        safe_expression = re.sub(r'python_version\s*[><=!]+\s*[\'"][^\'\"]*[\'"]', 'True', safe_expression)
-        
-        return eval(safe_expression, {"__builtins__": {}}, marker_env)
+        from packaging.markers import Marker
+        return bool(Marker(rewritten).evaluate(_marker_environment()))
     except Exception:
         # If evaluation fails, include the dependency by default
         return True
@@ -378,7 +440,7 @@ if __name__ != 'setup_as_library':
           author_email='Teriks@users.noreply.github.com',
           url='https://github.com/Teriks/dgenerate',
           version=VERSION,
-          packages=find_packages() +
+          packages=find_packages(exclude=['tests', 'tests.*', 'assetgen', 'assetgen.*']) +
                    ['dgenerate.console.themes',
                     'dgenerate.console.schemas',
                     'dgenerate.console.recipes',
@@ -393,7 +455,7 @@ if __name__ != 'setup_as_library':
               'dgenerate.assistant': ['data/*.npz', 'data/*.rst'],
               'dgenerate.pipelinewrapper.hub_configs': ['**/*.json', '**/*.txt', '**/*.model', 'blobs/*'],
               'dgenerate.extras.hidiffusion.sd_module_key': ['*.txt'],
-              'dgenerate.extras': ['**/LICENSE', '**/LICENCE', '**/NOTICE']
+              'dgenerate.extras': ['**/LICENSE', '**/LICENSE.txt', '**/LICENCE', '**/NOTICE']
           },
           include_package_data=True,
           license='BSD 3-Clause',

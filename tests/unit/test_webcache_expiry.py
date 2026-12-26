@@ -8,6 +8,7 @@ import string
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 import dgenerate.filetypes as _filetypes
 import dgenerate.mediainput as _mediainput
@@ -538,6 +539,14 @@ class WebFileCacheExpiryTest(unittest.TestCase):
         self.assertFalse(os.path.isfile(bare))
         self.assertIsNotNone(reopened.get('model'))
         self.assertTrue(os.path.isfile(model))
+
+    def test_permission_error_leaves_the_expired_row(self):
+        cache = self._cache('hours=1')
+        expired = self._add(cache, 'old', '.txt', 'a.txt')
+        with unittest.mock.patch('os.unlink', side_effect=PermissionError('in use')):
+            cache._clear_old_files()
+        self.assertIsNotNone(cache.get('old'))
+        self.assertTrue(os.path.isfile(expired.path))
 
 
 if __name__ == '__main__':

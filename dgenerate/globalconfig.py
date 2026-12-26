@@ -132,6 +132,7 @@ def serialize_current_config(stream=None, mode: str = 'json') -> str | None:
     """
     config_dict = _get_config_dict()
 
+    mode = _normalize_config_mode(mode)
     if mode == 'json':
         if stream:
             json.dump(config_dict, stream, indent=4)
@@ -188,13 +189,23 @@ def restore_config_context():
         pop_config()
 
 
+def _normalize_config_mode(mode: str) -> str:
+    """Accept ``json`` / ``.json`` / ``yml`` and return a deserializer name."""
+    normalized = (mode or 'json').strip().lower().lstrip('.')
+    if normalized == 'yml':
+        return 'yaml'
+    return normalized
+
+
 def load_config(content_or_stream, mode: str = 'json'):
     """
     Load global config from a string or file like object.
 
     :param content_or_stream: string content or file like object.
-    :param mode: ``json``, ``yaml``, or ``toml``
+    :param mode: ``json``, ``yaml``, or ``toml``. A leading dot and ``yml``
+        are accepted so a file extension can be passed through.
     """
+    mode = _normalize_config_mode(mode)
     if mode == 'json':
         config = json.loads(content_or_stream) \
             if isinstance(content_or_stream, str) else json.load(content_or_stream)

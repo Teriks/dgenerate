@@ -693,9 +693,12 @@ class ImageProcessor(_plugin.Plugin, abc.ABC):
 
         device = torch.device(device)
 
-        if device.type != 'cpu':
+        previous_device = self.__modules_device
+        previous_on_cpu = previous_device.type == 'cpu'
+        next_on_cpu = device.type == 'cpu'
+        if previous_on_cpu and not next_on_cpu:
             _image_processor_cache.size -= self.__size_estimate
-        else:
+        elif not previous_on_cpu and next_on_cpu:
             _image_processor_cache.size += self.__size_estimate
 
         self.__modules_device = device

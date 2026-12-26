@@ -188,9 +188,12 @@ class UpscalerProcessor(_imageprocessor.ImageProcessor):
                 upscaler_model = spandrel.ModelLoader().load_from_file(model_path).eval()
                 upscaler_model.to(dtype)
             except spandrel.UnsupportedDtypeError as e:
+                architecture = getattr(locals().get('upscaler_model'), 'architecture', None)
+                architecture_name = (
+                    _types.fullname(architecture) if architecture is not None else 'unknown')
                 raise self.argument_error(
                     f'Argument "dtype" value "{dtype}" not supported for '
-                    f'upscaler model architecture "{_types.fullname(self._model.architecture)}" '
+                    f'upscaler model architecture "{architecture_name}" '
                     f'used with model file: "{og_path}"') from e
             except (ValueError,
                     RuntimeError,

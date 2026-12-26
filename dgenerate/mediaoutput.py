@@ -80,6 +80,29 @@ def _target_is_seekable(target) -> bool:
         return False
 
 
+def _even_yuv420_frame(img: PIL.Image.Image) -> PIL.Image.Image:
+    """Pad an odd width or height so h264 yuv420p can encode the frame."""
+    width, height = img.size
+    even_width = width + (width % 2)
+    even_height = height + (height % 2)
+    if even_width < 2 or even_height < 2:
+        raise ValueError(
+            f'MP4 output needs a frame of at least 2x2 pixels, got {width}x{height}.')
+    if (even_width, even_height) == (width, height):
+        return img
+    padded = PIL.Image.new(img.mode, (even_width, even_height))
+    padded.paste(img, (0, 0))
+    if even_width != width:
+        edge = img.crop((width - 1, 0, width, height))
+        padded.paste(edge, (width, 0))
+        edge.close()
+    if even_height != height:
+        edge = padded.crop((0, height - 1, even_width, height))
+        padded.paste(edge, (0, height))
+        edge.close()
+    return padded
+
+
 def _rewind(target) -> None:
     """Leave a seekable stream at the start so the caller can read the container."""
     if _target_is_path(target) or not _target_is_seekable(target):
@@ -96,6 +119,37 @@ _PIL_ANIMATION_FORMATS = {
     'png': 'PNG',
     'apng': 'PNG',
 }
+
+
+def _gif_frame_durations(duration_ms: float, frame_count: int) -> list[int]:
+    """
+    Per-frame GIF delays in milliseconds.
+
+    GIF stores delay in 10 ms units. A constant rounded delay turns 24 fps
+    into 25 fps. Spread the remainder so the clip length stays close to
+    ``frame_count * duration_ms``.
+    """
+    quantum = 10
+    durations = []
+    written = 0
+    duration_ms = float(duration_ms)
+    for index in range(1, frame_count + 1):
+        target = duration_ms * index
+        quantized = int(round(target / quantum) * quantum)
+        if quantized < written + quantum:
+            quantized = written + quantum
+        durations.append(quantized - written)
+        written = quantized
+    return durations
+
+
+def _animated_image_save_duration(filename, pil_format: str | None, duration: float, frame_count: int):
+    animation_format = _animation_format_of(filename, None)
+    if pil_format:
+        animation_format = {'GIF': 'gif', 'WEBP': 'webp', 'PNG': 'png'}.get(pil_format, animation_format)
+    if animation_format == 'gif':
+        return _gif_frame_durations(duration, frame_count)
+    return max(1, int(round(float(duration))))
 
 
 def _animation_format_of(target, animation_format: str | None) -> str:
@@ -263,6 +317,7 @@ class VideoWriter(AnimationWriter):
         self._cleanup()
 
     def write(self, img: PIL.Image.Image):
+        img = _even_yuv420_frame(img)
         if self._container is None:
             if self.filename is not None:
                 self._container = av.open(self.filename, 'w')
@@ -279,6 +334,8 @@ class VideoWriter(AnimationWriter):
             self._stream.pix_fmt = "yuv420p"
             if self._audio is not None and self._audio_sample_rate:
                 self._open_audio_stream(1 if self._audio.shape[0] == 1 else 2)
+        elif img.size != (self._stream.width, self._stream.height):
+            img = img.resize((self._stream.width, self._stream.height), resample=PIL.Image.Resampling.NEAREST)
 
         for packet in self._stream.encode(av.VideoFrame.from_image(img)):
             self._container.mux(packet)
@@ -318,7 +375,8 @@ class AnimatedImageWriter(AnimationWriter):
                 save_all=True,
                 append_images=self.collected_frames[1:],
                 optimize=False,
-                duration=self.duration,
+                duration=_animated_image_save_duration(
+                    self.filename, self._pil_format, self.duration, len(self.collected_frames)),
                 loop=0)
             target = self.filename
             if not _target_is_path(target):

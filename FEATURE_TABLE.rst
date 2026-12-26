@@ -21,7 +21,7 @@ Diffusion Model Feature Support Tables
    * ``--model-type flux2-klein-kv`` (Flux.2 Klein KV)
    * ``--model-type flux3`` (FLUX.3 Image Klein)
    * ``--model-type z-image`` (Z-Image)
-   * ``--model-type z-image-omni`` (Z-Image Omni)
+   * ``--model-type z-image-omni`` (Z-Image Omni; checkpoint not on Hugging Face yet)
    * ``--model-type qwen-image`` (Qwen-Image)
    * ``--model-type qwen-image-edit`` (Qwen-Image Edit and Edit-Plus)
    * ``--model-type qwen-image-layered`` (Qwen-Image Layered)
@@ -1630,9 +1630,10 @@ Diffusers, original, Comfy, and Musubi layouts. LightX2V files also merge ``.dif
 ``.diff_b`` weight updates, including the condition-type embedding. Motif-Video supports
 text-to-video and first-frame image-to-video; ``--loras`` accepts Diffusers and Musubi
 layouts. Kandinsky 5.0 Video has Lite and Pro
-checkpoints for text-to-video and image-to-video. GGUF transformer replacement is available for all three;
-the only published Kandinsky 5.0 Video GGUF checkpoints are T2V Pro. These three pipelines do not return
-audio in dgenerate.
+checkpoints for text-to-video and image-to-video. GGUF transformer replacement is available for these
+pipelines. Published Kandinsky 5.0 Video GGUF checkpoints include T2V Pro, Lite T2V and I2V, and
+distilled Pro. The Z-Image-Omni-Base checkpoint for ``z-image-omni`` is not on Hugging Face yet.
+These three pipelines do not return audio in dgenerate.
 
 ``minimax-h3-video`` is MiniMax-H3. One denoising loop writes the video and a stereo
 soundtrack. No image seed is text to video. A still and ``last-frame=`` are
@@ -1646,7 +1647,7 @@ Flow Image Model Notes
 ``flux2``, ``flux2-klein-kv``, ``flux3``, ``minimax-h3-image``, ``z-image-omni``, ``qwen-image-edit``, and
 ``qwen-image-layered`` take an ``--image-seeds`` value with no mask as a
 condition image. That is the Txt2Img column above. There is no img2img
-strength.
+strength. The Z-Image-Omni-Base checkpoint is not on Hugging Face yet.
 
 ``flux2`` inpainting is Flux.2 Klein only. Full Flux.2 has no inpaint pipeline.
 

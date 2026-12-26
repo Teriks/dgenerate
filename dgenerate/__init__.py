@@ -664,7 +664,8 @@ def main(args: collections.abc.Sequence[str] | None = None):
     # handle meta arguments
 
     # Create a parser that knows about meta arguments to properly consume them
-    meta_args_parser = argparse.ArgumentParser(prog='dgenerate', add_help=False)
+    meta_args_parser = argparse.ArgumentParser(
+        prog='dgenerate', add_help=False, allow_abbrev=False)
 
     def _exit(status=0, message=None):
         if status == 0:
@@ -729,14 +730,24 @@ def main(args: collections.abc.Sequence[str] | None = None):
                                        level=dgenerate.messages.ERROR)
                 sys.exit(1)
 
-            input_files = itertools.chain.from_iterable(
-                [glob.glob(input_file) if '*' in input_file else [input_file] for input_file in meta_args.file])
+            input_files = []
+            for input_file in meta_args.file:
+                if glob.has_magic(input_file):
+                    matches = glob.glob(input_file)
+                    if not matches:
+                        dgenerate.messages.log(
+                            f'dgenerate: error: no files matched: {input_file}',
+                            level=dgenerate.messages.ERROR)
+                        sys.exit(1)
+                    input_files.extend(matches)
+                else:
+                    input_files.append(input_file)
 
             for input_file in input_files:
                 try:
                     with open(input_file, 'rt', encoding='utf-8') as file:
                         runner.run_file(file)
-                except (ModuleFileNotFoundError, FileNotFoundError) as e:
+                except (ModuleFileNotFoundError, OSError) as e:
                     dgenerate.messages.log(f'dgenerate: error: {str(e).strip()}',
                                            level=dgenerate.messages.ERROR)
                     sys.exit(1)
@@ -802,6 +813,14 @@ def main(args: collections.abc.Sequence[str] | None = None):
             sys.exit(invoke_dgenerate(init_runner.injected_args, render_loop=render_loop))
     except KeyboardInterrupt:
         print('Exiting dgenerate due to keyboard interrupt!', file=sys.stderr)
+        sys.exit(1)
+    except (ModuleFileNotFoundError,
+            PluginNotFoundError,
+            PluginArgumentError,
+            DgenerateUsageError,
+            OSError) as e:
+        dgenerate.messages.log(f'dgenerate: error: {str(e).strip()}',
+                               level=dgenerate.messages.ERROR)
         sys.exit(1)
 
 

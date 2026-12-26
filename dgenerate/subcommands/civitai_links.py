@@ -27,18 +27,24 @@ class CivitAILinksSubCommand(_subcommand.SubCommand):
     NAMES = ['civitai-links']
 
     @staticmethod
-    def _get_model_data(model_id, host='civitai.com'):
+    def _get_model_data(model_id, host='civitai.com', token=None):
         """
         Fetch model data from the CivitAI API.
 
         :param model_id: ID of the model to fetch data for.
         :param host: API host, ``civitai.com`` or the ``civitai.red`` mirror.
+        :param token: Optional API token sent with the request.
         :return: JSON response from the API.
         :raises HTTPError: If the API request fails.
         """
         url = f"https://{host}/api/v1/models/{model_id}"
+        headers = {}
+        params = {}
+        if token:
+            headers['Authorization'] = f'Bearer {token}'
+            params['token'] = token
         try:
-            response = requests.get(url)
+            response = requests.get(url, headers=headers, params=params, timeout=30)
             response.raise_for_status()  # Check for request errors
             return response.json()
         except requests.exceptions.HTTPError as http_err:
@@ -47,6 +53,24 @@ class CivitAILinksSubCommand(_subcommand.SubCommand):
         except requests.exceptions.RequestException as req_err:
             _messages.error(f"Error occurred during the request: {req_err}")
             raise
+
+    @staticmethod
+    def _model_id_from_url(parsed_url):
+        """
+        Extract a numeric CivitAI model id from a model page URL.
+
+        Accepts canonical ``/models/<id>/<slug>`` paths and shorter
+        ``/models/<id>`` paths, with or without a trailing slash.
+        """
+        parts = [part for part in parsed_url.path.split('/') if part]
+        if 'models' in parts:
+            index = parts.index('models')
+            if index + 1 < len(parts) and parts[index + 1].isdigit():
+                return parts[index + 1]
+        for part in parts:
+            if part.isdigit():
+                return part
+        return None
 
     @staticmethod
     def _extract_links(data, token):
@@ -63,7 +87,9 @@ class CivitAILinksSubCommand(_subcommand.SubCommand):
             for file in version.get("files", []):
                 file_type = file.get("type", "Model")
                 base_url = file.get("downloadUrl")
-                metadata = file.get("metadata", {})
+                if not base_url:
+                    continue
+                metadata = file.get("metadata", {}) or {}
 
                 # parse the base URL
                 url_parts = urllib.parse.urlparse(base_url)
@@ -111,43 +137,42 @@ class CivitAILinksSubCommand(_subcommand.SubCommand):
         :return: Exit code.
         """
 
-        if self.local_files_only:
-            _messages.error("The civitai-links subcommand does not support --offline-mode")
-            return 1
-
         args = self._parser.parse_args(self.args)
 
         if self._parser.return_code is not None:
             return self._parser.return_code
 
+        if self.local_files_only:
+            _messages.error("The civitai-links subcommand does not support --offline-mode")
+            return 1
+
+        url = args.url.strip()
+        if url and '://' not in url:
+            url = 'https://' + url
+
         try:
-            parsed_url = urllib.parse.urlparse(args.url)
+            parsed_url = urllib.parse.urlparse(url)
         except Exception as e:
             _messages.error(f'URL Parsing syntax error: {e}')
             return 1
 
-        if not _webcache.is_civitai_host(args.url):
+        if not _webcache.is_civitai_host(url):
             _messages.error(
                 f'Invalid non civitai.com / civitai.red URL given: {args.url}')
             return 1
 
         try:
-            url_parts = parsed_url.path.strip('/').split('/')
-
-            if len(url_parts) < 2:
+            model_id = self._model_id_from_url(parsed_url)
+            if not model_id:
                 _messages.error(
                     f"Failed to process URL: {args.url}, "
                     f"could not extract model id.")
                 return 1
 
-            model_id = url_parts[1].strip()
-            if not model_id:
-                _messages.error(f"Failed to process URL: {args.url}, "
-                                f"could not extract model id.")
-                return 1
-
-            data = self._get_model_data(model_id, host=parsed_url.hostname.lower())
-            links = self._extract_links(data, args.token[0] if args.token else None)
+            token = args.token[0] if args.token else None
+            data = self._get_model_data(
+                model_id, host=parsed_url.hostname.lower(), token=token)
+            links = self._extract_links(data, token)
 
         except (requests.exceptions.HTTPError,
                 requests.exceptions.RequestException) as e:

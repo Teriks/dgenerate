@@ -47,6 +47,20 @@ class SubCommandLoader(_plugin.PluginLoader):
 
         self.add_search_module_string('dgenerate.subcommands')
 
+    _CODE_ONLY_ARGS = ('program_name', 'program-name', 'output_list', 'output-list')
+
+    def _parse_uri(self, uri: _types.Uri, kwargs: dict) -> tuple[type, dict]:
+        # program-name and output-list are hidden from URIs, but directives
+        # still pass them in code. Keep those kwargs after URI parsing.
+        kwargs = dict(kwargs)
+        extras = {}
+        for key in self._CODE_ONLY_ARGS:
+            if key in kwargs:
+                extras[key.replace('-', '_')] = kwargs.pop(key)
+        plugin_class, args_dict = super()._parse_uri(uri, kwargs)
+        args_dict.update(extras)
+        return plugin_class, args_dict
+
     def load(self, uri: _types.Uri, local_files_only: bool = False, **kwargs) -> _subcommand.SubCommand:
         """
         Load a sub-command by URI.

@@ -30,7 +30,8 @@ Image Generation
 ----------------
 
 * Text to image, image to image, inpainting, and diffusion-based upscaling with SD 1.5 / 2.x, SDXL, SD3 / SD3.5, Stable Cascade, DeepFloyd IF, Kolors, Flux, Flux.2 (dev and Klein), Flux.3 Klein, Hunyuan-DiT, HunyuanImage 2.1, MiniMax-H3-Image, Z-Image, Qwen-Image, Qwen-Image 2.1, Krea 2, and Kandinsky 5
-* Edit images with instruction or reference based pipelines: Flux Fill and Kontext, Flux.2, Flux.3 references, MiniMax-H3-Image references, Z-Image Omni, Qwen-Image Edit and Layered, and InstructPix2Pix (SD 1.5, SDXL, SD3)
+* Edit images with instruction or reference based pipelines: Flux Fill and Kontext, Flux.2, Flux.3 references, MiniMax-H3-Image references, Qwen-Image Edit and Layered, and InstructPix2Pix (SD 1.5, SDXL, SD3)
+* Z-Image Omni (``--model-type z-image-omni``) is implemented, but the Z-Image-Omni-Base checkpoint is not on Hugging Face yet
 * Control Nets, T2I Adapters, IP Adapters, LoRA, and Textual Inversion (embeddings), with models from HuggingFace and CivitAI
 * Advanced and long prompt weighting (LPW) with SD-WebUI (the common syntax) or InvokeAI syntax, and ``llm4gen`` (SD 1.5 only)
 * Run large models on limited hardware with inference optimizations, quantization, and pre-quantized GGUF and ComfyUI FP8 / INT8 / NVFP4 checkpoints, with hardware accelerated quantized matmuls where supported

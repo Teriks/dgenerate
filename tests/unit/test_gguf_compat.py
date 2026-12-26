@@ -693,6 +693,39 @@ class TestGGUFCompat(unittest.TestCase):
         _ggufcompat.materialize_unquantized_parameters(module)
         self.assertEqual(module.proj.weight.dtype, torch.float16)
 
+    def test_hyimage_dequantizes_fused_qkv_and_linear1_before_split(self):
+        qkv = torch.arange(96 * 8, dtype=torch.float32).reshape(96, 8)
+        linear1 = torch.arange(40 * 8, dtype=torch.float32).reshape(40, 8)
+        linear2 = torch.zeros(8, 16)
+
+        class Packed:
+            def __init__(self, tensor):
+                self.tensor = tensor
+                self.quant_type = 'gguf'
+                self.shape = tensor.shape
+
+        packed_qkv = Packed(qkv)
+        packed_linear1 = Packed(linear1)
+
+        def dequantize(value):
+            return value.tensor if isinstance(value, Packed) else value
+
+        with mock.patch(
+                'diffusers.quantizers.gguf.utils.dequantize_gguf_tensor',
+                side_effect=dequantize):
+            prepared = _singlefilecompat.prepare_hunyuanimage_checkpoint({
+                'double_blocks.0.img_attn_qkv.weight': packed_qkv,
+                'single_blocks.0.linear1.weight': packed_linear1,
+                'single_blocks.0.linear2.weight': linear2,
+            })
+
+        self.assertTrue(torch.equal(
+            prepared['double_blocks.0.img_attn_q.weight'], qkv[:32]))
+        self.assertTrue(torch.equal(
+            prepared['single_blocks.0.linear1_q.weight'], linear1[:8]))
+        self.assertTrue(torch.equal(
+            prepared['single_blocks.0.linear1_mlp.weight'], linear1[24:]))
+
 
 if __name__ == '__main__':
     unittest.main()

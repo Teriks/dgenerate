@@ -233,17 +233,19 @@ jobs:
               ;;
           esac
 
-          # Stamp the scripts shipped with this workflow (default branch), not
-          # whatever copy happens to be in the tagged commit.
-          default_branch="${{ github.event.repository.default_branch }}"
-          git fetch --depth=1 origin "+refs/heads/${default_branch}:refs/remotes/origin/${default_branch}"
+          # Stamp the bootstrap scripts from the tagged commit being released.
+          # Those files live on the release tag, not necessarily on the default branch.
+          if [ ! -f .github/install/release/install.sh ] || [ ! -f .github/install/release/install.ps1 ]; then
+            echo "error: bootstrap scripts are missing from the tagged checkout"
+            exit 1
+          fi
 
           stage="${RUNNER_TEMP}/dgenerate-bootstrap"
           rm -rf "$stage"
           mkdir -p "$stage"
 
-          git show "origin/${default_branch}:.github/install/release/install.sh" > "$stage/install.sh.in"
-          git show "origin/${default_branch}:.github/install/release/install.ps1" > "$stage/install.ps1.in"
+          cp .github/install/release/install.sh "$stage/install.sh.in"
+          cp .github/install/release/install.ps1 "$stage/install.ps1.in"
           sed -i 's/\r$//' "$stage/install.sh.in" "$stage/install.ps1.in"
 
           awk -v tag="$tag" '

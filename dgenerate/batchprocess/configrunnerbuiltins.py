@@ -240,6 +240,9 @@ def last(iterable: list | collections.abc.Iterable[typing.Any]) -> typing.Any:
     Return the last element in an iterable collection.
     """
     if isinstance(iterable, list):
+        if not iterable:
+            raise _batchprocessor.BatchProcessError(
+                'Usage of template function "last" on an empty iterable.')
         return iterable[-1]
     try:
         *_, last_item = iterable
@@ -265,7 +268,11 @@ def gen_seeds(n: int) -> list[str]:
     """
     Generate N random integer seeds (as strings) and return a list of them.
     """
-    return [str(s) for s in _renderloop.gen_seeds(int(n))]
+    count = int(n)
+    if count <= 0:
+        raise _batchprocessor.BatchProcessError(
+            'gen_seeds() requires a count greater than 0.')
+    return [str(s) for s in _renderloop.gen_seeds(count)]
 
 
 def cwd() -> str:
@@ -782,10 +789,23 @@ def frange(start, stop=None, step=0.1):
     if stop is None:
         stop = start
         start = 0.0
+    start = float(start)
+    stop = float(stop)
+    step = float(step)
+    if step == 0:
+        raise _batchprocessor.BatchProcessError('frange() step must not be 0.')
+    if (step > 0 and start > stop) or (step < 0 and start < stop):
+        raise _batchprocessor.BatchProcessError(
+            'frange() step has the wrong sign for the given range.')
     current = start
-    while current < stop:
-        yield round(current, 10)
-        current += step
+    if step > 0:
+        while current < stop:
+            yield round(current, 10)
+            current += step
+    else:
+        while current > stop:
+            yield round(current, 10)
+            current += step
 
 
 def default_device() -> str:

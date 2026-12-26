@@ -72,6 +72,24 @@ def resolved_guidance_scale(
     return value
 
 
+def resolved_qwen_image_guidance_scale(
+        pipeline,
+        user_args: _arguments.GenerationArguments) -> float:
+    """Fill omitted Qwen-Image ``--guidance-scales`` from ``true_cfg_scale``.
+
+    Qwen-Image ``__call__`` defaults ``guidance_scale`` to ``None`` or ``1.0``.
+    ``--guidance-scales`` is ``true_cfg_scale``, whose published default is 4.0.
+    """
+    if user_args.guidance_scale is not None:
+        return float(user_args.guidance_scale)
+    default = pipeline_call_default(pipeline, 'true_cfg_scale')
+    if default is None:
+        default = _constants.DEFAULT_QWEN_IMAGE_TRUE_CFG_SCALE
+    value = float(default)
+    user_args.guidance_scale = value
+    return value
+
+
 def resolved_inference_steps(
         pipeline,
         user_args: _arguments.GenerationArguments,

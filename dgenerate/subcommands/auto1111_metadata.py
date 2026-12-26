@@ -135,10 +135,15 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
 
         img_format = os.path.splitext(output_path)[1].lower().replace('.', '')
 
+        # PNG and JPEG can store Automatic1111 metadata. Other readable
+        # inputs, including WebP, are written as PNG when --output is omitted.
         if img_format not in ('jpg', 'jpeg', 'png'):
-            _messages.error(
-                f"Unsupported output image format: {img_format}. Please use: .jpg, .jpeg, or .png")
-            return 1
+            if args.output:
+                _messages.error(
+                    f"Unsupported output image format: {img_format}. Please use: .jpg, .jpeg, or .png")
+                return 1
+            output_path = os.path.splitext(args.image)[0] + '.png'
+            img_format = 'png'
 
         # Validate output directory exists and is writable
         output_dir = os.path.dirname(output_path)
@@ -154,8 +159,15 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
                 _messages.error(f"Config file does not exist: {args.config}")
                 return 1
 
-            with open(args.config, 'rt', encoding='utf-8') as f:
-                config = f.read()
+            try:
+                with open(args.config, 'rt', encoding='utf-8') as f:
+                    config = f.read()
+            except UnicodeDecodeError as e:
+                _messages.error(f"Could not decode config file {args.config}: {e}")
+                return 1
+            except OSError as e:
+                _messages.error(f"Could not read config file {args.config}: {e}")
+                return 1
         else:
             config = None
 
@@ -163,7 +175,7 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
             with _messages.with_level(_messages.DEBUG if args.verbose else _messages.INFO):
                 _auto1111_metadata.convert_and_insert_metadata(
                     image_path=args.image,
-                    output_path=args.output,
+                    output_path=None if output_path == args.image else output_path,
                     dgenerate_config=config,
                     local_files_only=self.local_files_only or args.offline_mode,
                 )

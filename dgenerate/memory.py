@@ -367,13 +367,23 @@ def _parse_gpu_device(device: str | torch.device) -> tuple[str, int]:
         if ':' in device:
             device_index = int(device.split(':')[1].strip())
         else:
-            device_index = 0  # default to device 0 if no index is specified
+            device_index = None
     elif isinstance(device, torch.device):
         device_type = device.type
-        device_index = device.index if device.index is not None else 0
+        device_index = device.index
     else:
         raise ValueError('device must be a str or torch.device object.')
-    
+
+    # Unindexed ``cuda`` / ``xpu`` mean the current device, matching
+    # :py:func:`dgenerate.torchutil.devices_equal`.
+    if device_index is None:
+        if device_type == 'cuda' and torch.cuda.is_available():
+            device_index = torch.cuda.current_device()
+        elif device_type == 'xpu' and _torchutil.is_xpu_available():
+            device_index = torch.xpu.current_device()
+        else:
+            device_index = 0
+
     return device_type, device_index
 
 
@@ -805,16 +815,38 @@ class SizedConstrainedObjectCache(_memoize.ObjectCache):
         self.size += self.get_metadata(cached_object).size
 
 
-def torch_gc():
+def torch_gc(device: str | torch.device | None = None):
     """
     Call ``torch.cuda.empty_cache()`` and ``torch.cuda.ipc_collect()`` for CUDA,
     and ``torch.xpu.empty_cache()`` for XPU devices.
+
+    ``empty_cache`` clears the current device. Pass ``device`` to recover a
+    specific GPU. ``None`` clears every available CUDA and XPU device.
     """
 
-    if _torchutil.is_cuda_available():
-        torch.cuda.empty_cache()
-        torch.cuda.ipc_collect()
+    def clear_cuda(index: int):
+        with torch.cuda.device(index):
+            torch.cuda.empty_cache()
+            torch.cuda.ipc_collect()
 
-    if _torchutil.is_xpu_available():
-        torch.xpu.empty_cache()
-        # Note: torch.xpu does not have ipc_collect() equivalent
+    def clear_xpu(index: int):
+        with torch.xpu.device(index):
+            torch.xpu.empty_cache()
+            # Note: torch.xpu does not have ipc_collect() equivalent
+
+    if device is None:
+        if _torchutil.is_cuda_available():
+            for index in range(torch.cuda.device_count()):
+                clear_cuda(index)
+        if _torchutil.is_xpu_available():
+            for index in range(torch.xpu.device_count()):
+                clear_xpu(index)
+        return
+
+    device = torch.device(device)
+    if device.type == 'cuda' and _torchutil.is_cuda_available():
+        index = device.index if device.index is not None else torch.cuda.current_device()
+        clear_cuda(index)
+    elif device.type == 'xpu' and _torchutil.is_xpu_available():
+        index = device.index if device.index is not None else torch.xpu.current_device()
+        clear_xpu(index)

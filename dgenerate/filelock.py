@@ -125,11 +125,5 @@ def temp_file_lock(path):
     :param path: Path where the lock file will be created.
     :return: Lock as a context manager
     """
-    try:
-        with filelock.FileLock(path):
-            yield
-    finally:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
+    with filelock.FileLock(path, preserve_lock_file=True):
+        yield

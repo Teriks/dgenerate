@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import shutil
 import urllib.request
 import zipfile
@@ -237,6 +238,22 @@ class Package(IPackage):
         return self.get_readme()
 
 
+def _safe_extract_zip(zipf: zipfile.ZipFile, dest):
+    """Extract a zip archive, rejecting members that escape ``dest``."""
+    dest_path = Path(dest).resolve()
+    dest_path.mkdir(parents=True, exist_ok=True)
+    dest_prefix = str(dest_path) + os.sep
+
+    for info in zipf.infolist():
+        member = info.filename.replace('\\', '/')
+        if member.startswith('/') or member.startswith('../') or '/../' in f'/{member}/':
+            raise Exception(f'Refusing zip-slip path in Argos model: {info.filename}')
+        target = (dest_path / member).resolve()
+        if target != dest_path and not str(target).startswith(dest_prefix):
+            raise Exception(f'Refusing zip-slip path in Argos model: {info.filename}')
+        zipf.extract(info, path=dest_path)
+
+
 def install_from_path(path: Path):
     """Install a package file (zip archive ending in .argosmodel).
 
@@ -248,7 +265,7 @@ def install_from_path(path: Path):
         if not zipfile.is_zipfile(path):
             raise Exception("Not a valid Argos Model (must be a zip archive)")
         with zipfile.ZipFile(path, "r") as zipf:
-            zipf.extractall(path=settings.package_data_dir)
+            _safe_extract_zip(zipf, settings.package_data_dir)
 
 
 class AvailablePackage(IPackage):

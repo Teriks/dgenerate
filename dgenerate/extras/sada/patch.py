@@ -296,13 +296,11 @@ def remove_patch(model: torch.nn.Module):
 
         delattr(diffusion_model, "_cache_bus")
 
-    # Remove tome info from diffusion model
-    if hasattr(diffusion_model, "_tome_info"):
-        delattr(diffusion_model, "_tome_info")
-
+    # Remove forward hooks before deleting _tome_info, otherwise the hook
+    # handles stored on the diffusion model are lost and stay registered.
     for _, module in diffusion_model.named_modules():
         if hasattr(module, "_tome_info"):
-            for hook in module._tome_info["hooks"]:
+            for hook in module._tome_info.get("hooks", []):
                 hook.remove()
             module._tome_info["hooks"].clear()
             delattr(module, "_tome_info")
@@ -313,6 +311,9 @@ def remove_patch(model: torch.nn.Module):
         # Remove cache from transformer blocks
         if hasattr(module, "_cache"):
             delattr(module, "_cache")
+
+    if hasattr(diffusion_model, "_tome_info"):
+        delattr(diffusion_model, "_tome_info")
 
     return model
 

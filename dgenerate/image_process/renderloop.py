@@ -32,6 +32,7 @@ import PIL.Image
 
 import dgenerate.filelock as _filelock
 import dgenerate.files as _files
+import dgenerate.hfhub as _hfhub
 import dgenerate.image_process.renderloopconfig as _renderloopconfig
 import dgenerate.imageprocessors as _imageprocessors
 import dgenerate.mediainput as _mediainput
@@ -547,7 +548,8 @@ class ImageProcessRenderLoop:
             processor = self.image_processor_loader.load(
                 self._c_config.processors,
                 device=self._c_config.device,
-                local_files_only=self._c_config.offline_mode
+                local_files_only=self._c_config.offline_mode,
+                auth_token=_hfhub.resolve_auth_token(self._c_config.auth_token)
             )
         else:
             processor = None

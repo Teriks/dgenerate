@@ -190,6 +190,11 @@ def _create_arg_parser(prog, description):
         '-ofm', '--offline-mode', action='store_true',
         help="""Prevent downloads of resources that do not exist on disk already."""))
 
+    actions.append(parser.add_argument(
+        '-atk', '--auth-token', default=None,
+        help="""Hugging Face token used when image processors download models.
+                Defaults to --auth-token, HF_TOKEN, or a saved Hugging Face login."""))
+
     return parser, actions
 
 

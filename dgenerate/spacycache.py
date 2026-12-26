@@ -27,6 +27,7 @@ import pathlib
 import re
 import shutil
 import sys
+import tempfile
 import types
 import typing
 import urllib.parse
@@ -73,7 +74,7 @@ def get_spacy_cache_directory() -> str:
     user_cache_path = os.environ.get('DGENERATE_CACHE')
 
     if user_cache_path is not None:
-        path = os.path.join(user_cache_path, 'spacy')
+        path = os.path.join(os.path.expanduser(user_cache_path), 'spacy')
     else:
         path = os.path.expanduser(os.path.join('~', '.cache', 'dgenerate', 'spacy'))
 
@@ -161,6 +162,42 @@ def _get_compatibility(local_files_only: bool, attempt: int = 0) -> dict:
             return comp_table[version]
 
 
+def _dependency_installed(package_name: str) -> bool:
+    try:
+        importlib.metadata.metadata(package_name)
+        return True
+    except importlib.metadata.PackageNotFoundError:
+        return False
+
+
+def _safe_extract_zip(archive: zipfile.ZipFile, install_dir: str) -> None:
+    """Extract ``archive`` into ``install_dir``, rejecting zip-slip paths."""
+    destination = os.path.abspath(install_dir)
+    for info in archive.infolist():
+        member = info.filename.replace('\\', '/')
+        if member.startswith('/') or re.match(r'^[A-Za-z]:', member):
+            raise SpacyModelNotFoundError(
+                f'Cannot extract "{info.filename}" outside the spaCy cache.')
+        target = os.path.abspath(os.path.join(destination, member))
+        try:
+            inside = os.path.commonpath([destination, target]) == destination
+        except ValueError:
+            inside = False
+        if not inside:
+            raise SpacyModelNotFoundError(
+                f'Cannot extract "{info.filename}" outside the spaCy cache.')
+    archive.extractall(install_dir)
+
+
+def _model_installed(model_site_package: str, filename: str) -> bool:
+    if not os.path.isdir(model_site_package):
+        return False
+    for _root, _dirs, files in os.walk(model_site_package):
+        if 'config.cfg' in files:
+            return True
+    return False
+
+
 def _install_whl(model_name, filepath, install_dir):
     with zipfile.ZipFile(filepath, 'r') as whl:
 
@@ -181,14 +218,14 @@ def _install_whl(model_name, filepath, install_dir):
                 package_name = re.split(r"[><=!~;\s]", dep, 1)[0].strip()
                 package_names.add(package_name)
 
-        missing_dependencies = [i for i in package_names if not importlib.metadata.metadata(i)]
+        missing_dependencies = [i for i in package_names if i and not _dependency_installed(i)]
 
         if missing_dependencies:
             raise SpacyModelNotFoundError(
                 f'Cannot install spaCy model "{model_name}" due to '
                 f'dependencies not being met: {",".join(missing_dependencies)}')
 
-        whl.extractall(install_dir)
+        _safe_extract_zip(whl, install_dir)
 
 
 _offline_mode = False
@@ -281,7 +318,7 @@ def load_spacy_model(
 
         model_site_package = os.path.join(spacy_cache_dir, name)
 
-        if not os.path.isdir(model_site_package):
+        if not _model_installed(model_site_package, filename):
 
             if local_files_only or _offline_mode:
                 raise SpacyModelNotFoundError(
@@ -303,12 +340,32 @@ def load_spacy_model(
                 raise SpacyModelNotFoundError(
                     f'Unable to download spaCy model "{name}", reason: {e}')
 
+            extract_dir = tempfile.mkdtemp(prefix=name + '.', dir=spacy_cache_dir)
             try:
-                _install_whl(name, whl_download_to, spacy_cache_dir)
+                _install_whl(name, whl_download_to, extract_dir)
+                extracted = os.path.join(extract_dir, name)
+                if not os.path.isdir(extracted):
+                    raise SpacyModelNotFoundError(
+                        f'Unable to extract spaCy model whl file "{whl_download_to}", '
+                        f'reason: the archive did not contain "{name}".')
+                if os.path.isdir(model_site_package):
+                    shutil.rmtree(model_site_package)
+                os.replace(extracted, model_site_package)
+                for item in os.listdir(extract_dir):
+                    source = os.path.join(extract_dir, item)
+                    target = os.path.join(spacy_cache_dir, item)
+                    if os.path.exists(target):
+                        if os.path.isdir(target):
+                            shutil.rmtree(target)
+                        else:
+                            os.remove(target)
+                    os.replace(source, target)
             except Exception as e:
                 raise SpacyModelNotFoundError(
                     f'Unable to extract spaCy model whl file "{whl_download_to}", reason: {e}'
                 )
+            finally:
+                shutil.rmtree(extract_dir, ignore_errors=True)
 
             os.unlink(whl_download_to)
 

@@ -65,3 +65,29 @@ class TestTranspileBlocks(unittest.TestCase):
         output = transpile('{% macro name() %}hi{% endmacro %}\n', relaxed=True)
         self.assertIn('script.step', output)
         self.assertIn('{% macro name() %}', output)
+
+    def test_jinja_is_tests_are_compiled(self):
+        none = transpile('{% if x is none %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn('is None', none)
+        self.assertNotIn("if script.eager('x'):", none)
+        truth = transpile('{% if x is true %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn('is True', truth)
+        inverted = transpile('{% if x is not none %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn('not (', inverted)
+        self.assertIn('is None', inverted)
+        odd = transpile('{% if x is odd %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn("script.test('odd'", odd)
+
+    def test_negative_seed_lowers(self):
+        output = transpile(
+            'stabilityai/sd-turbo --prompts "a cat" --seeds -1\n', relaxed=True)
+        self.assertIn('config.seeds = [-1]', output)
+        self.assertNotIn('script.step', output)
+
+    def test_fallback_run_argv_keeps_verbose_and_plugins(self):
+        output = transpile(
+            '{% if flag %}\n'
+            '{{ model }} --prompts "{{ prompt }}" --extra-unknown 1 -v --plugin-modules foo.py\n'
+            '{% endif %}\n',
+            relaxed=True)
+        self.assertIn('script.run_argv', output)

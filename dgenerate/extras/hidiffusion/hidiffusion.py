@@ -176,6 +176,8 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
             clip_skip: Optional[int] = None,
             callback_on_step_end: Optional[Callable[[int, int, Dict], None]] = None,
             callback_on_step_end_tensor_inputs: List[str] = ["latents"],
+            ip_adapter_image: PipelineImageInput = None,
+            ip_adapter_image_embeds: Optional[List[torch.FloatTensor]] = None,
             **kwargs,
         ):
             r"""
@@ -408,9 +410,9 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                         prompt_embeds,
                         negative_prompt_embeds,
                         pooled_prompt_embeds,
+                        ip_adapter_image,
+                        ip_adapter_image_embeds,
                         negative_pooled_prompt_embeds,
-                        None,
-                        None,
                         controlnet_conditioning_scale,
                         control_guidance_start,
                         control_guidance_end,
@@ -446,8 +448,8 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                         prompt_embeds,
                         negative_prompt_embeds,
                         pooled_prompt_embeds,
-                        None,
-                        None,
+                        ip_adapter_image,
+                        ip_adapter_image_embeds,
                         negative_pooled_prompt_embeds,
                         controlnet_conditioning_scale,
                         control_guidance_start,
@@ -503,6 +505,17 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                 lora_scale=text_encoder_lora_scale,
                 clip_skip=self.clip_skip,
             )
+
+            # 3.2 Encode ip_adapter_image
+            image_embeds = None
+            if ip_adapter_image is not None or ip_adapter_image_embeds is not None:
+                image_embeds = self.prepare_ip_adapter_image_embeds(
+                    ip_adapter_image,
+                    ip_adapter_image_embeds,
+                    device,
+                    batch_size * num_images_per_prompt,
+                    self.do_classifier_free_guidance,
+                )
 
             # 4. Prepare image and controlnet_conditioning_image
             if image is not None:
@@ -733,6 +746,8 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                     latent_model_input = self.scheduler.scale_model_input(latent_model_input, t)
 
                     added_cond_kwargs = {"text_embeds": add_text_embeds, "time_ids": add_time_ids}
+                    if ip_adapter_image is not None or ip_adapter_image_embeds is not None:
+                        added_cond_kwargs["image_embeds"] = image_embeds
 
                     # controlnet(s) inference
                     if guess_mode and self.do_classifier_free_guidance:

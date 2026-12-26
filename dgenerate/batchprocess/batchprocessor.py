@@ -44,6 +44,69 @@ class _EnvNamespace:
         return os.environ.get(name, '')
 
 
+class _ConfigUndefined(jinja2.Undefined):
+    """
+    Missing template names stay usable in ``{% if name %}`` tests, which
+    first-party configs use for optional flags. Rendering a missing name
+    into output fails instead of becoming an empty option value.
+    """
+
+    def __str__(self):
+        return self._fail_with_undefined_error()
+
+    def __html__(self):
+        return self._fail_with_undefined_error()
+
+
+def _directive_token(line: str) -> str:
+    return line.split(None, 1)[0] if line else ''
+
+
+def _quotes_are_open(text: str) -> bool:
+    quote = None
+    escaped = False
+    for char in text:
+        if escaped:
+            escaped = False
+            continue
+        if char == '\\':
+            escaped = True
+            continue
+        if quote is None:
+            if char in ('"', "'"):
+                quote = char
+        elif char == quote:
+            quote = None
+    return quote is not None
+
+
+def _trailing_backslash_count(line: str) -> int:
+    count = 0
+    for char in reversed(line):
+        if char != '\\':
+            break
+        count += 1
+    return count
+
+
+def _ends_with_line_continuation(line: str) -> bool:
+    # An odd trailing backslash continues the line, including inside quotes.
+    # ``\set my_prompt "long text \`` is the documented form. An even count is
+    # a literal backslash. A Windows path ending in ``\`` is a directory.
+    if _trailing_backslash_count(line) % 2 == 0:
+        return False
+    token = line.split()[-1] if line.split() else line
+    raw = token
+    if len(raw) >= 2 and raw[0] in '\'"' and raw[-1] == raw[0]:
+        raw = raw[1:-1]
+    body = raw[:-1] if raw.endswith('\\') else raw
+    if '\\' in body:
+        return False
+    if len(body) == 2 and body[1] == ':' and body[0].isalpha():
+        return False
+    return True
+
+
 # A quoted value, a fully quoted assignment, or anything else up to white space.
 # Quotes only count when they enclose the whole value, there are no escape sequences.
 _ENV_ASSIGNMENT = re.compile(
@@ -366,7 +429,7 @@ class BatchProcessor:
         :return: rendered string
         """
 
-        jinja_env = jinja2.Environment()
+        jinja_env = jinja2.Environment(undefined=_ConfigUndefined)
 
         for name, func in self.builtins.items():
             if name in jinja_env.globals:
@@ -633,21 +696,22 @@ class BatchProcessor:
         if self.disable_directives:
             return False
 
-        if line.startswith('\\env'):
+        directive = _directive_token(line)
+        if directive == '\\env':
             return self._handle_env_directive(line)
-        elif line.startswith('\\unset_env'):
+        elif directive == '\\unset_env':
             return self._handle_unset_env_directive(line)
-        elif line.startswith('\\setp'):
+        elif directive == '\\setp':
             return self._handle_setp_directive(line)
-        elif line.startswith('\\sete'):
+        elif directive == '\\sete':
             return self._handle_sete_directive(line)
-        elif line.startswith('\\set'):
+        elif directive == '\\set':
             return self._handle_set_directive(line)
-        elif line.startswith('\\unset'):
+        elif directive == '\\unset':
             return self._handle_unset_directive(line)
-        elif line.startswith('\\print'):
+        elif directive == '\\print':
             return self._handle_print_directive(line)
-        elif line.startswith('\\echo'):
+        elif directive == '\\echo':
             return self._handle_echo_directive(line)
         elif line.startswith('{'):
             return self._handle_template_continuation(line)
@@ -856,16 +920,9 @@ class BatchProcessor:
             raise BatchProcessError(e) from e
 
         for arg in self.injected_args:
-            arg = arg.strip()
-            if arg:
-                shell_lexed.append(
-                    _textprocessing.shell_parse(
-                        arg,
-                        expand_glob=False,
-                        expand_vars=False,
-                        expand_home=False
-                    )[0]
-                )
+            # CLI leftover argv is already split. Keep each token intact so
+            # paths with spaces survive as a single argument.
+            shell_lexed.append(arg)
 
         raw_injected_args = ' '.join(str(a) for a in self.injected_args)
 
@@ -890,19 +947,22 @@ class BatchProcessor:
         continuation_char = '\\'
         template_continuation = False
         normal_continuation = False
+        quote_continuation = False
 
         last_line = None
 
         jinja_lexer = None
 
         def run_continuation(cur_line):
-            nonlocal continuation, template_continuation, normal_continuation, last_line
+            nonlocal continuation, template_continuation, normal_continuation, last_line, quote_continuation
 
             # local
             l_last_line_starts_with_dash = last_line and last_line.startswith('-')
-            l_last_line_ends_with_cont = last_line and last_line.endswith(continuation_char)
+            l_last_line_ends_with_cont = last_line and _ends_with_line_continuation(last_line)
 
-            if not template_continuation:
+            if quote_continuation:
+                completed_continuation = (continuation + cur_line).strip('\r\n')
+            elif not template_continuation:
                 if cur_line.startswith('-') or (l_last_line_starts_with_dash and not l_last_line_ends_with_cont):
                     completed_continuation = (continuation + ' ' + cur_line).strip()
                 else:
@@ -912,6 +972,7 @@ class BatchProcessor:
 
             template_continuation = False
             normal_continuation = False
+            quote_continuation = False
             continuation = ''
 
             self._executing_text = completed_continuation
@@ -933,23 +994,56 @@ class BatchProcessor:
                 self._current_line = -1
                 continue
 
-            line_strip_end_with_cont = line_strip.endswith(continuation_char)
+            line_strip_end_with_cont = _ends_with_line_continuation(line_strip)
             next_line_starts_with_dash = next_line and next_line.lstrip().startswith('-')
             last_line_starts_with_dash = last_line and last_line.startswith('-')
-            last_line_ends_with_cont = last_line and last_line.endswith(continuation_char)
+            last_line_ends_with_cont = last_line and _ends_with_line_continuation(last_line)
             line_strip_starts_with_dash = line_strip.startswith('-')
+            line_has_open_quotes = _quotes_are_open(line_strip)
 
             def start_or_append_normal_continuation():
                 nonlocal continuation, normal_continuation
 
                 normal_continuation = True
+                piece = line_strip.removesuffix(continuation_char) if line_strip_end_with_cont else line_strip
                 if (line_strip_end_with_cont and not line_strip_starts_with_dash) or \
                         (next_line_starts_with_dash and not line_strip_starts_with_dash):
-                    continuation += line_strip.removesuffix(continuation_char).lstrip().rstrip("\r\n")
+                    continuation += piece.lstrip().rstrip("\r\n")
                 else:
-                    continuation += ' ' + line_strip.removesuffix(continuation_char).lstrip().rstrip("\r\n")
+                    continuation += ' ' + piece.lstrip().rstrip("\r\n")
+
+            def start_or_append_quote_continuation():
+                nonlocal continuation, normal_continuation, quote_continuation
+
+                normal_continuation = True
+                quote_continuation = True
+                if continuation:
+                    continuation += '\n' + line_rstrip
+                else:
+                    continuation = line_rstrip
+                if not _quotes_are_open(continuation):
+                    quote_continuation = False
+                    run_continuation('')
 
             self._current_line += 1
+
+            if quote_continuation:
+                if line_strip_end_with_cont:
+                    continuation += line_strip.removesuffix('\\').rstrip()
+                else:
+                    continuation += '\n' + line.rstrip('\r\n')
+                if not _quotes_are_open(continuation):
+                    closed = continuation.strip()
+                    next_continues = next_line is not None and (
+                        next_line.lstrip().startswith('-')
+                        or _ends_with_line_continuation(closed)
+                    )
+                    if next_continues:
+                        last_line = closed
+                        continue
+                    run_continuation('')
+                last_line = line_strip
+                continue
 
             if line_strip == '' and not template_continuation:
                 if continuation and last_line is not None:
@@ -984,7 +1078,16 @@ class BatchProcessor:
                     continuation += line
                     template_continuation = True
 
-            elif not template_continuation and (line_strip_end_with_cont or next_line_starts_with_dash):
+            elif not template_continuation and line_strip_end_with_cont:
+                start_or_append_normal_continuation()
+            elif not template_continuation and normal_continuation:
+                if next_line_starts_with_dash:
+                    start_or_append_normal_continuation()
+                else:
+                    run_continuation(line_strip)
+            elif not template_continuation and line_has_open_quotes:
+                start_or_append_quote_continuation()
+            elif not template_continuation and next_line_starts_with_dash:
                 start_or_append_normal_continuation()
             elif template_continuation:
 

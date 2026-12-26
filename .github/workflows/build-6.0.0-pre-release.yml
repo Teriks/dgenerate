@@ -1,5 +1,12 @@
 name: Build Pre-Release
 
+# GitHub only schedules workflows from the repository default branch.
+# This file currently lives on version_6.0.0, so the cron trigger below will
+# not run until this workflow is present on the default branch. Do not treat
+# a missing scheduled run as a failure of the workflow definition itself.
+# Once the file is on the default branch, the jobs below check out
+# version_6.0.0 and publish the pre-release from that branch.
+
 on:
   workflow_dispatch:
   schedule:

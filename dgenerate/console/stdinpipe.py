@@ -49,8 +49,13 @@ class StdinPipe:
                         written = os.write(self._pipe_write, item)
                         item = item[written:]
                     except BlockingIOError:
-                        if self._stop_event.is_set():
+                        # The pipe buffer is full. Wait instead of spinning
+                        # until the child reads or this pipe is closed.
+                        if self._stop_event.wait(0.05):
                             break
+                    except (BrokenPipeError, OSError):
+                        item = b''
+                        break
                 self._fifo_queue.task_done()
             except queue.Empty:
                 continue
@@ -61,7 +66,22 @@ class StdinPipe:
         except queue.Full:
             raise StdinPipeFullError('stdin pipe is full.')
 
+    def close_read(self):
+        """Close the parent copy of the child stdin read end."""
+        fd = self.pipe_read
+        self.pipe_read = None
+        if fd is None:
+            return
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
     def close(self):
         self._stop_event.set()
         self._writer_thread.join()
-        os.close(self._pipe_write)
+        try:
+            os.close(self._pipe_write)
+        except OSError:
+            pass
+        self.close_read()

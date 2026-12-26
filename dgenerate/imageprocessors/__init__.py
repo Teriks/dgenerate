@@ -85,13 +85,27 @@ from .upscaler import UpscalerProcessor
 from .zoe import ZoeDepthProcessor
 
 # Ultralytics is omitted on macOS. Keep the rest of the processor package
-# importable when that dependency is absent.
+# importable when that dependency is absent. Other ImportError failures
+# are real bugs and must not be swallowed.
 try:
     from .u_sam import USAMProcessor
     from .yolo import YOLOProcessor
     from .yolo_sam import YOLOSAMProcessor
-except ImportError:
-    pass
+except ImportError as e:
+    missing = getattr(e, 'name', None) or ''
+    message = str(e)
+    ultralytics_missing = (
+        missing == 'ultralytics'
+        or missing.startswith('ultralytics.')
+        or 'ultralytics' in message
+    )
+    if ultralytics_missing:
+        import dgenerate.messages as _messages
+        _messages.debug_log(
+            f'YOLO image processors are unavailable because Ultralytics '
+            f'could not be imported: {e}')
+    else:
+        raise
 
 try:
     import ncnn

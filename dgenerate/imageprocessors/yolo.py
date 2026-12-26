@@ -380,6 +380,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
         self._subfolder = subfolder
         self._revision = revision
         self._token = token
+        self._model_spec = model
 
         # Handle model path - support local files, URLs, and HuggingFace repositories
         self._model_path = self._get_model_path(model)
@@ -416,7 +417,8 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
             self._model = self.load_object_cached(
                 tag=self._model_path,
                 estimated_size=self.size_estimate,
-                method=lambda: _YOLO(self._model_path)
+                method=lambda: _util.load_ultralytics_model(
+                    _YOLO, self._model_path, self._model_spec)
             )
             self.register_module(self._model.model)
         except Exception as e:
@@ -742,7 +744,7 @@ class YOLOProcessor(_imageprocessor.ImageProcessor):
         input_image = numpy.array(image)
 
         # Run YOLO detection
-        results = self._model(input_image, conf=self._confidence)
+        results = self._model(input_image, conf=self._confidence, device=self.device)
 
         sorted_indices = []
         bboxes = None

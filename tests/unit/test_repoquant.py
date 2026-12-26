@@ -138,3 +138,18 @@ class TestRepoFormats(unittest.TestCase):
                 config = json.load(handle)
             self.assertEqual(config['weights_dtype'], 'int4')
             self.assertEqual(config['group_size'], 32)
+
+    def test_remove_weights_deletes_variant_indexes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            keep = os.path.join(folder, 'config.json')
+            variant = os.path.join(folder, 'diffusion_pytorch_model.safetensors.index.fp16.json')
+            current = os.path.join(folder, 'diffusion_pytorch_model.safetensors.index.json')
+            shard = os.path.join(folder, 'diffusion_pytorch_model.safetensors')
+            for path in (keep, variant, current, shard):
+                with open(path, 'wb') as handle:
+                    handle.write(b'{}')
+            repoquant._remove_weights(folder)
+            self.assertTrue(os.path.isfile(keep))
+            self.assertFalse(os.path.isfile(variant))
+            self.assertFalse(os.path.isfile(current))
+            self.assertFalse(os.path.isfile(shard))

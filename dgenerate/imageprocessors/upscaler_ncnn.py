@@ -338,8 +338,14 @@ class UpscalerNCNNProcessor(_imageprocessor.ImageProcessor):
     def _pipeline_fence(self):
         if self._use_gpu:
             active_pipe = _pipelines.get_last_called_pipeline()
-            if active_pipe is not None \
-                    and _pipelines.get_torch_device(active_pipe).index == self._gpu_index:
+            if active_pipe is not None:
+                pipe_device = _pipelines.get_torch_device(active_pipe)
+                # Unindexed "cuda" is device 0.
+                pipe_index = 0 if pipe_device.index is None else pipe_device.index
+                same_gpu = pipe_device.type == 'cuda' and pipe_index == self._gpu_index
+            else:
+                same_gpu = False
+            if same_gpu:
                 # get rid of this reference immediately
                 # noinspection PyUnusedLocal
                 active_pipe = None

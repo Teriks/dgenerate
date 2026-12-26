@@ -52,7 +52,6 @@ def safe_builtins() -> dict:
         'float': float,
         'format': format,
         'frozenset': frozenset,
-        'getattr': getattr,
         'hasattr': hasattr,
         'hash': hash,
         'hex': hex,
@@ -64,7 +63,6 @@ def safe_builtins() -> dict:
         'max': max,
         'min': min,
         'next': next,
-        'object': object,
         'oct': oct,
         'ord': ord,
         'pow': pow,
@@ -78,7 +76,6 @@ def safe_builtins() -> dict:
         'str': str,
         'sum': sum,
         'tuple': tuple,
-        'type': type,
         'zip': zip,
     }
 
