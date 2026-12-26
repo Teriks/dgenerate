@@ -51,17 +51,21 @@ class TestAssistantCheck(unittest.TestCase):
     def test_ltx23_repo_with_ltx2_is_not_a_family_mismatch(self):
         report = check_config(_cfg(
             'Lightricks/LTX-2.3',
-            '--model-type ltx2',
+            '--model-type ltx2 --dtype bfloat16',
+            '--model-sequential-offload',
             '--prompts "A horse walks across a field."',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('not ltx-video', _messages(report))
 
     def test_ltx25_repo_with_ltx2_is_not_a_family_mismatch(self):
         report = check_config(_cfg(
             'Lightricks/LTX-2.5-Diffusers',
-            '--model-type ltx2',
+            '--model-type ltx2 --dtype bfloat16',
+            '--model-sequential-offload',
             '--prompts "A horse walks across a field."',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('is LTX-Video', _messages(report))
         self.assertNotIn('not ltx-video', _messages(report))
 
@@ -89,9 +93,11 @@ class TestAssistantCheck(unittest.TestCase):
     def test_krea2_repo_with_krea2_is_not_a_family_mismatch(self):
         report = check_config(_cfg(
             'krea/Krea-2-Turbo',
-            '--model-type krea2',
+            '--model-type krea2 --dtype bfloat16',
+            '--model-sequential-offload',
             '--prompts "a fox"',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('uses --model-type', _messages(report))
 
     def test_hunyuan_dit_is_not_video(self):
@@ -171,6 +177,7 @@ class TestAssistantCheck(unittest.TestCase):
             '--video-lengths 2',
             '--prompts "a fox runs"',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('uses --model-type', _messages(report))
 
     def test_qwen_image_edit_is_not_qwen_image(self):
@@ -243,8 +250,10 @@ class TestAssistantCheck(unittest.TestCase):
         report = check_config(_cfg(
             'black-forest-labs/FLUX.1-dev',
             '--model-type flux --dtype bfloat16',
+            '--model-sequential-offload',
             '--prompts "a fox"',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('uses --model-type', _messages(report))
 
     def test_sdxl_pix2pix_is_not_sdxl(self):
@@ -273,6 +282,7 @@ class TestAssistantCheck(unittest.TestCase):
             'stabilityai/stable-diffusion-xl-base-1.0',
             '--model-type sdxl --prompts "a fox"',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('uses --model-type', _messages(report))
 
     def test_inpaint_without_mask_templated_seed(self):
@@ -344,6 +354,7 @@ class TestAssistantCheck(unittest.TestCase):
             '--quantizer bnb;bits=4 --quantizer-map text_encoder_2',
             '--prompts "a fox"',
         ))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('not the model path', _messages(report).lower())
         self.assertNotIn('transformer replacement', _messages(report).lower())
 
@@ -868,6 +879,7 @@ class TestAssistantCheck(unittest.TestCase):
             '--loras "https://civitai.com/api/download/models/3262678?fileId=3146115"',
             '--prompts "vap0rglitch, a fox"',
         ), memory=(True, 24.0, True, False))
+        self.assertTrue(plain['ok'], plain)
         self.assertNotIn('Unknown path argument', _messages(plain))
 
     def test_klein_4b_quantizer_is_enough(self):
@@ -877,6 +889,7 @@ class TestAssistantCheck(unittest.TestCase):
             '--quantizer bnb;bits=4',
             '--prompts "a red fox"',
         ), memory=(True, 16.0, True, False))
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('memory flags', _messages(report))
 
     def test_spaced_blob_folder_is_the_whole_file(self):
@@ -941,7 +954,9 @@ class TestAssistantCheck(unittest.TestCase):
             assistant_check._repo_file_list = real_list
             assistant_check._hub_cache_has = real_cached
             assistant_check._repo_problem = real_repo
+        self.assertTrue(kept['ok'], kept)
         self.assertNotIn('has no file', _messages(kept))
+        self.assertFalse(missing['ok'], missing)
         self.assertIn(
             'has no file "Diffusion Model/Full/Kandinsky-6.0-Pro-5s-Q8_0.gguf"',
             _messages(missing))
@@ -976,6 +991,7 @@ class TestAssistantCheck(unittest.TestCase):
             assistant_check._repo_file_list = real_list
             assistant_check._hub_cache_has = real_cached
             assistant_check._repo_problem = real_repo
+        self.assertTrue(report['ok'], report)
         self.assertNotIn('elix3r/gemma4-12b-with-proj-ltx-2.5-GGUF', listed)
         self.assertNotIn('has no file', _messages(report))
 
@@ -1018,6 +1034,8 @@ class TestAssistantCheck(unittest.TestCase):
         text = _messages(missing)
         self.assertIn('has no file "dev/ltx-2.5-22b-dev-transformer-Q5_K_S.gguf"', text)
         self.assertIn('dev/ltx-2.5-22b-dev-transformer-Q4_K_S.gguf', text)
+        self.assertTrue(kept['ok'], kept)
+        self.assertFalse(missing['ok'], missing)
         self.assertNotIn('has no file', _messages(kept))
         self.assertEqual(listed, [])
 
@@ -1110,6 +1128,7 @@ class TestAssistantCheck(unittest.TestCase):
         self.assertIn('has no file "gemma4-12b-with-proj-ltx-2.5-Q8_0.gguf"', text)
         self.assertIn('gemma4-12b-with-proj-ltx-2.5-Q4_K_M.gguf', text)
         self.assertIn('gemma4-12b-with-proj-ltx-2.5-Q5_K_M.gguf', text)
+        self.assertFalse(report['ok'], report)
         self.assertNotIn('has no file "LTX-2.5-Distilled-Q8_0.gguf"', text)
         kept = check_config(_cfg(
             'Lightricks/LTX-2.5-Diffusers',
@@ -1119,6 +1138,7 @@ class TestAssistantCheck(unittest.TestCase):
             '--guidance-scales 1',
             '--prompts "a fox walks"',
         ), memory=(True, 24.0, True, False))
+        self.assertTrue(kept['ok'], kept)
         self.assertNotIn('has no file', _messages(kept))
 
     def test_memory_check_always_runs(self):
@@ -1133,6 +1153,11 @@ class TestAssistantCheck(unittest.TestCase):
             report = check_config(handle.read())
         self.assertNotIn('SDXL refiner', _messages(report))
         self.assertNotIn('denoising-start', _messages(report))
+        memory_errors = [
+            error['message'] for error in report['errors']
+            if 'memory flags' in error['message'] or 'must not' in error['message']
+        ]
+        self.assertEqual(memory_errors, [])
 
     def test_cd_and_import_do_not_change_cwd(self):
         import os
@@ -1211,6 +1236,176 @@ class TestAssistantCheck(unittest.TestCase):
         ))
         self.assertFalse(report['ok'], report)
         self.assertIn('not released', _messages(report).lower())
+
+    def test_checker_jinja_cannot_run_os_import_or_read_text(self):
+        import os
+        import tempfile
+
+        folder = tempfile.mkdtemp()
+        marker = os.path.join(folder, 'pwned.txt')
+        secret = os.path.join(folder, 'secret.txt')
+        with open(secret, 'w', encoding='utf-8') as handle:
+            handle.write('SECRET_FILE_CONTENTS_XYZ')
+        command = 'echo pwned> ' + marker.replace('\\', '/')
+        popen = check_config(_cfg(
+            '{{ os.popen(%r).read() }}' % command,
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --prompts "a fox"',
+        ))
+        self.assertFalse(popen['ok'], popen)
+        self.assertFalse(os.path.exists(marker), popen)
+        imported = check_config(_cfg(
+            '{{ import_module("os").getcwd() }}',
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --prompts "a fox"',
+        ))
+        self.assertFalse(imported['ok'], imported)
+        self.assertNotIn(os.getcwd(), _messages(imported))
+        read = check_config(_cfg(
+            '{{ read_text(%r) }}' % secret,
+            '--prompts "a fox"',
+        ))
+        self.assertFalse(read['ok'], read)
+        self.assertNotIn('SECRET_FILE_CONTENTS_XYZ', str(read))
+        setp = check_config(_cfg(
+            r'\setp leaked os.popen("echo SETP_POPEN").read()',
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --prompts "a fox"',
+        ))
+        self.assertFalse(setp['ok'], setp)
+        kept = check_config(_cfg(
+            r'\set model stabilityai/stable-diffusion-xl-base-1.0',
+            '{{ model }}',
+            '--model-type sdxl --prompts "a fox"',
+        ))
+        self.assertTrue(kept['ok'], kept)
+
+    def test_check_report_redacts_environment_tokens(self):
+        import os
+        from dgenerate.assistant.check import check_config_text
+
+        previous = os.environ.get('HF_TOKEN')
+        os.environ['HF_TOKEN'] = 'hf_secret_token_ABC123XYZ'
+        try:
+            report = check_config(_cfg(
+                r'\set token %HF_TOKEN%',
+                '{{ token }}',
+                '--model-type flux --prompts "a fox"',
+            ))
+            text = check_config_text(_cfg(
+                r'\set token %HF_TOKEN%',
+                '{{ token }}',
+                '--model-type flux --prompts "a fox"',
+            ))
+        finally:
+            if previous is None:
+                os.environ.pop('HF_TOKEN', None)
+            else:
+                os.environ['HF_TOKEN'] = previous
+        self.assertFalse(report['ok'], report)
+        self.assertNotIn('hf_secret_token_ABC123XYZ', str(report))
+        self.assertNotIn('hf_secret_token_ABC123XYZ', text)
+        self.assertIn('***', str(report) + text)
+
+    def test_gguf_as_model_uses_the_prequantized_memory_row(self):
+        from dgenerate.assistant.prompt import memory_kind
+
+        gguf = 'https://huggingface.co/city96/FLUX.1-dev-gguf/blob/main/flux1-dev-Q4_K_S.gguf'
+        self.assertEqual(memory_kind('flux', gguf), 'flux-gguf')
+        self.assertEqual(
+            memory_kind('flux', 'black-forest-labs/FLUX.1-dev', transformer=gguf),
+            'flux-gguf')
+        self.assertEqual(
+            memory_kind('sd3', 'https://huggingface.co/city96/stable-diffusion-3-medium-gguf/blob/main/sd3_medium-Q4_K_S.gguf'),
+            'sd3-pre')
+        missing = check_config(_cfg(
+            gguf,
+            '--model-type flux --dtype bfloat16',
+            '--model-sequential-offload',
+            '--prompts "a fox"',
+        ), memory=(True, 16.0, True, False))
+        self.assertFalse(missing['ok'], missing)
+        self.assertIn('--quantizer-map text_encoder_2', _messages(missing))
+        kept = check_config(_cfg(
+            gguf,
+            '--model-type flux --dtype bfloat16',
+            '--model-cpu-offload',
+            '--quantizer bnb;bits=4 --quantizer-map text_encoder_2',
+            '--prompts "a fox"',
+        ), memory=(True, 16.0, True, False))
+        self.assertTrue(kept['ok'], kept)
+        zimage_gguf = check_config(_cfg(
+            'https://huggingface.co/jayn7/Z-Image-Turbo-GGUF/blob/main/z_image_turbo-Q4_K_S.gguf',
+            '--model-type z-image --dtype bfloat16',
+            '--model-sequential-offload',
+            '--prompts "a fox"',
+        ), memory=(True, 16.0, True, False))
+        self.assertFalse(zimage_gguf['ok'], zimage_gguf)
+        self.assertIn('--quantizer-map text_encoder', _messages(zimage_gguf))
+
+    def test_official_as_model_and_single_file_are_not_the_wrong_offload_row(self):
+        examples = (
+            'examples/stablediffusion3/gguf/sd3-medium-as-model-config.dgen',
+            'examples/stablediffusion3/comfy_quant/sd3.5-medium-single-file-config.dgen',
+            'examples/flux/gguf/flux-dev-as-model-config.dgen',
+            'examples/flux/comfy_quant/schnell-single-file-config.dgen',
+            'examples/z_image/comfy_quant/single-file-config.dgen',
+            'examples/z_image/comfy_quant/single-file-explicit-config.dgen',
+        )
+        for path in examples:
+            with open(path, encoding='utf-8') as handle:
+                report = check_config(handle.read(), memory=(True, 16.0, True, False))
+            memory_errors = [
+                error['message'] for error in report['errors']
+                if 'memory flags' in error['message']
+                or 'must not use offload' in error['message']
+                or 'must not be quantized' in error['message']
+            ]
+            self.assertEqual(memory_errors, [], path)
+
+    def test_check_config_resolves_inputs_in_run_dir(self):
+        import os
+        import tempfile
+        from pathlib import Path
+
+        from dgenerate.assistant.check import (
+            check_config_text, consider_submission, set_tool_run_dir)
+
+        run = tempfile.mkdtemp()
+        Path(run, 'photo.png').write_bytes(
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
+            b'\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0'
+            b'\x00\x00\x00\x03\x00\x01\x00\x05\xfe\xd4\xef\x00\x00\x00\x00IEND\xaeB`\x82')
+        config = _cfg(
+            'stabilityai/stable-diffusion-xl-base-1.0',
+            '--model-type sdxl --image-seeds photo.png --prompts "a fox"',
+        )
+        cwd_report = check_config(config)
+        self.assertTrue(
+            any('photo.png' in (entry.get('message') or '') for entry in cwd_report['warnings']),
+            cwd_report)
+        run_report = check_config(config, run_dir=run)
+        self.assertTrue(run_report['ok'], run_report)
+        self.assertFalse(
+            any('photo.png' in (entry.get('message') or '') for entry in run_report['warnings']),
+            run_report)
+        set_tool_run_dir(run)
+        try:
+            text = check_config_text(config)
+            accepted, payload, invocations = consider_submission(config)
+        finally:
+            set_tool_run_dir(None)
+        self.assertIn('No problems', text)
+        self.assertTrue(accepted, payload)
+        self.assertEqual(invocations, 1)
+        self.assertEqual(os.getcwd(), os.getcwd())
+
+    def test_guide_allows_gguf_as_the_model_line(self):
+        with open('dgenerate/assistant/data/guide.rst', encoding='utf-8') as handle:
+            guide = handle.read()
+        self.assertIn('the model line can be the GGUF', guide)
+        self.assertNotIn('Exception: the model line can be the GGUF', guide)
+        self.assertNotIn('when the tensors select the repo, as with an LTX-2', guide)
 
 
 if __name__ == '__main__':

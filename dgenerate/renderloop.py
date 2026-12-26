@@ -540,8 +540,10 @@ class RenderLoop:
             _latentsprocessors.LatentsProcessorLoader() if \
                 latents_processor_loader is None else latents_processor_loader
 
+        # Library plugins registered on image_processor_loader, including
+        # add_class processors, must also load for decoded latents.
         self.decoded_latents_image_processor_loader = \
-            _imageprocessors.ImageProcessorLoader() if \
+            self.image_processor_loader if \
                 decoded_latents_image_processor_loader is None \
                 else decoded_latents_image_processor_loader
 
@@ -1773,15 +1775,22 @@ class RenderLoop:
                             owned_images)
                         yield from self._pre_generation_step(diffusion_arguments)
                         scheduled = self._scheduled_video_clip(diffusion_arguments)
-                        starting_animation_event = None
                         if scheduled is not None:
                             fps, total_frames = scheduled
-                            starting_animation_event = StartingAnimationEvent(
-                                origin=self,
-                                total_frames=total_frames,
-                                fps=fps,
-                                frame_duration=1000.0 / fps if fps else 0.0)
-                            yield starting_animation_event
+                        else:
+                            fps = float(diffusion_arguments.video_fps or 24.0)
+                            total_frames = 0
+                        starting_animation_event = StartingAnimationEvent(
+                            origin=self,
+                            total_frames=total_frames,
+                            fps=fps,
+                            frame_duration=1000.0 / fps if fps else 0.0)
+                        yield starting_animation_event
+                        if (starting_animation_event.streams()
+                                and self._c_config.animation_format == 'frames'):
+                            raise RenderLoopConfigError(
+                                'StartingAnimationEvent.file needs an animation container. '
+                                '--animation-format frames writes one image per frame.')
                         with pipeline_wrapper(diffusion_arguments) as generation_result:
                             self._run_postprocess(generation_result)
                             yield from self._write_video_clip(
@@ -1816,10 +1825,13 @@ class RenderLoop:
         last_frame = self._single_video_processor(
             self._load_config_processors('last_frame_image_processors'),
             'last-frame')
+        discarded_end = None
         if last_frame is not None:
+            if end is not last_frame and end is not start:
+                discarded_end = end
             end = last_frame
 
-        return {
+        processors = {
             'start': start,
             'end': end,
             'control': self._single_video_processor(
@@ -1835,7 +1847,9 @@ class RenderLoop:
                 self._load_config_processors('wan_background_image_processors'), 'wan-background'),
             'wan_driving': self._single_video_processor(
                 self._load_config_processors('wan_driving_image_processors'), 'wan-driving'),
+            'discarded_end': discarded_end,
         }
+        return processors
 
     @staticmethod
     def _single_video_processor(processor, slot: str):
@@ -2257,6 +2271,10 @@ class RenderLoop:
                 fps=fps,
                 frame_duration=frame_duration)
             yield starting_animation_event
+            if starting_animation_event.streams() and animation_format == 'frames':
+                raise RenderLoopConfigError(
+                    'StartingAnimationEvent.file needs an animation container. '
+                    '--animation-format frames writes one image per frame.')
 
         # Same bracket as a frame-by-frame animation: the file is announced,
         # the clip is delivered, the animation finishes, then the file finishes.
@@ -2395,7 +2413,12 @@ class RenderLoop:
         try:
             for frame in frames:
                 writer.write(frame if frame.mode == 'RGB' else frame.convert('RGB'))
-        finally:
+        except Exception:
+            abort = getattr(writer, '_abort', None)
+            if callable(abort):
+                abort()
+            raise
+        else:
             writer.end()
 
     def _write_video_frame_files(self,

@@ -386,9 +386,24 @@ class _OrderedSetAction(argparse.Action):
         if not hasattr(namespace, 'ordered_sets'):
             namespace.ordered_sets = []
 
+        kept = []
+        leftover = []
+        for value in values:
+            if leftover or '=' not in value or value.startswith('-'):
+                leftover.append(value)
+            else:
+                kept.append(value)
+        if not kept:
+            raise argparse.ArgumentError(
+                self, f'argument {option_string}: expected VARIABLE=VALUE')
+
         # Determine argument type from option_string
         arg_type = 'set' if option_string == '--set' else 'setp'
-        namespace.ordered_sets.append((arg_type, values))
+        namespace.ordered_sets.append((arg_type, kept))
+        if leftover:
+            # parse_known_args will not see these unless they stay on the command line.
+            namespace._set_leftovers = getattr(namespace, '_set_leftovers', [])
+            namespace._set_leftovers.extend(leftover)
 
 
 # Default content for init.dgen file
@@ -687,6 +702,9 @@ def main(args: collections.abc.Sequence[str] | None = None):
 
     # Parse meta arguments first, ensuring they're completely consumed
     meta_args, args = meta_args_parser.parse_known_args(args)
+    leftover_sets = getattr(meta_args, '_set_leftovers', None)
+    if leftover_sets:
+        args = list(leftover_sets) + list(args)
 
     # Parse meta set/setp arguments in the order they appeared
     ordered_variable_ops = []
@@ -799,6 +817,31 @@ def main(args: collections.abc.Sequence[str] | None = None):
                     if not meta_args.shell:
                         sys.exit(1)
         else:
+            if ordered_variable_ops:
+                dgenerate.messages.log(
+                    'dgenerate: error: --set and --setp apply to config runs '
+                    '(--file, --shell, or piped config), not a normal command line.',
+                    level=dgenerate.messages.ERROR)
+                sys.exit(1)
+
+            help_flags = {'-h', '--help'}
+            help_requested = any(
+                arg.split('=', 1)[0] in help_flags for arg in args)
+
+            if not help_requested:
+                try:
+                    dgenerate.arguments.parse_auth_token(args)
+                    dgenerate.arguments.parse_plugin_modules(args)
+                except DgenerateUsageError as e:
+                    dgenerate.messages.log(
+                        f'dgenerate: error: {str(e).strip()}',
+                        level=dgenerate.messages.ERROR)
+                    sys.exit(1)
+
+            # Help skips init.dgen so a missing --auth-token value cannot hide it.
+            if help_requested:
+                sys.exit(invoke_dgenerate(args, render_loop=render_loop))
+
             # CLI usage - create a temporary ConfigRunner just to execute init.dgen
             init_runner = ConfigRunner(
                 render_loop=render_loop,

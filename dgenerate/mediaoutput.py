@@ -113,6 +113,16 @@ def _rewind(target) -> None:
         return
 
 
+def _unlink_incomplete_output(target) -> None:
+    """Remove a path that was only partly written."""
+    if not _target_is_path(target):
+        return
+    try:
+        os.unlink(os.fspath(target))
+    except OSError:
+        pass
+
+
 _PIL_ANIMATION_FORMATS = {
     'gif': 'GIF',
     'webp': 'WEBP',
@@ -185,7 +195,9 @@ class VideoWriter(AnimationWriter):
         :param fps: Frame rate, in frames per second.
         :param audio: Optional float32 audio of shape ``(channels, samples)``, 1 or 2 channels.
             Muxed as AAC when the container is mp4. The samples stay in memory
-            until the container closes.
+            until the container closes. Samples past the written picture are
+            dropped. AAC still encodes 1024-sample frames, so the muxed track
+            can run less than one frame past the last video frame.
         :param audio_sample_rate: Sample rate of ``audio``.
         :param audio_reader: Source soundtrack read from disk as frames are
             written. Only the encoder's remainder is kept. ``audio`` is ignored
@@ -220,13 +232,32 @@ class VideoWriter(AnimationWriter):
         self._container = None
         self._stream = None
         self._audio_stream = None
+        self._finished = False
 
     def end(self, new_file=None):
         self._cleanup()
+        self._finished = True
 
         if new_file is not None:
             self.filename = os.fspath(new_file) if _target_is_path(new_file) else None
             self._target = new_file
+
+    def _abort(self):
+        container = self._container
+        self._container = None
+        self._stream = None
+        self._audio_stream = None
+        if container is not None:
+            try:
+                container.close()
+            except Exception:
+                pass
+        if self._audio_reader is not None:
+            self._audio_reader.close()
+            self._audio_reader = None
+            self._audio_carry = None
+        if not self._finished:
+            _unlink_incomplete_output(self.filename or self._target)
 
     def _cleanup(self):
         if self._container is not None:
@@ -245,10 +276,24 @@ class VideoWriter(AnimationWriter):
             self._audio_reader = None
             self._audio_carry = None
 
+    def _video_sample_limit(self) -> int | None:
+        if not self._audio_sample_rate or not self._video_frames_written or not self.fps:
+            return None
+        return self._audio_samples_through(self._video_frames_written)
+
+    def _trim_audio_to_video(self, audio):
+        limit = self._video_sample_limit()
+        if limit is None:
+            return audio
+        if audio.shape[1] > limit:
+            return audio[:, :limit]
+        return audio
+
     def _encode_audio(self):
         audio = self._audio
         if audio.ndim == 1:
             audio = audio.reshape(1, -1)
+        audio = self._trim_audio_to_video(audio)
         channels = 1 if audio.shape[0] == 1 else 2
         if audio.shape[0] > 2:
             audio = audio[:2]
@@ -293,10 +338,19 @@ class VideoWriter(AnimationWriter):
 
     def _flush_audio_carry(self):
         frame_size = self._audio_stream.codec_context.frame_size or 1024
-        if self._audio_carry is not None and self._audio_carry.shape[1]:
-            pad = frame_size - self._audio_carry.shape[1]
-            padded = numpy.pad(self._audio_carry, ((0, 0), (0, pad)))
-            self._encode_audio_blocks(padded, frame_size)
+        limit = self._video_sample_limit()
+        if limit is not None and self._audio_pts >= limit:
+            self._audio_carry = None
+        elif self._audio_carry is not None and self._audio_carry.shape[1]:
+            carry = self._audio_carry
+            if limit is not None:
+                remain = max(0, limit - self._audio_pts)
+                carry = carry[:, :remain]
+            if carry.shape[1]:
+                pad = frame_size - (carry.shape[1] % frame_size)
+                if pad != frame_size:
+                    carry = numpy.pad(carry, ((0, 0), (0, pad)))
+                self._encode_audio_blocks(carry, frame_size)
             self._audio_carry = None
         for packet in self._audio_stream.encode(None):
             self._container.mux(packet)
@@ -314,7 +368,10 @@ class VideoWriter(AnimationWriter):
                 self._container.mux(packet)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self._cleanup()
+        if exc_type is not None:
+            self._abort()
+        else:
+            self.end()
 
     def write(self, img: PIL.Image.Image):
         img = _even_yuv420_frame(img)
@@ -340,15 +397,15 @@ class VideoWriter(AnimationWriter):
         for packet in self._stream.encode(av.VideoFrame.from_image(img)):
             self._container.mux(packet)
 
+        self._video_frames_written += 1
         if self._audio_reader is not None and self._audio_sample_rate:
-            need = self._audio_samples_through(self._video_frames_written + 1)
+            need = self._audio_samples_through(self._video_frames_written)
             need -= self._audio_reader.consumed
             if need > 0:
                 samples = self._audio_reader.read(need)
                 if samples.shape[1]:
                     self._open_audio_stream(samples.shape[0])
                     self._push_audio(samples)
-            self._video_frames_written += 1
 
 
 class AnimatedImageWriter(AnimationWriter):
@@ -367,6 +424,7 @@ class AnimatedImageWriter(AnimationWriter):
         self.filename = filename
         self.duration = duration
         self._pil_format = pil_format
+        self._finished = False
 
     def end(self, new_file: str = None):
 
@@ -392,12 +450,27 @@ class AnimatedImageWriter(AnimationWriter):
             for i in self.collected_frames:
                 i.close()
             self.collected_frames.clear()
+            self._finished = True
 
         if new_file:
             self.filename = new_file
+            self._finished = False
+
+    def _abort(self):
+        for frame in self.collected_frames:
+            try:
+                frame.close()
+            except Exception:
+                pass
+        self.collected_frames.clear()
+        if not self._finished:
+            _unlink_incomplete_output(self.filename)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        self.end()
+        if exc_type is not None:
+            self._abort()
+        else:
+            self.end()
 
     def write(self, img: PIL.Image.Image):
         self.collected_frames.append(img.copy())
@@ -594,8 +667,12 @@ def write_animation(file,
     try:
         for frame in frames:
             writer.write(frame if frame.mode == 'RGB' else frame.convert('RGB'))
-    finally:
         writer.end()
+    except Exception:
+        abort = getattr(writer, '_abort', None)
+        if callable(abort):
+            abort()
+        raise
     _rewind(file)
 
 
@@ -743,6 +820,16 @@ class MultiAnimationWriter(AnimationWriter):
                 _rewind(stream)
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type is not None:
+            for writer in self.writers:
+                abort = getattr(writer, '_abort', None)
+                if callable(abort):
+                    abort()
+                else:
+                    writer.__exit__(exc_type, exc_val, exc_tb)
+            self.writers.clear()
+            self.filenames.clear()
+            return
         for writer in self.writers:
             writer.__exit__(exc_type, exc_val, exc_tb)
 

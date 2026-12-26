@@ -2960,7 +2960,7 @@ Help Output
             One or more guidance scale values to try. Guidance scale affects how much your text prompt is
             considered. Low values draw more data from images unrelated to text prompt.
             
-            Omitting this lets the pipeline choose. Qwen-Image 2.1 uses 1. Krea 2 uses 0 when the checkpoint is
+            Omitting this lets the pipeline choose. Qwen-Image uses 4.0. Qwen-Image 2.1 uses 1. Krea 2 uses 0 when the checkpoint is
             distilled and 4.5 otherwise. Kandinsky 5 Image uses 3.5. FLUX.3 uses 1 on the distilled checkpoint
             and 3.5 on the base checkpoint. The distilled checkpoint has no classifier-free guidance, so a
             negative prompt is ignored. Kandinsky 6 video uses 1 when the loaded scheduler is PiflowScheduler
@@ -3506,8 +3506,8 @@ and continuing accepts Microsoft's license. An existing MSVC toolset is left
 as it is.
 
 ``--version`` is a release tag from that page, including the leading ``v``.
-``--branch`` is a branch name. With neither one, ``--silent`` installs the
-``master`` branch. Omit ``--extras`` and the installer chooses extras for the
+``--branch`` is a branch name. With neither one, ``--silent`` installs
+GitHub's latest stable release. Omit ``--extras`` and the installer chooses extras for the
 detected GPU, including ``console_ui_vulkan`` when the downloaded source
 defines that extra.
 
@@ -4608,6 +4608,7 @@ img2img or inpaint do not accept true CFG.
 
     #!/usr/bin/env bash
 
+    # black-forest-labs/FLUX.1-dev is gated.
     dgenerate black-forest-labs/FLUX.1-dev --model-type flux --dtype bfloat16 \
     --prompts "an astronaut riding a horse; saddle" \
     --flux-true-cfg-scales 2.5 \
@@ -6548,7 +6549,7 @@ The edit, layered, Omni, Klein KV, and refiner types in the sections below are t
 
 Most of these models encode the prompt with a chat template. MiniMax-H3-Image tokenizes the prompt verbatim, with no chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
-Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``.
+Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``. ``black-forest-labs/FLUX.1-dev``, ``black-forest-labs/FLUX.1-Fill-dev``, and ``black-forest-labs/FLUX.1-Kontext-dev`` are gated. DeepFloyd IF repositories are gated.
 
 LoRAs use ``--loras`` and fuse the same way as Flux.1, except HunyuanImage 2.1, the HunyuanImage 2.1 refiner, and MiniMax-H3-Image, which have no LoRA loader.
 
@@ -6680,7 +6681,7 @@ FLUX.3
 
 ``--model-type flux3`` is FLUX.3 Image Klein. Distilled ``black-forest-labs/flux-3-image-klein`` uses 16 steps and guidance 1. Base ``black-forest-labs/flux-3-image-klein-base`` uses 50 steps and guidance 3.5. Both repositories, and ``black-forest-labs/flux-3-image-klein-comfy``, are gated.
 
-``--image-seeds`` are reference images, up to 10, with no mask and no strength. One reference keeps its own size unless ``--output-size`` is set. A negative prompt is ignored. Omit ``--scheduler``; the modular pipeline keeps the checkpoint scheduler. ``--dtype bfloat16`` and sequential offload are the usual settings. Output size 1024.
+``--image-seeds`` are reference images, up to 10, with no mask and no strength. One reference keeps its own size unless ``--output-size`` is set. Base FLUX.3 applies a negative prompt. Distilled FLUX.3 ignores a negative prompt. Omit ``--scheduler``; the modular pipeline keeps the checkpoint scheduler. ``--dtype bfloat16`` and sequential offload are the usual settings. Output size 1024.
 
 ``--pipeline-prompt-enhance`` loads the Qwen3.5 upsampler and rewrites the prompt first. Omit it unless a rewrite is wanted.
 
@@ -6941,7 +6942,7 @@ Hunyuan-DiT
 
 ``--model-type hydit`` is Hunyuan-DiT text to image on ``Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers``. Public. This is not HunyuanVideo and not HunyuanImage 2.1.
 
-The examples use 50 steps, guidance 5, ``float16``, and ``--output-size 1024``. Width and height snap to 16. Hunyuan-DiT gets no quantizer and no offload. ``--transformer`` can replace the DiT, including a GGUF file. ControlNet, IP-Adapter, and LoRA are supported.
+The examples use 50 steps, guidance 5, ``float16``, and ``--output-size 1024``. Width and height snap to 16. Offload flags and ``--quantizer`` are accepted. ``--transformer`` can replace the DiT, including a GGUF file. ControlNet, IP-Adapter, and LoRA are supported.
 
 * `Basic text-to-image <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/hydit/basic/config.dgen>`_
 * `GGUF transformer <https://github.com/Teriks/dgenerate/blob/version_6.0.0/examples/hydit/gguf/config.dgen>`_
@@ -7424,6 +7425,7 @@ Flux.1 Cooperative Denoising:
     \set high_noise_fraction 0.80
     
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux {{ optimization }}
     --dtype bfloat16
@@ -7438,6 +7440,7 @@ Flux.1 Cooperative Denoising:
     
     
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux {{ optimization }}
     --dtype bfloat16
@@ -8441,6 +8444,7 @@ CSV from inside of a dgenerate config.
     
     \set sigmas {{ csv(np.linspace(1.0, 1 / inference_steps, inference_steps) * sigma_scale) }}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux {{ optimization }}
     --dtype bfloat16
@@ -8485,6 +8489,7 @@ HunyuanImage.
     # This expression parser uses asteval. Numpy is available as np.
     # Python builtins such as max and min are available too.
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux {{ optimization }}
     --dtype bfloat16
@@ -8930,6 +8935,7 @@ Flux Example:
     #!/usr/bin/env bash
 
     # use Flux with quantized transformer and T5 text encoder (bitsandbytes, 4 bits)
+    # black-forest-labs/FLUX.1-dev is gated.
 
     dgenerate black-forest-labs/FLUX.1-dev \
     --model-type flux \
@@ -9273,6 +9279,7 @@ match. The ``quantizer`` argument is not supported for these files.
     \set clip_l https://huggingface.co/comfyanonymous/flux_text_encoders/blob/main/clip_l.safetensors
     \set t5_xxl https://huggingface.co/comfyanonymous/flux_text_encoders/blob/main/t5xxl_fp8_e4m3fn_scaled.safetensors
     
+    # black-forest-labs/FLUX.1-Kontext-dev is gated.
     black-forest-labs/FLUX.1-Kontext-dev
     --model-type flux-kontext
     --dtype bfloat16
@@ -9308,6 +9315,7 @@ match. The ``quantizer`` argument is not supported for these files.
         \exit
     {% endif %}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux
     --dtype bfloat16
@@ -9811,6 +9819,7 @@ match. The ``quantizer`` argument is not supported for these files.
         \exit
     {% endif %}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux
     --dtype bfloat16
@@ -10028,6 +10037,7 @@ repository on the model line still supplies the VAE and text encoders. Wan
         \set te_quant --quantizer sdnq;type=int4 --quantizer-map text_encoder_2
     {% endif %}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux {{ te_quant }}
     --dtype bfloat16
@@ -10289,6 +10299,7 @@ Mistral, and Gemma. See :ref:`specifying-text-encoders`.
         \exit
     {% endif %}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux
     --dtype bfloat16
@@ -11882,6 +11893,7 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
         \exit
     {% endif %}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux
     --dtype bfloat16
@@ -11915,6 +11927,7 @@ examples use the Q4_K_S GGUF. See :ref:`gguf-checkpoints` and
         \exit
     {% endif %}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux
     --dtype bfloat16
@@ -15607,6 +15620,7 @@ The help output of ``image-process`` is as follows:
     usage: image-process [-h] [-p PROCESSORS [PROCESSORS ...]] [--plugin-modules PATH [PATH ...]]
                          [-o OUTPUT [OUTPUT ...]] [-ff FRAME_FORMAT] [-ox] [-r RESIZE] [-na] [-al ALIGN]
                          [-d DEVICE] [-fs FRAME_NUMBER] [-fe FRAME_NUMBER] [-nf | -naf] [-ofm]
+                         [-atk AUTH_TOKEN]
                          input [input ...]
     
     This command allows you to use dgenerate image processors directly on files of your choosing.
@@ -15680,6 +15694,10 @@ The help output of ``image-process`` is as follows:
             -----------------------------------------------------------------------------
       -ofm, --offline-mode
             Prevent downloads of resources that do not exist on disk already.
+            -----------------------------------------------------------------
+      -atk, --auth-token AUTH_TOKEN
+            Hugging Face token used when image processors download models.
+            Defaults to --auth-token, HF_TOKEN, or a saved Hugging Face login.
             -----------------------------------------------------------------
 
 
@@ -15859,7 +15877,8 @@ The help output of ``auto1111-metadata`` is as follows:
             show this help message and exit
             -------------------------------
       -o, --output OUTPUT
-            Output path for processed image (defaults to overwriting input image).
+            Output path for processed image. PNG and JPEG inputs are overwritten when this is omitted.
+            Other readable inputs, including WebP, are written as a sibling .png file.
             ----------------------------------------------------------------------
       -c, --config CONFIG
             Path to dgenerate config file to extract generation parameters from, this file is produced by
@@ -16202,6 +16221,7 @@ the component has tensors.
 .. code-block:: bash
 
     # Q4_K, Q8_0, and FP8 of the transformer
+    # black-forest-labs/FLUX.1-dev is gated.
     dgenerate --sub-command quantize black-forest-labs/FLUX.1-dev \
         --subfolders transformer --formats q4 q8 fp8 -o quants
 
@@ -21281,6 +21301,7 @@ You can use this to calculate and scale linear Flux sigmas for instance.
     
     \set sigmas {{ csv(np.linspace(1.0, 1 / inference_steps, inference_steps) * sigma_scale) }}
     
+    # black-forest-labs/FLUX.1-dev is gated.
     black-forest-labs/FLUX.1-dev
     --model-type flux {{ optimization }}
     --dtype bfloat16
@@ -22003,6 +22024,7 @@ Example usage:
     dgenerate --set prompt="a red sports car" --setp steps=50 --file config.dgen
 
     # Provide a different model and model type
+    # black-forest-labs/FLUX.1-dev is gated.
     dgenerate --set model="black-forest-labs/FLUX.1-dev" model_type=flux --file config.dgen
 
 The ``--set`` and ``--setp`` meta arguments can only be used from the command line

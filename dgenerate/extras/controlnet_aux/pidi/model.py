@@ -666,7 +666,7 @@ def pidinet():
 
 if __name__ == '__main__':
     model = pidinet()
-    ckp = torch.load('table5_pidinet.pth')['state_dict']
+    ckp = torch.load('table5_pidinet.pth', map_location='cpu')['state_dict']
     model.load_state_dict({k.replace('module.',''):v for k, v in ckp.items()})
     im = cv2.imread('examples/test_my/cat_v4.png')
     im = img2tensor(im).unsqueeze(0)/255.

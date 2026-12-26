@@ -1,3 +1,4 @@
+import io
 import os
 import sys
 import tempfile
@@ -10,6 +11,7 @@ import dgenerate.batchprocess as _batchprocess
 import dgenerate.batchprocess.configrunnerbuiltins as _builtins
 import dgenerate.batchprocess.jinjabalancechecker as _jinjabalancechecker
 import dgenerate.eval as _eval
+import dgenerate.messages as _messages
 import dgenerate.textprocessing as _textprocessing
 from dgenerate.prompt import Prompt
 
@@ -72,6 +74,11 @@ class TestJinjaBalanceChecker(unittest.TestCase):
         self.assertFalse(self._balanced_after('{% set x %}\n'))
         self.assertTrue(self._balanced_after('{% set x %}\n{% endset %}\n'))
         self.assertTrue(self._balanced_after('{% set x = 1 %}\n'))
+        self.assertFalse(self._balanced_after('{% autoescape true %}\n'))
+        self.assertTrue(self._balanced_after(
+            '{% autoescape true %}\n{% endautoescape %}\n'))
+        self.assertFalse(self._balanced_after('{% trans %}\n'))
+        self.assertTrue(self._balanced_after('{% trans %}\nhi\n{% endtrans %}\n'))
 
 
 class TestBatchProcessorLanguage(unittest.TestCase):
@@ -107,11 +114,11 @@ class TestBatchProcessorLanguage(unittest.TestCase):
         self.assertNotIn('\n', processor.template_variables['my_prompt'])
         self.assertNotIn('\\', processor.template_variables['my_prompt'])
 
-    def test_windows_path_trailing_backslash_is_not_continuation(self):
+    def test_windows_directory_uses_forward_slash(self):
         processor, seen = self._processor()
-        processor.run_string('--output-path C:\\Users\\Eric\\out\\\nprint next')
+        processor.run_string('--output-path C:/Users/Eric/out/\nprint next')
         self.assertEqual(len(seen), 2)
-        self.assertEqual(seen[0], ['--output-path', 'C:\\Users\\Eric\\out\\'])
+        self.assertEqual(seen[0], ['--output-path', 'C:/Users/Eric/out/'])
         self.assertEqual(seen[1], ['print', 'next'])
         self.assertEqual(
             _textprocessing.shell_parse('--output-path C:\\Users\\Eric\\out\\ --seeds 1'),
@@ -160,6 +167,89 @@ class TestBatchProcessorLanguage(unittest.TestCase):
         processor, seen = self._processor()
         with self.assertRaises(_batchprocess.BatchProcessError):
             processor.run_string('\\setp x getattr("", "upper")')
+
+    def test_jinja_comments_are_not_tail_comments(self):
+        self.assertEqual(
+            _textprocessing.remove_tail_comments('{# hello #}'),
+            (True, '{# hello #}'))
+        self.assertEqual(
+            _textprocessing.remove_tail_comments('model --prompts hello {# hello #}'),
+            (True, 'model --prompts hello {# hello #}'))
+        self.assertEqual(
+            _textprocessing.remove_tail_comments('foo {# a #} # tail'),
+            (True, 'foo {# a #}'))
+        processor, seen = self._processor()
+        processor.run_string('{# hello #}\nmodel --prompts hi\n')
+        self.assertEqual(seen, [['model', '--prompts', 'hi']])
+        processor, seen = self._processor()
+        processor.run_string('model --prompts hi {# hello #}\n')
+        self.assertEqual(seen, [['model', '--prompts', 'hi']])
+
+    def test_multiline_quoted_string_then_flags(self):
+        processor, seen = self._processor()
+        processor.run_string(
+            'some-model --prompts "hello\n'
+            'world"\n'
+            '--seeds 1\n'
+            '--output-path out\n')
+        self.assertEqual(
+            seen,
+            [['some-model', '--prompts', 'hello\nworld', '--seeds', '1',
+              '--output-path', 'out']])
+
+    def test_trailing_backslash_continues_the_next_line(self):
+        processor, seen = self._processor()
+        processor.run_string('--output-path out\\\nprint next')
+        self.assertEqual(seen, [['--output-path', 'outprint', 'next']])
+
+        processor, seen = self._processor()
+        processor.run_string('--output-path out/\nprint next')
+        self.assertEqual(seen, [['--output-path', 'out/'], ['print', 'next']])
+
+    def test_trailing_empty_quoted_argument_is_kept(self):
+        self.assertEqual(_textprocessing.shell_parse("--foo ''"), ['--foo', ''])
+        self.assertEqual(_textprocessing.shell_parse('--foo ""'), ['--foo', ''])
+        self.assertEqual(
+            _textprocessing.shell_parse("--foo '' ''"),
+            ['--foo', '', ''])
+
+    def test_missing_name_fails_for_length_or_and_iteration(self):
+        processor, seen = self._processor()
+        with self.assertRaises(_batchprocess.BatchProcessError):
+            processor.run_string('{{ missing|length }}')
+        with self.assertRaises(_batchprocess.BatchProcessError):
+            processor.run_string('{% if missing or true %}ok{% endif %}')
+        with self.assertRaises(_batchprocess.BatchProcessError):
+            processor.run_string('{% for x in missing %}{{ x }}{% endfor %}')
+        processor.run_string('{% if missing %}no{% else %}yes{% endif %}')
+        self.assertEqual(seen[-1], ['yes'])
+
+    def test_trailing_backslash_token_still_processes_escapes(self):
+        self.assertEqual(
+            _textprocessing.shell_parse('foo\\\\bar\\'),
+            ['foo\\bar\\'])
+        self.assertEqual(
+            _textprocessing.shell_parse('--output-path C:\\Users\\Eric\\out\\ --seeds 1'),
+            ['--output-path', 'C:\\Users\\Eric\\out\\', '--seeds', '1'])
+
+    def test_print_and_echo_redact_secrets(self):
+        previous = os.environ.get('HF_TOKEN')
+        os.environ['HF_TOKEN'] = 'logged_hf_token_value'
+        buffer = io.StringIO()
+        previous_file = _messages.get_message_file()
+        try:
+            _messages.set_message_file(buffer)
+            processor, seen = self._processor()
+            processor.run_string(
+                '\\print logged_hf_token_value\n'
+                '\\echo logged_hf_token_value\n')
+            self.assertEqual(buffer.getvalue(), '***\n***\n')
+        finally:
+            _messages.set_message_file(previous_file)
+            if previous is None:
+                os.environ.pop('HF_TOKEN', None)
+            else:
+                os.environ['HF_TOKEN'] = previous
 
 
 class TestConfigRunnerDirectives(unittest.TestCase):
@@ -218,6 +308,27 @@ class TestConfigRunnerDirectives(unittest.TestCase):
         runner = self._runner()
         with self.assertRaises(_batchprocess.BatchProcessError):
             runner.run_string('\\prompt_upscale --setp injected_args --prompts hello')
+
+    def test_prompt_upscale_setp_does_not_publish_on_failure(self):
+        runner = self._runner()
+
+        class _FailingUpscale:
+            def __init__(self, output_list):
+                self.output_list = output_list
+
+            def __call__(self):
+                self.output_list.append('should-not-publish')
+                return 1
+
+        def _load(name, **kwargs):
+            return _FailingUpscale(kwargs.get('output_list', []))
+
+        with mock.patch(
+                'dgenerate.batchprocess.prompt_upscale_directive._subcommandloader.SubCommandLoader.load',
+                side_effect=_load):
+            with self.assertRaises(_batchprocess.BatchProcessError):
+                runner.run_string('\\prompt_upscale --setp upscaled --prompts hello')
+        self.assertNotIn('upscaled', runner.template_variables)
 
 
 if __name__ == '__main__':

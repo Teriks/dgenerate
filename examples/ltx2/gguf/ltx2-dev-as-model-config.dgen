@@ -6,13 +6,6 @@
 # because it has no keyframes_abs_pos_embedding and no prompt_adaln_single.
 # ltx2-dev-config.dgen passes the same file to --transformer.
 
-\set token %HF_TOKEN%
-
-{% if not token.strip() and not '--auth-token' in injected_args %}
-    \print Set HF_TOKEN environmental variable or --auth-token to run this example!
-    \exit
-{% endif %}
-
 https://huggingface.co/Kijai/LTXV2_comfy/blob/main/diffusion_models/ltx-2-19b-dev_Q4_K_M.gguf
 --model-type ltx2
 --dtype bfloat16

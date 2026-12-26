@@ -1573,9 +1573,10 @@ class Transpiler:
         try:
             body_start = len(self.lines)
             pieces = list(_nodes(ctx.piece()))
+            statements = [element.stmt() for element in _nodes(ctx.element()) if element.stmt() is not None]
+            self._emit_first_render_probes(statements, pieces)
             if pieces:
                 self._emit_pieces(pieces)
-            statements = [element.stmt() for element in _nodes(ctx.element()) if element.stmt() is not None]
             for statement in statements:
                 self.visit_stmt(statement)
             if otherwise is not None:
@@ -1600,6 +1601,40 @@ class Transpiler:
             for name in fresh:
                 self.bound_names.discard(name)
             self.loop_depth -= 1
+
+    def _emit_first_render_probes(self, statements, pieces=None):
+        """Evaluate first-render output before any directive in this block runs.
+
+        The interpreter renders a ``{% for %}`` or ``{% if %}`` body first, then
+        executes the rendered lines. A missing name in ``{{ token }}`` fails
+        there, even when an earlier ``\\set`` would have defined it.
+        """
+        if pieces:
+            self._probe_parts(self._parts_from_pieces(pieces))
+        for statement in statements:
+            piece_list = self._pieces(statement)
+            if len(piece_list) == 1 and self._rule(piece_list[0]) in {
+                    'jinjaFor', 'jinjaIf', 'jinjaSet', 'jinjaFilter', 'jinjaWith'}:
+                continue
+            self._probe_parts([part for part in self._parts(statement) if part[0] != 'comment'])
+
+    def _parts_from_pieces(self, pieces):
+        parts = []
+        for piece in pieces:
+            parts.extend(self._piece_parts(piece))
+        return [part for part in parts if part[0] != 'comment']
+
+    def _probe_parts(self, parts):
+        if not parts:
+            return
+        previous = self.expand_delayed
+        self.expand_delayed = False
+        try:
+            expr = self._string_expr(parts)
+        finally:
+            self.expand_delayed = previous
+        if expr and _constant_string(expr) is None:
+            self.emit(expr)
 
     def _emit_pieces(self, pieces):
         parts = []
@@ -1651,6 +1686,7 @@ class Transpiler:
     def _visit_body(self, elements, until=None):
         body_start = len(self.lines)
         statements = [element.stmt() for element in _nodes(elements) if element.stmt() is not None]
+        self._emit_first_render_probes(statements)
         for statement in statements:
             self.visit_stmt(statement)
         if until is not None:
@@ -2052,14 +2088,14 @@ class Transpiler:
         if op.IS() is not None:
             name = op.ID().getText() if op.ID() is not None else ''
             negated = op.NOT() is not None
-            check = self._jinja_test(text, name)
+            check = self._jinja_test(text, name, rhs)
             return f'(not {check})' if negated else check
         rendered = self._cmp(op)
         if rhs is None:
             return text
         return f'({text} {rendered} {rhs})'
 
-    def _jinja_test(self, text, name):
+    def _jinja_test(self, text, name, rhs=None):
         """Python for one Jinja ``is`` test, including tests with no right-hand value."""
         if name == 'defined':
             return f'script.defined({text})'
@@ -2072,7 +2108,9 @@ class Transpiler:
         if name == 'false':
             return f'({text} is False)'
         self.needs_runtime = True
-        return f'script.test({name!r}, {text})'
+        if rhs is None:
+            return f'script.test({name!r}, {text})'
+        return f'script.test({name!r}, {text}, {rhs})'
 
     def _cmp(self, ctx):
         if ctx.NOT() is not None and ctx.IN() is not None:

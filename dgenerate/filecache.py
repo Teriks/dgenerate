@@ -22,10 +22,12 @@
 import datetime
 import functools
 import hashlib
+import ipaddress
 import json
 import os
 import pathlib
 import re
+import socket
 import sqlite3
 import threading
 import time
@@ -102,6 +104,19 @@ _RETRYABLE_DOWNLOAD_ERRORS = (
     requests.Timeout,
     requests.exceptions.ChunkedEncodingError,
 )
+_REDIRECT_STATUS = frozenset({301, 302, 303, 307, 308})
+_MAX_DOWNLOAD_REDIRECTS = 10
+_HTML_MIMETYPES = frozenset({
+    'text/html',
+    'application/xhtml+xml',
+    'application/xhtml',
+})
+_METADATA_ADDRESSES = frozenset({
+    ipaddress.ip_address('169.254.169.254'),
+    ipaddress.ip_address('169.254.170.2'),
+    ipaddress.ip_address('100.100.100.200'),
+    ipaddress.ip_address('fd00:ec2::254'),
+})
 
 
 def _download_host(url: str) -> str:
@@ -179,25 +194,163 @@ def _headers_have_authorization(headers) -> bool:
     return any(str(key).lower() == 'authorization' for key in (headers or {}))
 
 
-def _http_get(url, headers=None, **kwargs):
+def _normalized_ip(address: str):
+    ip = ipaddress.ip_address(address)
+    if ip.version == 6 and ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
+    return ip
+
+
+def _is_blocked_download_ip(address: str) -> bool:
+    """Loopback, link-local, RFC1918, unique-local, and metadata addresses."""
+    try:
+        ip = _normalized_ip(address)
+    except ValueError:
+        return False
+    if ip in _METADATA_ADDRESSES:
+        return True
+    return bool(
+        ip.is_loopback
+        or ip.is_link_local
+        or ip.is_private
+        or ip.is_multicast
+        or ip.is_unspecified
+        or ip.is_reserved
+    )
+
+
+def _ensure_public_download_url(url: str) -> None:
+    """
+    Reject user-supplied download URLs that target a private network.
+
+    Hostnames that do not resolve are left for the HTTP client to fail.
+    """
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in {'http', 'https'}:
+        raise requests.RequestException(
+            f'Download URL "{_url_for_warning(url)}" is not HTTP or HTTPS.')
+    host = parsed.hostname
+    if not host:
+        raise requests.RequestException(
+            f'Download URL "{_url_for_warning(url)}" has no host.')
+    lowered = host.lower().rstrip('.')
+    if lowered == 'localhost' or lowered.endswith('.localhost'):
+        raise requests.RequestException(
+            f'Download URL "{_url_for_warning(url)}" targets a private network.')
+    try:
+        literal = _normalized_ip(host)
+    except ValueError:
+        literal = None
+    if literal is not None:
+        if _is_blocked_download_ip(str(literal)):
+            raise requests.RequestException(
+                f'Download URL "{_url_for_warning(url)}" targets a private network.')
+        return
+    try:
+        results = socket.getaddrinfo(host, parsed.port or 0, type=socket.SOCK_STREAM)
+    except OSError:
+        return
+    for result in results:
+        address = result[4][0]
+        if _is_blocked_download_ip(address):
+            raise requests.RequestException(
+                f'Download URL "{_url_for_warning(url)}" targets a private network.')
+
+
+def _headers_for_redirect(headers, source_url: str, target_url: str) -> dict:
+    redirected = dict(headers or {})
+    source_host = urllib.parse.urlparse(source_url).hostname
+    target_host = urllib.parse.urlparse(target_url).hostname
+    if _hf_related_host(source_host) and _hf_related_host(target_host):
+        return redirected
+    return {
+        key: value
+        for key, value in redirected.items()
+        if str(key).lower() != 'authorization'
+    }
+
+
+def _close_response(response) -> None:
+    close = getattr(response, 'close', None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
+def _dispatch_http(method: str, url, headers=None, **kwargs):
     if _headers_have_authorization(headers):
-        return _download_session().get(url, headers=headers, **kwargs)
-    return requests.get(url, headers=headers, **kwargs)
+        sender = getattr(_download_session(), method)
+    else:
+        sender = getattr(requests, method)
+    return sender(url, headers=headers, **kwargs)
+
+
+def _http_request(method: str, url, headers=None, **kwargs):
+    allow_redirects = kwargs.pop('allow_redirects', True)
+    current = url
+    current_headers = dict(headers or {})
+    _ensure_public_download_url(current)
+    for _ in range(_MAX_DOWNLOAD_REDIRECTS + 1):
+        _ensure_public_download_url(current)
+        response = _dispatch_http(
+            method, current, headers=current_headers, allow_redirects=False, **kwargs)
+        status = getattr(response, 'status_code', 0)
+        if not allow_redirects or status not in _REDIRECT_STATUS:
+            final_url = getattr(response, 'url', None) or current
+            if isinstance(final_url, str):
+                _ensure_public_download_url(final_url)
+            return response
+        location = None
+        response_headers = getattr(response, 'headers', None) or {}
+        location = response_headers.get('Location') or response_headers.get('location')
+        _close_response(response)
+        if not location:
+            return response
+        target = urllib.parse.urljoin(current, location)
+        current_headers = _headers_for_redirect(current_headers, current, target)
+        current = target
+        if status == 303:
+            method = 'get'
+    raise requests.TooManyRedirects(
+        f'Download URL "{_url_for_warning(url)}" exceeded {_MAX_DOWNLOAD_REDIRECTS} redirects.')
+
+
+def _http_get(url, headers=None, **kwargs):
+    return _http_request('get', url, headers=headers, **kwargs)
 
 
 def _http_head(url, headers=None, **kwargs):
-    if _headers_have_authorization(headers):
-        return _download_session().head(url, headers=headers, **kwargs)
-    return requests.head(url, headers=headers, **kwargs)
+    return _http_request('head', url, headers=headers, **kwargs)
 
 
 def _content_length_from_head(url, headers, timeout) -> int:
     try:
         head = _http_head(
             url, headers=dict(headers or {}), timeout=timeout, allow_redirects=True)
+        status = getattr(head, 'status_code', 0)
+        if status < 200 or status >= 300:
+            return 0
         return _header_int(head.headers.get('Content-Length'))
     except requests.RequestException:
         return 0
+
+
+def _response_is_chunked(response) -> bool:
+    encoding = response.headers.get('Transfer-Encoding') or response.headers.get('transfer-encoding')
+    if not encoding:
+        return False
+    return 'chunked' in str(encoding).lower()
+
+
+def _file_looks_like_html(path: str) -> bool:
+    try:
+        with open(path, 'rb') as handle:
+            prefix = handle.read(256).lstrip().lower()
+    except OSError:
+        return False
+    return prefix.startswith(b'<!doctype html') or prefix.startswith(b'<html')
 
 
 def _url_for_warning(url: str) -> str:
@@ -454,6 +607,7 @@ def download_url_to_file(
                     verify_length = (
                         not content_encoding or content_encoding.lower() == 'identity')
                     expected = total if verify_length else 0
+                    chunked = _response_is_chunked(response)
                     chunk_size = _download_chunk_size(total)
 
                     if tqdm_pbar is not None and progress is None:
@@ -489,6 +643,9 @@ def download_url_to_file(
                                 f'Download from {host} ended early '
                                 f'({_format_byte_size(downloaded)} of '
                                 f'{_format_byte_size(verified)}).')
+                        if not verified and not chunked:
+                            raise requests.ConnectionError(
+                                f'Download from {host} finished without a usable length.')
                     return path
             except _RETRYABLE_DOWNLOAD_ERRORS as exc:
                 if path and os.path.isfile(path) and resume:
@@ -535,7 +692,7 @@ class KeyValueStore:
         self.db_path = db_path
         self.connection = None
         self.cursor = None
-        self.file_lock = filelock.FileLock(db_path + ".lock")
+        self.file_lock = filelock.FileLock(db_path + ".lock", preserve_lock_file=True)
         self._lock_counter = 0
         self._thread_lock = threading.RLock()
 
@@ -1403,10 +1560,55 @@ class WebFileCache(FileCache):
         if isinstance(key, str) and (key.startswith('http://') or key.startswith('https://')):
             stripped = cache_url_key(key)
             found = super().get(stripped)
-            if found is not None or stripped == key:
+            if found is not None:
+                if stripped != key:
+                    self._drop_tokenized_key(key, keep=stripped)
                 return found
-            return super().get(key)
+            if stripped != key:
+                legacy = super().get(key)
+                if legacy is not None:
+                    return self._migrate_tokenized_entry(key, stripped, legacy)
+            return None
         return super().get(key)
+
+    def _drop_tokenized_key(self, tokenized: str, keep: str) -> None:
+        if tokenized == keep:
+            return
+        with self.kv_store as kv:
+            if tokenized not in kv:
+                return
+            try:
+                legacy = CachedFile(json.loads(kv[tokenized]))
+            except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+                del kv[tokenized]
+                return
+            kept = None
+            if keep in kv:
+                try:
+                    kept = CachedFile(json.loads(kv[keep]))
+                except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+                    kept = None
+            del kv[tokenized]
+            if kept is None or os.path.normcase(os.path.abspath(legacy.path)) != os.path.normcase(
+                    os.path.abspath(kept.path)):
+                try:
+                    os.unlink(legacy.path)
+                except OSError:
+                    pass
+
+    def _migrate_tokenized_entry(self, tokenized: str, stripped: str, legacy: CachedFile) -> CachedFile:
+        with self.kv_store as kv:
+            raw = kv.get(tokenized)
+            if raw is None:
+                return legacy
+            if stripped not in kv:
+                kv.cursor.execute(
+                    "UPDATE store SET key=? WHERE key=?",
+                    (stripped, tokenized))
+            else:
+                del kv[tokenized]
+        migrated = super().get(stripped)
+        return migrated if migrated is not None else legacy
 
     def add(self, key, file_data, metadata=None, ext=None):
         if isinstance(key, str) and (key.startswith('http://') or key.startswith('https://')):
@@ -1567,8 +1769,13 @@ class WebFileCache(FileCache):
             except OSError:
                 pass
 
+        stored = dict(metadata or {})
+        try:
+            stored['size'] = os.path.getsize(file_path)
+        except OSError:
+            pass
         with self.kv_store as kv:
-            entry_data = {'path': file_path, 'metadata': metadata}
+            entry_data = {'path': file_path, 'metadata': stored}
             kv[key] = json.dumps(entry_data)
         return CachedFile(entry_data)
 
@@ -1591,17 +1798,19 @@ class WebFileCache(FileCache):
         match no rule are left in place.
         """
         expired = []
+        now = datetime.datetime.now()
         if self.expiry.is_uniform:
             try:
-                cutoff = datetime.datetime.now() - self.expiry.uniform_delta
+                cutoff = now - self.expiry.uniform_delta
             except OverflowError:
                 cutoff = datetime.datetime.min
             with self.kv_store as kv:
                 kv.cursor.execute(
-                    "SELECT key, value FROM store WHERE creation_date < ?", (cutoff,))
+                    "SELECT key, value, creation_date FROM store WHERE creation_date < ?",
+                    (cutoff,))
                 expired = kv.cursor.fetchall()
         else:
-            where_sql, params = self.expiry._expired_where(datetime.datetime.now())
+            where_sql, params = self.expiry._expired_where(now)
             extension_sql = _cache_value_extension_sql()
             select_sql = f"""
                 WITH keyed AS (
@@ -1617,26 +1826,59 @@ class WebFileCache(FileCache):
                         {extension_sql} AS ext
                     FROM store
                 )
-                SELECT key, value FROM keyed WHERE {where_sql}
+                SELECT key, value, creation_date FROM keyed WHERE {where_sql}
             """
             with self.kv_store as kv:
                 kv.cursor.execute(select_sql, params)
                 expired = kv.cursor.fetchall()
-        removed = []
-        for key, value in expired:
+        for key, value, created in expired:
+            self._expire_cached_row(key, value, created)
+        self._clear_old_partials()
+
+    def _row_is_expired(self, value, created, url: str | None = None) -> bool:
+        try:
+            entry = json.loads(value)
+            path = entry['path']
+            metadata = entry.get('metadata')
+        except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+            return False
+        if not isinstance(metadata, dict):
+            metadata = None
+        delta = self.expiry.delta_for(path, metadata, url=url)
+        if delta is None:
+            return False
+        try:
+            cutoff = datetime.datetime.now() - delta
+        except OverflowError:
+            return False
+        parsed = _stored_datetime(created)
+        return parsed is not None and parsed < cutoff
+
+    def _expire_cached_row(self, key, expected_value, expected_created) -> None:
+        """Delete one expired row only if another process has not refreshed it."""
+        with self.kv_store as kv:
+            kv.cursor.execute(
+                "SELECT value, creation_date FROM store WHERE key=?", (key,))
+            row = kv.cursor.fetchone()
+            if row is None:
+                return
+            value, created = row
+            if value != expected_value or str(created) != str(expected_created):
+                return
             try:
                 path = CachedFile(json.loads(value)).path
             except (TypeError, ValueError, KeyError, json.JSONDecodeError):
-                removed.append(key)
-                continue
-            if self._unlink_expired(path):
-                removed.append(key)
-        if removed:
-            with self.kv_store as kv:
-                kv.cursor.executemany(
-                    "DELETE FROM store WHERE key=?",
-                    [(key,) for key in removed])
-        self._clear_old_partials()
+                kv.cursor.execute(
+                    "DELETE FROM store WHERE key=? AND value=?",
+                    (key, value))
+                return
+            if not self._row_is_expired(value, created, url=key):
+                return
+            if not self._unlink_expired(path):
+                return
+            kv.cursor.execute(
+                "DELETE FROM store WHERE key=? AND value=? AND creation_date=?",
+                (key, value, created))
 
     def request_mimetype(self, url, local_files_only: bool = False,
                          extra_headers: dict | None = None) -> str:
@@ -1662,7 +1904,7 @@ class WebFileCache(FileCache):
         if self._local_files_only or local_files_only:
             raise WebFileCacheOfflineModeException(
                 f'Web cache is in offline mode, and the '
-                f'file for "{url}" was not found in the local cache.'
+                f'file for "{_url_for_warning(url)}" was not found in the local cache.'
             )
 
         headers = {'User-Agent': user_agent()}
@@ -1730,8 +1972,8 @@ class WebFileCache(FileCache):
         cache_key = cache_url_key(url)
 
         if not overwrite:
-            cached_file = self.get(cache_key)
-            if cached_file is not None and os.path.exists(cached_file.path):
+            cached_file = self.get(url)
+            if self._cached_file_ready(url, cached_file, is_offline, extra_headers):
                 # The lookup above locks the cache. The name request is a
                 # network call and must not hold that lock.
                 self._backfill_filename(
@@ -1744,15 +1986,15 @@ class WebFileCache(FileCache):
         if is_offline:
             raise WebFileCacheOfflineModeException(
                 f'Web cache is in offline mode, and the '
-                f'file for "{url}" was not found in the local cache.'
+                f'file for "{_url_for_warning(url)}" was not found in the local cache.'
             )
 
         partial_path = self._partial_download_path(cache_key)
         lock_path = partial_path + '.lock'
         with self._url_lock(cache_key), filelock.FileLock(lock_path, preserve_lock_file=True):
             if not overwrite:
-                cached_file = self.get(cache_key)
-                if cached_file is not None and os.path.exists(cached_file.path):
+                cached_file = self.get(url)
+                if self._cached_file_ready(url, cached_file, is_offline, extra_headers):
                     self._backfill_filename(
                         url, cached_file,
                         local_files_only=is_offline,
@@ -1763,6 +2005,12 @@ class WebFileCache(FileCache):
 
             def on_response(response):
                 mime_type = _normalize_mimetype(response.headers.get('content-type'))
+
+                if is_model_download_url(cache_key) and (
+                        mime_type == 'unknown' or mime_type in _HTML_MIMETYPES):
+                    raise unknown_mimetype_exception(
+                        f'Unknown mimetype "{mime_type}" from URL "{_url_for_warning(url)}". '
+                        f'Expected: {mime_acceptable_desc or "a model file"}')
 
                 if not _mimetype_is_supported(mime_type):
                     raise unknown_mimetype_exception(
@@ -1793,8 +2041,19 @@ class WebFileCache(FileCache):
                 last_modified = response.headers.get('Last-Modified')
                 if etag:
                     partial_state['etag'] = etag
+                    state['metadata']['etag'] = etag
                 if last_modified:
                     partial_state['last_modified'] = last_modified
+                    state['metadata']['last-modified'] = last_modified
+                length = _header_int(response.headers.get('Content-Length'))
+                if response.status_code == 206:
+                    _start, ranged_total = _parse_content_range(
+                        response.headers.get('Content-Range'))
+                    if ranged_total:
+                        length = ranged_total
+                if length:
+                    state['metadata']['size'] = length
+                    partial_state['size'] = length
                 self._write_partial_state(partial_path, partial_state)
 
             if tqdm_pbar is not None:
@@ -1818,11 +2077,81 @@ class WebFileCache(FileCache):
                 saved = self._read_partial_state(partial_path)
                 state['metadata'] = saved.get('metadata') or {'mime-type': 'unknown'}
                 state['ext'] = saved.get('ext')
+                if saved.get('etag') and 'etag' not in state['metadata']:
+                    state['metadata']['etag'] = saved['etag']
+                if saved.get('last_modified') and 'last-modified' not in state['metadata']:
+                    state['metadata']['last-modified'] = saved['last_modified']
             if not state.get('ext') and is_model_download_url(cache_key):
                 state['metadata']['model'] = True
 
+            if is_model_download_url(cache_key) and _file_looks_like_html(partial_path):
+                try:
+                    os.remove(partial_path)
+                except OSError:
+                    pass
+                raise unknown_mimetype_exception(
+                    f'HTML response from URL "{_url_for_warning(url)}". '
+                    f'Expected: {mime_acceptable_desc or "a model file"}')
+
             return self._store_downloaded_file(
                 cache_key, partial_path, state['metadata'], state.get('ext'))
+
+    def _cached_size_matches(self, cached_file: CachedFile) -> bool:
+        metadata = cached_file.metadata or {}
+        stored = metadata.get('size')
+        if stored is None or stored == '':
+            return True
+        try:
+            expected = int(stored)
+        except (TypeError, ValueError):
+            return True
+        try:
+            return os.path.getsize(cached_file.path) == expected
+        except OSError:
+            return False
+
+    def _cached_etag_current(self, url: str, cached_file: CachedFile,
+                             extra_headers: dict | None) -> bool:
+        etag = (cached_file.metadata or {}).get('etag')
+        if not etag:
+            return True
+        headers = {'User-Agent': user_agent(), 'If-None-Match': etag}
+        if extra_headers:
+            headers.update(extra_headers)
+        try:
+            head = _http_head(
+                url, headers=headers, timeout=_DOWNLOAD_TIMEOUT, allow_redirects=True)
+        except requests.RequestException:
+            return True
+        status = getattr(head, 'status_code', 0)
+        if status == 304:
+            return True
+        if status < 200 or status >= 300:
+            return True
+        remote = None
+        if getattr(head, 'headers', None) is not None:
+            remote = head.headers.get('ETag') or head.headers.get('Etag')
+        if remote and remote != etag:
+            return False
+        length = _header_int(
+            head.headers.get('Content-Length') if getattr(head, 'headers', None) else None)
+        if length:
+            try:
+                if os.path.getsize(cached_file.path) != length:
+                    return False
+            except OSError:
+                return False
+        return True
+
+    def _cached_file_ready(self, url: str, cached_file: CachedFile | None,
+                           is_offline: bool, extra_headers: dict | None) -> bool:
+        if cached_file is None or not os.path.exists(cached_file.path):
+            return False
+        if not self._cached_size_matches(cached_file):
+            return False
+        if is_offline:
+            return True
+        return self._cached_etag_current(url, cached_file, extra_headers)
 
     def _remember_filename(self, url: str, cached_file: CachedFile, filename: str) -> None:
         metadata = dict(cached_file.metadata or {})

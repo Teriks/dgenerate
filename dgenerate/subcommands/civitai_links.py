@@ -67,9 +67,6 @@ class CivitAILinksSubCommand(_subcommand.SubCommand):
             index = parts.index('models')
             if index + 1 < len(parts) and parts[index + 1].isdigit():
                 return parts[index + 1]
-        for part in parts:
-            if part.isdigit():
-                return part
         return None
 
     @staticmethod

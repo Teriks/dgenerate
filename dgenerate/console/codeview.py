@@ -657,6 +657,8 @@ class DgenerateCodeView(ttk.Frame):
         else:
             self._highlighting = True
             if isinstance(color_theme, str):
+                if color_theme not in DgenerateCodeView.THEMES:
+                    color_theme = 'dgenerate'
                 color_theme = DgenerateCodeView.THEMES[color_theme]
 
             self._syntax_highlighter.set_theme(color_theme)

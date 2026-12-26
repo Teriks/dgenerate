@@ -127,6 +127,11 @@ class TestBatchprocessDirectives(unittest.TestCase):
         self.assertEqual(_builtins.quote(['a b', "c'd"], quotes=False), r"a b c\'d")
         self.assertEqual(_builtins.quote(['a"b'], double=True, quotes=False), r'a\"b')
 
+    def test_csv_quotes_fields_with_commas_and_quotes(self):
+        self.assertEqual(_builtins.csv(['a,b', 'c']), '"a,b",c')
+        self.assertEqual(_builtins.csv(['a"b', 'c']), '"a""b",c')
+        self.assertEqual(_builtins.csv([1.0, 0.5, 0.25]), '1.0,0.5,0.25')
+
     def test_have_feature_flash_attn_uses_underscore_import_name(self):
         seen = []
 

@@ -457,6 +457,7 @@ the component has tensors.
 .. code-block:: bash
 
     # Q4_K, Q8_0, and FP8 of the transformer
+    # black-forest-labs/FLUX.1-dev is gated.
     dgenerate --sub-command quantize black-forest-labs/FLUX.1-dev \
         --subfolders transformer --formats q4 q8 fp8 -o quants
 

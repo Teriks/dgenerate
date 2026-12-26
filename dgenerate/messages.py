@@ -289,8 +289,7 @@ def log(*args: typing.Any, level=INFO, underline=False, underline_char='=',
         :py:attr:`.INFO`, :py:attr:`.WARNING`, :py:attr:`.ERROR`, :py:attr:`.DEBUG`
     :param underline: Underline this message?
     :param underline_char: Underline character
-    :param censor_secrets_output: Redact API tokens in the message? Config
-        ``\\print`` and ``\\echo`` pass ``False`` so deliberate user output is unchanged.
+    :param censor_secrets_output: Redact API tokens in the message?
     """
     global _MESSAGE_FILE, _ERROR_FILE
 

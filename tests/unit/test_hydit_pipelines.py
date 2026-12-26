@@ -496,6 +496,22 @@ class TestHyditSingleFileCompat(unittest.TestCase):
         expected = reference.state_dict().keys()
         self.assertEqual(set(converted.keys()), set(expected))
 
+    def test_scheduler_help_with_seeds_keeps_hydit_pipeline(self):
+        import dgenerate.pipelinewrapper.pipelines as _pipelines
+
+        self.assertIs(
+            _pipelines.get_pipeline_class(
+                _enums.ModelType.HYDIT,
+                _enums.PipelineType.IMG2IMG,
+                help_mode=True),
+            HunyuanDiTPipeline)
+        self.assertIs(
+            _pipelines.get_pipeline_class(
+                _enums.ModelType.HYDIT,
+                _enums.PipelineType.INPAINT,
+                help_mode=True),
+            HunyuanDiTPipeline)
+
 
 if __name__ == '__main__':
     unittest.main()

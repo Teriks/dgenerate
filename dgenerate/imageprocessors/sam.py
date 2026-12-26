@@ -151,7 +151,11 @@ class SegmentAnythingProcessor(_imageprocessor.ImageProcessor):
 
         input_image = _cna_util.HWC3(input_image)
 
-        detected_map = _cna_util.HWC3(self._sam.show_anns(self._sam.mask_generator.generate(input_image)))
+        annotated = self._sam.show_anns(self._sam.mask_generator.generate(input_image))
+        if annotated is None:
+            # show_anns([]) returns None when the detector finds nothing.
+            annotated = numpy.zeros((*input_image.shape[:2], 3), dtype=numpy.uint8)
+        detected_map = _cna_util.HWC3(annotated)
 
         detected_map = _image.cv2_resize_image(detected_map, original_size)
 

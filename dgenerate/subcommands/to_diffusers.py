@@ -18,6 +18,8 @@
 # LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+import os
+
 import dgenerate
 import dgenerate.arguments as _arguments
 import dgenerate.subcommands.subcommand as _subcommand
@@ -116,6 +118,20 @@ class ToDiffusersSubCommand(_subcommand.SubCommand):
         if len(args.dtypes) > 2:
             raise self.argument_error(
                 'Too many --dtypes values specified, you may only specify up to 2.')
+
+        model_path = args.model_path
+        lowered = model_path.lower()
+        is_url = lowered.startswith(('http://', 'https://'))
+        suffix = os.path.splitext(model_path)[1].lower()
+        looks_like_local = (
+            os.path.isabs(model_path)
+            or model_path.startswith(('.', '~'))
+            or '\\' in model_path
+            or suffix in {'.pt', '.pth', '.bin', '.ckpt', '.safetensors', '.gguf'}
+        )
+        if not is_url and looks_like_local and not os.path.exists(model_path):
+            raise self.argument_error(
+                f'Model file does not exist: {model_path}')
 
         for dtype in args.dtypes:
             dtype = _pipelinewrapper.get_data_type_enum(dtype) if dtype else None

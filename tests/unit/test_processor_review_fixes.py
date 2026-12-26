@@ -1,3 +1,4 @@
+import contextlib
 import inspect
 import io
 import os
@@ -101,33 +102,68 @@ class TestProcessorDeviceAndCache(unittest.TestCase):
             processor.to('cpu')
             self.assertEqual(cache.size, after_gpu + 100)
 
-    def test_image_chain_uses_child_device(self):
+    def _non_cpu_device(self):
+        if torch.cuda.is_available():
+            return 'cuda'
+        # Keep a non-cpu child even without a GPU so a chain hard-coded to
+        # cpu cannot satisfy the assertion.
+        return 'cuda'
+
+    def _image_child_on_device(self, device):
+        if torch.cuda.is_available() or device == 'cpu':
+            return _CpuImageProcessor(loaded_by_name='review-cpu', device=device)
         child = _CpuImageProcessor(loaded_by_name='review-cpu', device='cpu')
-        chain = ImageProcessorChain([child])
+        child._ImageProcessor__device = device
+        return child
+
+    def _allow_non_cpu_without_cuda(self):
+        if torch.cuda.is_available():
+            return contextlib.nullcontext()
+        return patch('dgenerate.torchutil.is_valid_device_string', return_value=True)
+
+    def test_image_chain_uses_child_device(self):
+        device = self._non_cpu_device()
+        child = self._image_child_on_device(device)
+        with self._allow_non_cpu_without_cuda():
+            chain = ImageProcessorChain([child])
         self.assertEqual(chain.device, child.device)
+        self.assertEqual(torch.device(chain.device).type, torch.device(device).type)
+        self.assertNotEqual(torch.device(chain.device).type, 'cpu')
         moved = []
         original_to = child.to
 
-        def tracking_to(device):
-            moved.append(str(device))
-            return original_to(device)
+        def tracking_to(target):
+            moved.append(str(target))
+            return original_to(target)
 
         child.to = tracking_to
         chain.process(PIL.Image.new('RGB', (8, 8)))
         self.assertTrue(moved)
-        self.assertTrue(all(torch.device(item).type == 'cpu' for item in moved))
+        self.assertTrue(all(torch.device(item).type == torch.device(device).type for item in moved))
+        self.assertFalse(all(torch.device(item).type == 'cpu' for item in moved))
         chain.to('cpu')
-        self.assertEqual(moved[-1], 'cpu')
+        self.assertEqual(torch.device(moved[-1]).type, 'cpu')
 
     def test_latents_chain_uses_child_device(self):
-        child = LatentsProcessorLoader().load('scale;factor=1', model_type=ModelType.SD, device='cpu')
-        chain = LatentsProcessorChain([child])
-        self.assertEqual(chain.device, 'cpu')
+        device = self._non_cpu_device()
+        if torch.cuda.is_available():
+            child = LatentsProcessorLoader().load(
+                'scale;factor=1', model_type=ModelType.SD, device=device)
+        else:
+            child = LatentsProcessorLoader().load(
+                'scale;factor=1', model_type=ModelType.SD, device='cpu')
+            child._LatentsProcessor__device = device
+        with self._allow_non_cpu_without_cuda():
+            chain = LatentsProcessorChain([child])
+        self.assertEqual(chain.device, child.device)
+        self.assertEqual(torch.device(chain.device).type, torch.device(device).type)
+        self.assertNotEqual(torch.device(chain.device).type, 'cpu')
         called = []
         original = child.to
-        child.to = lambda device: called.append(str(device)) or original(device)
-        chain.to('cpu')
-        self.assertEqual(called, ['cpu'])
+        child.to = lambda target: called.append(str(target)) or original(target)
+        chain.to(device)
+        self.assertEqual([torch.device(item).type for item in called], [torch.device(device).type])
+        self.assertNotEqual(torch.device(called[0]).type, 'cpu')
 
 
 class TestNcnnFenceIndex(unittest.TestCase):
@@ -352,6 +388,167 @@ class TestControlNetAuxLazyImport(unittest.TestCase):
         import dgenerate.extras.controlnet_aux as cna
         self.assertTrue(hasattr(cna, 'CannyDetector'))
         self.assertTrue(inspect.isclass(cna.CannyDetector))
+
+
+class TestOfficialYoloAsset(unittest.TestCase):
+    def test_arbitrary_path_and_url_are_not_official(self):
+        from dgenerate.imageprocessors.util import is_official_yolo_asset
+
+        self.assertFalse(is_official_yolo_asset(r'C:\tmp\evil\yolov8n.pt'))
+        self.assertFalse(is_official_yolo_asset(
+            r'C:\tmp\evil\yolov8n.pt', r'C:\tmp\evil\yolov8n.pt'))
+        self.assertFalse(is_official_yolo_asset('https://evil.example/yolov8n.pt'))
+        self.assertFalse(is_official_yolo_asset(
+            'https://evil.example/yolov8n.pt',
+            os.path.join(tempfile.gettempdir(), 'yolov8n.pt')))
+        self.assertFalse(is_official_yolo_asset('/tmp/evil/yolov8n.pt'))
+
+    def test_bare_official_name_is_official(self):
+        from dgenerate.imageprocessors.util import is_official_yolo_asset
+
+        self.assertTrue(is_official_yolo_asset('yolov8n.pt'))
+        self.assertTrue(is_official_yolo_asset('face_yolov8n.pt'))
+        self.assertTrue(is_official_yolo_asset('sam_b.pt'))
+
+    def test_official_hf_cache_path_is_official(self):
+        from dgenerate.imageprocessors.util import is_official_yolo_asset
+        import huggingface_hub.constants as hf_constants
+
+        cache_file = os.path.join(
+            hf_constants.HF_HUB_CACHE,
+            'models--Bingsu--adetailer',
+            'snapshots',
+            'abc123',
+            'face_yolov8n.pt')
+        self.assertTrue(is_official_yolo_asset(cache_file, cache_file))
+        self.assertTrue(is_official_yolo_asset('Bingsu/adetailer', cache_file))
+
+    def test_unsafe_fallback_is_refused_for_user_paths(self):
+        import dgenerate.imageprocessors.util as util
+
+        calls = []
+
+        def factory(path):
+            calls.append(path)
+            raise RuntimeError('safe load failed')
+
+        with self.assertRaises(RuntimeError):
+            util.load_ultralytics_model(
+                factory, r'C:\tmp\evil\yolov8n.pt', r'C:\tmp\evil\yolov8n.pt')
+        self.assertEqual(calls, [r'C:\tmp\evil\yolov8n.pt'])
+
+
+class TestNestedProcessorDownloadFlags(unittest.TestCase):
+    def _assert_flags(self, processor, uri='canny'):
+        seen = {}
+
+        class _Dummy:
+            def process(self, image, **kwargs):
+                return image
+
+            def to(self, device):
+                return self
+
+        def create(uris, **kwargs):
+            seen.update(kwargs)
+            return _Dummy()
+
+        with patch('dgenerate.imageprocessors.create_image_processor', create):
+            processor._run_image_processor(
+                uri,
+                PIL.Image.new('RGB', (8, 8)),
+                resize_resolution=None,
+                aspect_correct=False,
+                align=1)
+        self.assertTrue(seen.get('local_files_only'))
+        self.assertEqual(seen.get('auth_token'), 'hf-token')
+        self.assertEqual(seen.get('device'), processor.device)
+        self.assertEqual(seen.get('model_offload'), processor.model_offload)
+
+    def test_crop_to_mask_passes_download_flags(self):
+        from dgenerate.imageprocessors.crop_to_mask import CropToMaskProcessor
+
+        processor = CropToMaskProcessor(
+            loaded_by_name='crop-to-mask',
+            local_files_only=True,
+            auth_token='hf-token',
+            device='cpu')
+        self._assert_flags(processor)
+
+    def test_paste_passes_download_flags(self):
+        from dgenerate.imageprocessors.paste import PasteProcessor
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, 'paste.png')
+            PIL.Image.new('RGB', (8, 8)).save(path)
+            processor = PasteProcessor(
+                loaded_by_name='paste',
+                image=path,
+                local_files_only=True,
+                auth_token='hf-token',
+                device='cpu')
+            try:
+                self._assert_flags(processor)
+            finally:
+                processor._paste_image.close()
+
+    def test_inpaint_passes_download_flags(self):
+        from dgenerate.imageprocessors.inpaint import InpaintProcessor
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mask = os.path.join(tmp, 'mask.png')
+            model = os.path.join(tmp, 'model.pt')
+            PIL.Image.new('L', (8, 8), 255).save(mask)
+            with open(model, 'wb') as handle:
+                handle.write(b'not-a-model')
+            with patch.object(InpaintProcessor, '_load_inpaint_model',
+                              lambda self, path, dtype: torch.nn.Identity()):
+                processor = InpaintProcessor(
+                    loaded_by_name='inpaint',
+                    model=model,
+                    mask=mask,
+                    local_files_only=True,
+                    auth_token='hf-token',
+                    device='cpu')
+            self._assert_flags(processor)
+
+    def test_patchmatch_passes_download_flags(self):
+        from dgenerate.imageprocessors.patchmatch import PatchMatchProcessor
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mask = os.path.join(tmp, 'mask.png')
+            PIL.Image.new('L', (8, 8), 255).save(mask)
+            processor = PatchMatchProcessor(
+                loaded_by_name='patchmatch',
+                mask=mask,
+                local_files_only=True,
+                auth_token='hf-token',
+                device='cpu')
+            self._assert_flags(processor)
+
+
+class TestSamEmptyMasks(unittest.TestCase):
+    def test_no_masks_returns_empty_map(self):
+        import numpy
+        import dgenerate.imageprocessors.sam as sam
+
+        fake_model = torch.nn.Identity()
+        fake_sam = types.SimpleNamespace(
+            mask_generator=types.SimpleNamespace(
+                generate=lambda image: [],
+                predictor=types.SimpleNamespace(model=fake_model),
+            ),
+            show_anns=lambda anns: None,
+        )
+        with patch.object(sam.SegmentAnythingProcessor, 'load_object_cached',
+                          lambda self, **kwargs: fake_sam):
+            processor = sam.SegmentAnythingProcessor(
+                loaded_by_name='sam', device='cpu')
+        result = processor._process(PIL.Image.new('RGB', (16, 12), (10, 20, 30)))
+        self.assertEqual(result.size, (16, 12))
+        array = numpy.array(result)
+        self.assertEqual(array.shape, (12, 16, 3))
+        self.assertTrue((array == 0).all())
 
 
 if __name__ == '__main__':

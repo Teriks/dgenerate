@@ -213,7 +213,7 @@ class HfConfigsBuilder:
         index_path = self.output_dir / 'tokenizer_index.json'
         blobs_dir = self.output_dir / 'blobs'
         if not index_path.is_file():
-            return True
+            return False
         try:
             index = json.loads(index_path.read_text(encoding='utf-8'))
         except (OSError, ValueError):
@@ -384,9 +384,47 @@ class HfConfigsBuilder:
 
         print(f"\nJSON config files are now available in: {self.output_dir}")
 
+    _TOKENIZER_PAYLOAD_NAMES = frozenset({
+        'tokenizer.json',
+        'vocab.json',
+        'vocab.txt',
+        'merges.txt',
+        'spiece.model',
+        'tokenizer.model',
+        'tokenizer-checkpoint.json',
+        'merges-checkpoint.txt',
+    })
+
+    def _tokenizer_payload_files_present(self) -> bool:
+        """True when repo folders still contain tokenizer files that dedup can index."""
+        if not self.output_dir.is_dir():
+            return False
+        blobs_dir = self.output_dir / 'blobs'
+        for path in self.output_dir.rglob('*'):
+            if not path.is_file() or path.name not in self._TOKENIZER_PAYLOAD_NAMES:
+                continue
+            try:
+                path.relative_to(blobs_dir)
+            except ValueError:
+                return True
+        return False
+
     def _dedup_tokenizer_payloads(self):
         """Store each unique tokenizer payload once under hub_configs/blobs."""
         import importlib.util
+
+        index_path = self.output_dir / 'tokenizer_index.json'
+        blobs_dir = self.output_dir / 'blobs'
+        if not index_path.is_file():
+            has_blobs = blobs_dir.is_dir() and any(
+                blob.is_file() for blob in blobs_dir.iterdir())
+            # A missing index loads as {}. Dedup would then treat every blob as
+            # unreferenced and delete the store. Rebuild is only safe when the
+            # tokenizer files are still in the repo folders.
+            if has_blobs and not self._tokenizer_payload_files_present():
+                raise RuntimeError(
+                    'hub config tokenizer_index.json is missing; refusing to '
+                    'deduplicate tokenizer blobs because that would delete them')
 
         module_path = self.project_dir / 'dgenerate' / 'vendoredhubconfigs.py'
         spec = importlib.util.spec_from_file_location('vendoredhubconfigs', module_path)

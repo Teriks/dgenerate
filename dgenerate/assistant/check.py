@@ -33,6 +33,7 @@ config will run from. Prints a JSON report on stdout.
 """
 
 import contextlib
+import inspect
 import io
 import json
 import os
@@ -42,6 +43,16 @@ import sys
 import collections.abc
 
 from dgenerate.assistant.corpus import media_kind
+
+# Secrets the checker must not copy into assistant-facing reports.
+_SECRET_ENV_VARS = (
+    'HF_TOKEN', 'HUGGING_FACE_HUB_TOKEN', 'HUGGINGFACE_HUB_TOKEN', 'HF_API_TOKEN',
+    'CIVIT_AI_TOKEN', 'CIVITAI_TOKEN',
+)
+_SECRET_ENV_NAME = re.compile(r'(?:^|_)(?:TOKEN|SECRET|PASSWORD|API_KEY)$', re.IGNORECASE)
+_CENSORED = '***'
+_MIN_SECRET_LEN = 4
+_TOOL_RUN_DIR: str | None = None
 
 # Directives that may run during validation. Everything else is a no-op, including
 # \cd, \pushd, \popd, \import, \env, \assistant, \quantize, \to_diffusers,
@@ -93,6 +104,187 @@ _MISSING_FILE = re.compile(r'(does not exist|not found|no such file|could not fi
 _MEDIA_EXT = re.compile(
     r'\.(png|jpe?g|webp|gif|bmp|tiff?|mp4|webm|mov|mkv|avi|apng|wav|mp3|flac|ogg|txt|safetensors|gguf|pt)$',
     re.IGNORECASE)
+
+def set_tool_run_dir(path: str | None) -> None:
+    """Directory ``check_config`` / ``submit_config`` resolve input paths against."""
+    global _TOOL_RUN_DIR
+    _TOOL_RUN_DIR = path
+
+
+def _secret_values() -> list[str]:
+    values = []
+    seen = set()
+
+    def add(value: str | None) -> None:
+        if not isinstance(value, str):
+            return
+        value = value.strip()
+        if len(value) < _MIN_SECRET_LEN or value in seen:
+            return
+        seen.add(value)
+        values.append(value)
+
+    for name in _SECRET_ENV_VARS:
+        add(os.environ.get(name))
+    try:
+        import dgenerate.hfhub as _hfhub
+        add(_hfhub.resolve_auth_token())
+    except Exception:
+        pass
+    try:
+        import dgenerate.messages as _messages
+        for secret in getattr(_messages, '_SENSITIVE_ENV_VARS', ()):
+            add(os.environ.get(secret))
+    except Exception:
+        pass
+    values.sort(key=len, reverse=True)
+    return values
+
+
+def redact_secrets(text: str) -> str:
+    """Replace environment tokens and similar secrets in checker output."""
+    if not text:
+        return text
+    for secret in _secret_values():
+        text = text.replace(secret, _CENSORED)
+    text = re.sub(
+        r'(?P<name>HF_TOKEN|HUGGING_FACE_HUB_TOKEN|CIVIT_AI_TOKEN|CIVITAI_TOKEN)=(?P<value>[^\s"\']+)',
+        lambda match: f'{match.group("name")}={_CENSORED}',
+        text,
+        flags=re.IGNORECASE)
+    lowered = text.lower()
+    if 'civitai.com' in lowered or 'civitai.red' in lowered:
+        text = re.sub(r'([?&]token=)([^&\s"\']+)', rf'\1{_CENSORED}', text)
+    return text
+
+
+def _redact_report(report: dict) -> dict:
+    for key in ('errors', 'warnings'):
+        for entry in report.get(key) or []:
+            if isinstance(entry, dict) and entry.get('message'):
+                entry['message'] = redact_secrets(str(entry['message']))
+            if isinstance(entry, dict) and entry.get('placeholder'):
+                entry['placeholder'] = redact_secrets(str(entry['placeholder']))
+    if report.get('failure'):
+        report['failure'] = redact_secrets(str(report['failure']))
+    return report
+
+
+@contextlib.contextmanager
+def _in_run_dir(run_dir: str | None):
+    if not run_dir:
+        yield
+        return
+    start = os.getcwd()
+    os.chdir(run_dir)
+    try:
+        yield
+    finally:
+        if os.getcwd() != start:
+            os.chdir(start)
+
+
+class _CheckerEnv:
+    """Jinja ``env`` namespace that does not expose API tokens."""
+
+    def __getattr__(self, name):
+        if name in _SECRET_ENV_VARS or _SECRET_ENV_NAME.search(name):
+            return ''
+        return os.environ.get(name, '')
+
+
+def _blocked_import_module(module_name: str):
+    raise RuntimeError(
+        f'import_module is not available while checking a config ({module_name}).')
+
+
+def _blocked_read_text(file: str, encoding: str = 'utf-8') -> str:
+    raise RuntimeError(
+        f'read_text is not available while checking a config ({file}).')
+
+
+def _sandbox_runner(runner) -> None:
+    """
+    Keep Jinja and ``\\setp`` from running privileged config code.
+
+    Real configs still get quote, first, have_cuda, total_memory, and the
+    other template helpers. ``os``, ``import_module``, and ``read_text`` do not
+    run. User ``.dgen`` execution outside this checker stays privileged.
+    """
+    import jinja2
+    import jinja2.sandbox
+    import dgenerate.batchprocess.batchprocessor as _batchprocessor
+
+    runner.template_variables.pop('os', None)
+    runner.template_functions['import_module'] = _blocked_import_module
+    runner.template_functions['read_text'] = _blocked_read_text
+
+    original_generate = runner._generate_template_variables
+
+    def generate():
+        values = original_generate()
+        values.pop('os', None)
+        return values
+
+    runner._generate_template_variables = generate
+
+    original_setp = runner._intepret_setp_value
+
+    def interpret_setp(value):
+        runner.template_variables.pop('os', None)
+        runner.template_functions['import_module'] = _blocked_import_module
+        runner.template_functions['read_text'] = _blocked_read_text
+        return original_setp(value)
+
+    runner._intepret_setp_value = interpret_setp
+
+    def render_template(string: str, stream: bool = False):
+        jinja_env = jinja2.sandbox.SandboxedEnvironment(
+            undefined=_batchprocessor._ConfigUndefined)
+
+        for name, func in runner.builtins.items():
+            if name in jinja_env.globals:
+                continue
+            jinja_env.globals[name] = func
+
+        for name, func in runner.template_functions.items():
+            if name in ('import_module', 'read_text'):
+                continue
+            jinja_env.globals[name] = func
+            try:
+                takes_args = len(inspect.signature(func).parameters) > 0
+            except (TypeError, ValueError):
+                takes_args = False
+            if takes_args:
+                jinja_env.filters[name] = func
+
+        jinja_env.globals['env'] = _CheckerEnv()
+        context = dict(runner.template_variables)
+        context.pop('os', None)
+
+        if stream:
+            def stream_generator():
+                buffer = ''
+                try:
+                    for piece in jinja_env.from_string(string).stream(**context):
+                        buffer += piece
+                        while '\n' in buffer:
+                            line, buffer = buffer.split('\n', 1)
+                            yield line + '\n'
+                    if buffer:
+                        yield buffer
+                except Exception as e:
+                    raise _batchprocessor.BatchProcessError(
+                        f'Template Render Error: {str(e).strip()}') from e
+
+            return stream_generator()
+        try:
+            return jinja_env.from_string(string).render(**context)
+        except Exception as e:
+            raise _batchprocessor.BatchProcessError(
+                f'Template Render Error: {str(e).strip()}') from e
+
+    runner.render_template = render_template
 
 
 def _template_continuations(text: str) -> list[tuple[int, str]]:
@@ -847,7 +1039,12 @@ class _UriChecker:
         return problems
 
 
-def check_config(text: str, memory: tuple | None = None) -> dict:
+def check_config(text: str, memory: tuple | None = None, run_dir: str | None = None) -> dict:
+    with _in_run_dir(run_dir):
+        return _redact_report(_check_config(text, memory))
+
+
+def _check_config(text: str, memory: tuple | None = None) -> dict:
     if memory is None:
         import dgenerate.assistant.prompt as _prompt
         memory = _prompt.machine_state()
@@ -878,6 +1075,7 @@ def check_config(text: str, memory: tuple | None = None) -> dict:
         })
 
     runner = _batchprocess.ConfigRunner(throw=True)
+    _sandbox_runner(runner)
     generated: set[str] = set()
     directive_inputs: list[dict] = []
     uri_checker = _UriChecker()
@@ -1366,11 +1564,11 @@ def _submission_problems(report: dict) -> list[dict]:
     return problems
 
 
-def check_config_text(config: str) -> str:
+def check_config_text(config: str, run_dir: str | None = None) -> str:
     """Short report for the ``check_config`` tool. The model fixes the text and calls again."""
     if not (config or '').strip():
         return 'Missing config text. Pass the complete config in the config argument.'
-    report = check_config(config)
+    report = check_config(config, run_dir=run_dir if run_dir is not None else _TOOL_RUN_DIR)
     errors = _submission_problems(report)
     if not errors:
         return 'No problems. Call submit_config with this config. Do not write it in the message.'
@@ -1382,10 +1580,10 @@ def check_config_text(config: str) -> str:
     extra = len(errors) - 12
     if extra > 0:
         lines.append(f'- {extra} more problems.')
-    return '\n'.join(lines)
+    return redact_secrets('\n'.join(lines))
 
 
-def consider_submission(config: str) -> tuple[bool, str, int]:
+def consider_submission(config: str, run_dir: str | None = None) -> tuple[bool, str, int]:
     """
     Accept a ``submit_config`` payload, or return the problems.
 
@@ -1395,12 +1593,13 @@ def consider_submission(config: str) -> tuple[bool, str, int]:
     """
     from dgenerate.assistant.prompt import lift_comments_between_options
     lifted = lift_comments_between_options(config or '')
+    check_dir = run_dir if run_dir is not None else _TOOL_RUN_DIR
     if not lifted.strip():
-        return False, check_config_text(lifted), 0
-    report = check_config(lifted)
+        return False, check_config_text(lifted, run_dir=check_dir), 0
+    report = check_config(lifted, run_dir=check_dir)
     if not _submission_problems(report):
         return True, lifted, int(report.get('invocations') or 0)
-    return False, check_config_text(lifted), 0
+    return False, check_config_text(lifted, run_dir=check_dir), 0
 
 
 def _comment_between_options(text: str) -> list[dict]:

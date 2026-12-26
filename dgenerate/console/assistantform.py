@@ -95,7 +95,7 @@ def _saved_model(key: str, default: str) -> str:
     try:
         with _settings_path().open(encoding='utf-8') as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return default
     value = data.get(key) if isinstance(data, dict) else None
     return value if isinstance(value, str) and value.strip() else default
@@ -116,7 +116,7 @@ def _saved_int(key: str, default: int) -> int:
     try:
         with _settings_path().open(encoding='utf-8') as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return default
     value = data.get(key) if isinstance(data, dict) else None
     if isinstance(value, bool) or not isinstance(value, int):
@@ -128,7 +128,7 @@ def _saved_bool(key: str, default: bool = False) -> bool:
     try:
         with _settings_path().open(encoding='utf-8') as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return default
     value = data.get(key) if isinstance(data, dict) else None
     return value if isinstance(value, bool) else default
@@ -139,7 +139,7 @@ def _remember(key: str, value) -> None:
     try:
         with path.open(encoding='utf-8') as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         data = {}
     if not isinstance(data, dict):
         data = {}
@@ -574,7 +574,7 @@ class _AssistantForm(tk.Toplevel):
         try:
             with history_path.open(encoding='utf-8') as handle:
                 loaded = json.load(handle)
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
             self._prompt_history = []
             self._prompt_history_index = 0
             return

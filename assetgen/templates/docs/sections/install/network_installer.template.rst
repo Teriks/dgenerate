@@ -28,8 +28,8 @@ and continuing accepts Microsoft's license. An existing MSVC toolset is left
 as it is.
 
 ``--version`` is a release tag from that page, including the leading ``v``.
-``--branch`` is a branch name. With neither one, ``--silent`` installs the
-``master`` branch. Omit ``--extras`` and the installer chooses extras for the
+``--branch`` is a branch name. With neither one, ``--silent`` installs
+GitHub's latest stable release. Omit ``--extras`` and the installer chooses extras for the
 detected GPU, including ``console_ui_vulkan`` when the downloaded source
 defines that extra.
 

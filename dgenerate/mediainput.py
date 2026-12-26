@@ -390,24 +390,30 @@ class AnimatedImageReader(_imageprocessors.ImageProcessorMixin, AnimationReader)
         total_frames = self._img.n_frames
 
         # WebP stores duration on the decoded frame, not on the opened image.
+        # Mixed GIF delays must be averaged; the first frame is not the rate.
+        durations = []
         try:
-            self._img.seek(0)
-            self._img.load()
+            for index in range(max(total_frames, 1)):
+                self._img.seek(index)
+                self._img.load()
+                duration = self._img.info.get('duration', 0)
+                if isinstance(duration, (list, tuple)):
+                    duration = duration[0] if duration else 0
+                durations.append(float(duration or 0))
         except EOFError:
             pass
 
-        frame_duration = self._img.info.get('duration', 0)
-        if isinstance(frame_duration, (list, tuple)):
-            frame_duration = frame_duration[0] if frame_duration else 0
-
-        if frame_duration == 0:
+        positive = [duration for duration in durations if duration > 0]
+        if positive:
+            total_duration = sum(positive)
+            frame_duration = total_duration / len(positive)
+            fps = 1000.0 * len(positive) / total_duration
+        else:
             # 10 frames per second for bugged gifs / webp
-            frame_duration = 100
+            frame_duration = 100.0
+            fps = 10.0
 
-        frame_duration = float(frame_duration)
         self._img.seek(0)
-
-        fps = 1000 / frame_duration
 
         # predict size after processing
         width, height = _image.resize_image_calc(

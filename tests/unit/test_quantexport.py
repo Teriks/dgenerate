@@ -268,11 +268,13 @@ class TestQuantExportFormats(unittest.TestCase):
             for name in ('config.json', 'tokenizer_config.json', 'preprocessor_config.json'):
                 with open(os.path.join(source, name), 'w', encoding='utf-8') as handle:
                     handle.write('{}')
+            stem = os.path.basename(os.path.abspath(source))
             quantexport._copy_text_sidecars(source, output, {'model_type': 'gemma4'})
-            self.assertTrue(os.path.isfile(os.path.join(output, 'config.json')))
-            self.assertTrue(os.path.isfile(os.path.join(output, 'preprocessor_config.json')))
+            self.assertTrue(os.path.isfile(os.path.join(output, stem, 'config.json')))
+            self.assertTrue(os.path.isfile(os.path.join(output, stem, 'preprocessor_config.json')))
+            self.assertFalse(os.path.isfile(os.path.join(output, 'config.json')))
             quantexport._copy_text_sidecars(source, output, {'model_type': 'qwen3_5'})
-            with open(os.path.join(output, 'config.json'), encoding='utf-8') as handle:
+            with open(os.path.join(output, stem, 'config.json'), encoding='utf-8') as handle:
                 self.assertEqual(handle.read(), '{}')
         with tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as output:
             with open(os.path.join(source, 'config.json'), 'w', encoding='utf-8') as handle:
@@ -495,6 +497,13 @@ class TestQuantExportFiles(unittest.TestCase):
                 root, weight_name='text_encoder/model.fp16.safetensors')
             self.assertEqual(named[0][0], 'text_encoder')
             self.assertEqual(named[0][2], 'model.fp16.safetensors')
+            with self.assertRaises(quantexport.QuantExportError):
+                quantexport.weight_targets(root, weight_name='../secret.safetensors')
+            with self.assertRaises(quantexport.QuantExportError):
+                quantexport.find_weight_file(folder, weight_name='../model.safetensors')
+            outside = os.path.join(root, 'outside.safetensors')
+            with self.assertRaises(quantexport.QuantExportError):
+                quantexport.find_weight_file(folder, weight_name=outside)
 
     def test_single_weight_reference_and_name(self):
         self.assertTrue(quantexport.single_weight_reference(
@@ -546,17 +555,30 @@ class TestQuantExportFiles(unittest.TestCase):
                 self.assertIn('weight', state)
 
     def test_clip_sidecars_copy_and_later_encoders_still_copy_missing_files(self):
-        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second, \
-                tempfile.TemporaryDirectory() as output:
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as output:
+            first = os.path.join(root, 'text_encoder')
+            second = os.path.join(root, 'text_encoder_3')
+            os.makedirs(first)
+            os.makedirs(second)
             with open(os.path.join(first, 'config.json'), 'w', encoding='utf-8') as handle:
                 handle.write('{"model_type": "clip"}')
+            with open(os.path.join(first, 'tokenizer.json'), 'w', encoding='utf-8') as handle:
+                handle.write('{"clip": true}')
             quantexport._copy_text_sidecars(
-                first, output, {'model_type': 'clip_text_model', 'architectures': ['CLIPTextModel']})
-            self.assertTrue(os.path.isfile(os.path.join(output, 'config.json')))
+                first, output, {'model_type': 'clip_text_model', 'architectures': ['CLIPTextModel']},
+                'text_encoder')
+            self.assertTrue(os.path.isfile(os.path.join(output, 'text_encoder', 'config.json')))
             with open(os.path.join(second, 'tokenizer.json'), 'w', encoding='utf-8') as handle:
-                handle.write('{}')
-            quantexport._copy_text_sidecars(second, output, {'model_type': 't5'})
-            self.assertTrue(os.path.isfile(os.path.join(output, 'tokenizer.json')))
+                handle.write('{"t5": true}')
+            with open(os.path.join(second, 'config.json'), 'w', encoding='utf-8') as handle:
+                handle.write('{"model_type": "t5"}')
+            quantexport._copy_text_sidecars(second, output, {'model_type': 't5'}, 'text_encoder_3')
+            self.assertTrue(os.path.isfile(os.path.join(output, 'text_encoder_3', 'tokenizer.json')))
+            self.assertTrue(os.path.isfile(os.path.join(output, 'text_encoder_3', 'config.json')))
+            with open(os.path.join(output, 'text_encoder_3', 'config.json'), encoding='utf-8') as handle:
+                self.assertIn('t5', handle.read())
+            self.assertFalse(os.path.isfile(os.path.join(output, 'config.json')))
+            self.assertFalse(os.path.isfile(os.path.join(output, 'tokenizer.json')))
 
 
 class TestQuantizeSubCommand(unittest.TestCase):
@@ -656,13 +678,44 @@ class TestQuantizeSubCommand(unittest.TestCase):
         for needed in (
                 'modular_model_index.json',
                 'text_encoder/tokenizer.model',
+                'text_encoder/spiece.model',
                 'text_encoder/vocab.txt',
                 'text_encoder/merges.txt',
                 'text_encoder/preprocessor_config.json',
+                'text_encoder/chat_template.jinja',
                 'text_encoder/*.index.*.json',
                 'tokenizer/**',
                 '**/scheduler_config.json'):
             self.assertIn(needed, patterns)
+
+        captured.clear()
+        with unittest.mock.patch(
+                'dgenerate.subcommands.quantize.huggingface_hub.snapshot_download',
+                fake_snapshot):
+            quantize_command._acquire_repository(
+                'org/repo', ['text_encoder'], None, None, False, llama=False)
+        self.assertIn('tokenizer/**', captured['allow_patterns'])
+
+        captured.clear()
+        with unittest.mock.patch(
+                'dgenerate.subcommands.quantize.huggingface_hub.snapshot_download',
+                fake_snapshot):
+            quantize_command._acquire_repository(
+                'org/repo', None, None, None, False)
+        patterns = captured['allow_patterns']
+        for needed in ('tokenizer_3/**', '**/spiece.model', '**/chat_template.jinja'):
+            self.assertIn(needed, patterns)
+
+        captured.clear()
+        with unittest.mock.patch(
+                'dgenerate.subcommands.quantize.huggingface_hub.snapshot_download',
+                fake_snapshot):
+            quantize_command._acquire_repository(
+                'org/repo', ['transformer'], None, None, False, full_pipeline=True)
+        patterns = captured['allow_patterns']
+        self.assertIn('tokenizer_3/**', patterns)
+        self.assertIn('**/spiece.model', patterns)
+        self.assertNotEqual(patterns, ['transformer/config.json'])
 
     def test_llama_flag_writes_llama_cpp_names_and_excludes_comfy(self):
         import safetensors.torch

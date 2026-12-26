@@ -890,6 +890,14 @@ def import_module(module_name: str) -> typing.Any:
 def csv(iterable: typing.Iterable):
     """
     Convert an iterable into a CSV formatted string.
-    """
 
-    return ','.join(str(item) for item in iterable)
+    Fields that contain commas, quotes, or newlines are quoted so the
+    result can be parsed as CSV.
+    """
+    import csv as _csv
+    import io as _io
+
+    buffer = _io.StringIO()
+    writer = _csv.writer(buffer, lineterminator='')
+    writer.writerow('' if item is None else str(item) for item in iterable)
+    return buffer.getvalue()

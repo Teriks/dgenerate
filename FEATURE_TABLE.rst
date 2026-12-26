@@ -5,18 +5,18 @@ Diffusion Model Feature Support Tables
    * ``--model-type pix2pix`` (Stable Diffusion 1.5 - 2.* - Pix2Pix)
    * ``--model-type sdxl`` (Stable Diffusion XL)
    * ``--model-type kolors`` (Kolors)
-   * ``--model-type if`` (DeepFloyd IF Stage 1)
-   * ``--model-type ifs`` (DeepFloyd IF Stage 2)
-   * ``--model-type ifs-img2img`` (DeepFloyd IF Stage 2 - Img2Img)
+   * ``--model-type if`` (DeepFloyd IF Stage 1, gated)
+   * ``--model-type ifs`` (DeepFloyd IF Stage 2, gated)
+   * ``--model-type ifs-img2img`` (DeepFloyd IF Stage 2 - Img2Img, gated)
    * ``--model-type sdxl-pix2pix`` (Stable Diffusion XL - Pix2Pix)
    * ``--model-type upscaler-x2`` (Stable Diffusion x2 Upscaler)
    * ``--model-type upscaler-x4`` (Stable Diffusion x4 Upscaler)
    * ``--model-type s-cascade`` (Stable Cascade)
    * ``--model-type sd3`` (Stable Diffusion 3 and 3.5)
    * ``--model-type sd3-pix2pix`` (Stable Diffusion 3 - Pix2Pix [`UltraEdit <https://github.com/HaozheZhao/UltraEdit>`_])
-   * ``--model-type flux`` (Flux.1)
-   * ``--model-type flux-fill`` (Flux.1 Fill - Infill / Outfill)
-   * ``--model-type flux-kontext`` (Flux.1 Kontext - Pix2Pix-like editing)
+   * ``--model-type flux`` (Flux.1; ``FLUX.1-dev`` is gated)
+   * ``--model-type flux-fill`` (Flux.1 Fill - Infill / Outfill; ``FLUX.1-Fill-dev`` is gated)
+   * ``--model-type flux-kontext`` (Flux.1 Kontext - Pix2Pix-like editing; ``FLUX.1-Kontext-dev`` is gated)
    * ``--model-type flux2`` (Flux.2 and Flux.2 Klein)
    * ``--model-type flux2-klein-kv`` (Flux.2 Klein KV)
    * ``--model-type flux3`` (FLUX.3 Image Klein)
@@ -1633,7 +1633,7 @@ layouts. Kandinsky 5.0 Video has Lite and Pro
 checkpoints for text-to-video and image-to-video. GGUF transformer replacement is available for these
 pipelines. Published Kandinsky 5.0 Video GGUF checkpoints include T2V Pro, Lite T2V and I2V, and
 distilled Pro. The Z-Image-Omni-Base checkpoint for ``z-image-omni`` is not on Hugging Face yet.
-These three pipelines do not return audio in dgenerate.
+HunyuanVideo 1.5, Motif-Video, and Kandinsky 5.0 Video do not return audio in dgenerate.
 
 ``minimax-h3-video`` is MiniMax-H3. One denoising loop writes the video and a stereo
 soundtrack. No image seed is text to video. A still and ``last-frame=`` are

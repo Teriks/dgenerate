@@ -3,6 +3,7 @@ import tempfile
 import types
 import unittest
 
+import PIL.Image
 import torch
 
 import dgenerate.pipelinewrapper as _pipelinewrapper
@@ -91,6 +92,8 @@ class TestMiniMaxH3(unittest.TestCase):
             _videopipelines.classify_video_seed(
                 'minimax-h3-video', _parsed(reference_images=['a.png', 'b.mp4', 'c.wav'])),
             'ref2va')
+        self.assertEqual(_minimax.reference_kind('still.png'), 'image')
+        self.assertEqual(_minimax.reference_kind('clip.apng'), 'video')
         with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError):
             _videopipelines.classify_video_seed(
                 'minimax-h3-video', _parsed(images=['first.png'], reference_images=['a.png']))
@@ -943,6 +946,27 @@ class TestMiniMaxH3(unittest.TestCase):
                 hidden, audio, text, unique, inverse, tags, positions,
                 videos, audios, texts, return_dict=False)
         self.assertEqual(block_calls['n'], restored + 1)
+
+    def test_apng_named_png_is_a_video_reference(self):
+        still = PIL.Image.new('RGB', (8, 8), color='red')
+        frames = [
+            PIL.Image.new('RGB', (8, 8), color='red'),
+            PIL.Image.new('RGB', (8, 8), color='blue'),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            still_path = os.path.join(folder, 'still.png')
+            apng_path = os.path.join(folder, 'clip.png')
+            still.save(still_path)
+            frames[0].save(
+                apng_path, save_all=True, append_images=frames[1:],
+                duration=100, loop=0)
+            self.assertEqual(_minimax.reference_kind(still_path), 'image')
+            self.assertEqual(_minimax.reference_kind(apng_path), 'video')
+            self.assertEqual(
+                _videopipelines.classify_video_seed(
+                    'minimax-h3-video',
+                    _parsed(reference_images=[apng_path])),
+                'ref2va')
 
 
 if __name__ == '__main__':

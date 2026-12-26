@@ -443,6 +443,23 @@ class TestAssistantPrompt(unittest.TestCase):
         self.assertIsNone(memory_problem(
             'hydit', 'Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers',
             cuda=True, gib=16, bitsandbytes=True, sdnq=False))
+        from dgenerate.assistant.prompt import memory_kind
+        gguf = 'https://huggingface.co/city96/FLUX.1-dev-gguf/blob/main/flux1-dev-Q4_K_S.gguf'
+        self.assertEqual(memory_kind('flux', gguf), memory_kind(
+            'flux', 'black-forest-labs/FLUX.1-dev', transformer=gguf))
+        self.assertIn('--quantizer-map text_encoder_2', memory_problem(
+            'flux', gguf, sequential=True,
+            cuda=True, gib=16, bitsandbytes=True, sdnq=False))
+        self.assertIsNone(memory_problem(
+            'sd3',
+            'https://huggingface.co/city96/stable-diffusion-3-medium-gguf/blob/main/sd3_medium-Q4_K_S.gguf',
+            cpu=True, quantizer='bnb;bits=4', quantizer_map=['text_encoder_3'],
+            cuda=True, gib=16, bitsandbytes=True, sdnq=False))
+        self.assertIsNone(memory_problem(
+            'sd3',
+            'https://huggingface.co/Comfy-Org/stable-diffusion-3.5-fp8/blob/main/sd3.5_medium_incl_clips_t5xxlfp8scaled.safetensors',
+            cpu=True,
+            cuda=True, gib=16, bitsandbytes=True, sdnq=False))
 
     def test_ltx25_gemma4_gguf_names_the_real_quants(self):
         self.assertIn('gemma4-12b-with-proj-ltx-2.5-Q2_K.gguf', MODEL_TABLE)

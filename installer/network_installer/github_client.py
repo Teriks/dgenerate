@@ -36,6 +36,7 @@ import zipfile
 import certifi
 from packaging import version as pkg_version
 
+from network_installer.http_download import DownloadError, download_url_to_file
 from network_installer.safe_extract import safe_extract_zip
 
 
@@ -81,6 +82,20 @@ class GitHubClient:
             return payload, response.headers.get('Link', '')
 
     @staticmethod
+    def _is_github_pagination_url(url: str) -> bool:
+        """True when a pagination URL stays on an HTTPS GitHub API host."""
+        try:
+            parsed = urllib.parse.urlparse(url)
+        except ValueError:
+            return False
+        if parsed.scheme != 'https':
+            return False
+        if parsed.username or parsed.password:
+            return False
+        host = (parsed.hostname or '').lower().rstrip('.')
+        return host in {'api.github.com', 'github.com', 'www.github.com'}
+
+    @staticmethod
     def _next_page_url(link_header: str) -> str | None:
         if not link_header:
             return None
@@ -91,12 +106,19 @@ class GitHubClient:
             start = section.find('<')
             end = section.find('>')
             if start != -1 and end != -1 and end > start:
-                return section[start + 1:end]
+                next_url = section[start + 1:end]
+                if GitHubClient._is_github_pagination_url(next_url):
+                    return next_url
+                return None
         return None
 
     def _paginate(self, url: str) -> list[dict]:
         items: list[dict] = []
+        seen: set[str] = set()
         while url:
+            if not self._is_github_pagination_url(url) or url in seen:
+                break
+            seen.add(url)
             payload, link_header = self._request_json(url)
             if not isinstance(payload, list):
                 break
@@ -289,55 +311,39 @@ class GitHubClient:
             # Download and extract
             print(f"Downloading {archive_url}...")
 
-            # Create a request with proper headers and SSL context
-            req = urllib.request.Request(archive_url)
-            req.add_header('User-Agent', 'dgenerate-network-installer/1.0')
+            zip_name = f"{self.repo_name}-{ref.replace('/', '_').replace(os.sep, '_')}.zip"
+            zip_path = os.path.join(extract_to, zip_name)
 
-            with urllib.request.urlopen(req, context=self._ssl_context) as response:
-                zip_name = f"{self.repo_name}-{ref.replace('/', '_').replace(os.sep, '_')}.zip"
-                zip_path = os.path.join(extract_to, zip_name)
+            download_url_to_file(
+                archive_url,
+                zip_path,
+                ssl_context=self._ssl_context,
+                headers={'User-Agent': 'dgenerate-network-installer/1.0'},
+                progress_callback=progress_callback,
+            )
 
-                # GitHub codeload often omits Content-Length (chunked encoding).
-                content_length = response.headers.get('Content-Length')
-                total_size = int(content_length) if content_length else None
+            # Extract the ZIP file
+            print(f"Extracting to {extract_to}...")
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                safe_extract_zip(zip_ref, extract_to)
 
-                downloaded_size = 0
-                chunk_size = 256 * 1024
+            # Remove the ZIP file
+            os.remove(zip_path)
 
-                with open(zip_path, 'wb') as f:
-                    while True:
-                        chunk = response.read(chunk_size)
-                        if not chunk:
-                            break
-                        f.write(chunk)
-                        downloaded_size += len(chunk)
+            # Find the extracted directory (it will be named repo-branch)
+            extracted_dir = None
+            for item in os.listdir(extract_to):
+                item_path = os.path.join(extract_to, item)
+                if os.path.isdir(item_path) and item.startswith(f"{self.repo_name}-"):
+                    extracted_dir = item_path
+                    break
 
-                        if progress_callback:
-                            progress_callback(downloaded_size, total_size)
+            if extracted_dir:
+                return extracted_dir
+            print("Could not find extracted directory")
+            return None
 
-                # Extract the ZIP file
-                print(f"Extracting to {extract_to}...")
-                with zipfile.ZipFile(zip_path, 'r') as zip_ref:
-                    safe_extract_zip(zip_ref, extract_to)
-
-                # Remove the ZIP file
-                os.remove(zip_path)
-
-                # Find the extracted directory (it will be named repo-branch)
-                extracted_dir = None
-                for item in os.listdir(extract_to):
-                    item_path = os.path.join(extract_to, item)
-                    if os.path.isdir(item_path) and item.startswith(f"{self.repo_name}-"):
-                        extracted_dir = item_path
-                        break
-
-                if extracted_dir:
-                    return extracted_dir
-                else:
-                    print("Could not find extracted directory")
-                    return None
-
-        except urllib.error.URLError as e:
+        except (urllib.error.URLError, DownloadError) as e:
             print(f"Error downloading source archive: {e}")
             return None
         except Exception as e:

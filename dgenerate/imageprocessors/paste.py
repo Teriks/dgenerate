@@ -303,6 +303,8 @@ class PasteProcessor(_imageprocessor.ImageProcessor):
             ),
             device=self.device,
             model_offload=self.model_offload,
+            local_files_only=self.local_files_only,
+            auth_token=self.auth_token,
         )
         try:
             return processor.process(

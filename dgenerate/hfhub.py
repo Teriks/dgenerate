@@ -129,7 +129,7 @@ class HFBlobLink:
         return str(self)
 
     __REGEX = re.compile(
-        r'https?://(?:www\.)?huggingface\.co/'
+        r'https?://(?:(?:www\.)?huggingface\.co|(?:www\.)?hf\.co)/'
         r'(?P<repo_id>(?!datasets/)(?!spaces/)[^/]+/[^/]+)/'
         r'(?:blob|resolve)/(?P<revision>refs/[^/]+/[^/]+|[^/]+)/'
         r'(?:(?P<subfolder>.+)/)?(?P<weight_name>[^?#]+)')
@@ -139,6 +139,7 @@ class HFBlobLink:
         """
         Parse a Hugging Face model ``/blob/`` or ``/resolve/`` URL.
 
+        Hosts ``huggingface.co``, ``www.huggingface.co``, and ``hf.co`` are accepted.
         Every other URL returns ``None``. The query string is not part of the file name.
         Percent-encoded path segments are decoded. Revisions such as ``refs/pr/1``
         are kept intact.
@@ -165,15 +166,35 @@ class HFBlobLink:
         return None
 
 
+_SINGLE_FILE_EXTENSIONS = {'.pt', '.pth', '.bin', '.ckpt', '.safetensors', '.gguf'}
+
+
+def _url_weight_name(path: str) -> str:
+    parsed = urllib.parse.urlparse(path)
+    return urllib.parse.unquote(parsed.path or '')
+
+
+def _has_single_file_extension(name: str) -> bool:
+    _, ext = os.path.splitext(str(name).split('?', 1)[0].split('#', 1)[0])
+    return ext.lower() in _SINGLE_FILE_EXTENSIONS
+
+
 def is_single_file_model_load(path):
     """
     Should we use ``from_single_file`` on this path?
+
+    HTTP URLs count only when they name a weight file, including Hugging Face
+    ``/blob/`` and ``/resolve/`` links to those files. Repository pages such as
+    ``https://huggingface.co/org/repo`` are not single-file loads.
 
     :param path: The path
     :return: ``True`` or ``False``
     """
     if path.startswith('http://') or path.startswith('https://'):
-        return True
+        blob_link = HFBlobLink.parse(path)
+        if blob_link is not None:
+            return _has_single_file_extension(blob_link.weight_name)
+        return _has_single_file_extension(_url_weight_name(path))
 
     if os.path.isfile(path):
         return True
@@ -183,7 +204,7 @@ def is_single_file_model_load(path):
     if not ext:
         return False
 
-    if ext in {'.pt', '.pth', '.bin', '.ckpt', '.safetensors', '.gguf'}:
+    if ext in _SINGLE_FILE_EXTENSIONS:
         return True
 
     return False

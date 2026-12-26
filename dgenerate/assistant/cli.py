@@ -101,11 +101,14 @@ def deep_check(config: str, run_dir: str, offline: bool = False) -> dict:
                                 cwd=run_dir, env=env, capture_output=True, text=True, timeout=600)
         lines = result.stdout.strip().splitlines()
         if result.returncode != 0 or not lines:
+            from dgenerate.assistant.check import redact_secrets
             return {'ok': None, 'errors': [], 'warnings': [],
-                    'failure': (result.stderr.strip() or 'no output')[-2000:]}
-        return json.loads(lines[-1])
+                    'failure': redact_secrets((result.stderr.strip() or 'no output')[-2000:])}
+        from dgenerate.assistant.check import _redact_report
+        return _redact_report(json.loads(lines[-1]))
     except (OSError, subprocess.SubprocessError, ValueError) as e:
-        return {'ok': None, 'errors': [], 'warnings': [], 'failure': str(e)}
+        from dgenerate.assistant.check import redact_secrets
+        return {'ok': None, 'errors': [], 'warnings': [], 'failure': redact_secrets(str(e))}
     finally:
         os.unlink(path)
 
@@ -342,6 +345,8 @@ def main(argv: list[str], prog: str = 'assistant', local_files_only: bool = Fals
     output = os.path.abspath(args.output) if args.output else None
     run_dir = os.path.dirname(output) if output else os.getcwd()
     os.makedirs(run_dir, exist_ok=True)
+    from dgenerate.assistant.check import set_tool_run_dir
+    set_tool_run_dir(run_dir)
 
     editor = None
     if args.edit:

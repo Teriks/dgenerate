@@ -49,7 +49,7 @@ def load_transpile_preferences():
     try:
         with transpile_settings_path().open(encoding='utf-8') as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return preferences
     if not isinstance(data, dict):
         return preferences
@@ -66,7 +66,7 @@ def save_transpile_preferences(relaxed, format_output, comments):
     try:
         with path.open(encoding='utf-8') as handle:
             data = json.load(handle)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         data = {}
     if not isinstance(data, dict):
         data = {}

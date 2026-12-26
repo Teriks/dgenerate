@@ -158,9 +158,13 @@ class TerminalLineReader:
 
     def readline(self):
         line = bytearray()
-        if self.pushback_byte is not None:
+        if self.pushback_byte:
             line.append(ord(self.pushback_byte))
             self.pushback_byte = None
+        elif self.pushback_byte is not None:
+            # Empty pushback is EOF after a trailing carriage return.
+            self.pushback_byte = None
+            return b''
 
         while True:
             byte = self.file.read(1)
@@ -173,8 +177,10 @@ class TerminalLineReader:
                 next_byte = self.file.read(1)
                 if next_byte == b'\n':
                     line.append(ord(next_byte))
-                else:
+                elif next_byte:
                     self.pushback_byte = next_byte
+                else:
+                    self.pushback_byte = None
                 break
 
         return bytes(line) if line else b''

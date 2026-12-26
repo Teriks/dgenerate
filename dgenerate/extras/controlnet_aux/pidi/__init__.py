@@ -26,7 +26,7 @@ class PidiNetDetector:
             model_path = hf_hub_download(pretrained_model_or_path, filename, cache_dir=cache_dir, local_files_only=local_files_only, token=token)
 
         netNetwork = pidinet()
-        netNetwork.load_state_dict({k.replace('module.', ''): v for k, v in torch.load(model_path)['state_dict'].items()})
+        netNetwork.load_state_dict({k.replace('module.', ''): v for k, v in torch.load(model_path, map_location='cpu')['state_dict'].items()})
         netNetwork.eval()
 
         return cls(netNetwork)

@@ -140,6 +140,10 @@ def _classify_wan(parsed) -> str:
     _reject_animate_keywords(parsed, 'wan')
     if _has_path(parsed, 'control_images') or _has_path(parsed, 'mask_images') \
             or _has_path(parsed, 'reference_images'):
+        if parsed is not None and parsed.end_image:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Wan VACE does not accept last-frame=. '
+                'Use control=, mask=, or reference= without a last frame.')
         return 'wan-vace'
     if parsed is not None and parsed.end_image:
         if not parsed.images:
@@ -341,6 +345,10 @@ def _call_wan(wrapper, user_args):
             'A video last frame is not supported.')
     if user_args.vace_video_frames or user_args.vace_mask_frames \
             or user_args.vace_reference_images:
+        if user_args.end_images or user_args.end_video_frames:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Wan VACE does not accept last-frame=. '
+                'Use control=, mask=, or reference= without a last frame.')
         mode = 'wan-vace'
     elif user_args.end_images:
         if user_args.video_frames:
@@ -361,6 +369,10 @@ def _call_wan(wrapper, user_args):
     pipe, held = _vp._video_pipeline(wrapper, mode, user_args.scheduler_uri)
     family = held.family
     if family == 'wan-vace' and mode != 'wan-vace':
+        if user_args.end_images or user_args.end_video_frames:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'Wan VACE does not accept last-frame=. '
+                'Use control=, mask=, or reference= without a last frame.')
         mode = 'wan-vace'
         pipe, held = _vp._video_pipeline(wrapper, mode, user_args.scheduler_uri)
     elif mode == 'wan-vace' and family != 'wan-vace':
@@ -523,6 +535,10 @@ def _fill_vace_kwargs(kwargs, user_args, temporal: int):
     if user_args.vace_mask_frames:
         kwargs['mask'] = common._trim_wan_clip(
             user_args.vace_mask_frames, kwargs.get('num_frames'), temporal)
+        if video and len(kwargs['mask']) != len(kwargs['video']):
+            raise _pipelines.UnsupportedPipelineConfigError(
+                f'Wan VACE control clip is {len(kwargs["video"])} frames and the mask is '
+                f'{len(kwargs["mask"])} frames. Trim both clips to the same length.')
     if user_args.vace_reference_images:
         kwargs['reference_images'] = list(user_args.vace_reference_images)
     if user_args.wan_conditioning_scale is not None:

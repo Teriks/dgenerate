@@ -165,6 +165,43 @@ def apply_patch(
     acc_start = max(acc_range[0], 3) # we leveraged third order
 
     remove_patch(model)
+    try:
+        return _apply_patch_impl(
+            model,
+            max_downsample=max_downsample,
+            sx=sx, sy=sy,
+            latent_size=latent_size,
+            acc_range=acc_range,
+            lagrange_term=lagrange_term,
+            lagrange_int=lagrange_int,
+            lagrange_step=lagrange_step,
+            max_fix=max_fix,
+            max_interval=max_interval,
+            test_skip_path=test_skip_path,
+        )
+    except Exception:
+        try:
+            remove_patch(model)
+        except Exception:
+            pass
+        raise
+
+
+def _apply_patch_impl(
+        model: torch.nn.Module,
+        max_downsample: int = 1,
+        sx: int = 2, sy: int = 2,
+        latent_size: Any = None,
+        acc_range: Tuple[int, int] = (10, 47),
+        lagrange_term: int = 0,
+        lagrange_int: int = None,
+        lagrange_step: int = None,
+        max_fix: int = 5 * 1024,
+        max_interval: int = 4,
+        test_skip_path: List[int] = None,
+):
+    acc_start = max(acc_range[0], 3) # we leveraged third order
+
     is_diffusers = isinstance_str(model, "DiffusionPipeline") or isinstance_str(model, "ModelMixin")
 
     if not is_diffusers:

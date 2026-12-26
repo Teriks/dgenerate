@@ -938,7 +938,8 @@ class TestVideoModels(unittest.TestCase):
         empty = {
             'control': None, 'mask': None, 'reference': None,
             'wan_pose': None, 'wan_face': None,
-            'wan_background': None, 'wan_driving': None}
+            'wan_background': None, 'wan_driving': None,
+            'discarded_end': None}
         self.assertEqual(slots(start), {
             'start': start, 'end': start, **empty})
         self.assertEqual(slots([start, end], control), {
@@ -4097,6 +4098,39 @@ class TestWanModels(unittest.TestCase):
         with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
             _video_wan._call_wan(None, args)
         self.assertIn('still opening image', str(raised.exception))
+
+    def test_wan_vace_rejects_last_frame(self):
+        parsed = _mediainput.parse_image_seed_uri(
+            'examples/media/earth.jpg;control=examples/media/rickroll-roll.gif;'
+            'last-frame=examples/media/beach.jpg')
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _videopipelines.classify_video_seed(_pipelinewrapper.ModelType.WAN, parsed)
+        self.assertIn('last-frame=', str(raised.exception))
+
+        args = _pipelinewrapper.GenerationArguments()
+        args.vace_video_frames = [PIL.Image.new('RGB', (8, 8)) for _ in range(5)]
+        args.end_images = [PIL.Image.new('RGB', (8, 8))]
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _video_wan._call_wan(None, args)
+        self.assertIn('last-frame=', str(raised.exception))
+
+    def test_wan_vace_rejects_unequal_control_and_mask_lengths(self):
+        args = _pipelinewrapper.GenerationArguments()
+        args.vace_video_frames = [PIL.Image.new('RGB', (16, 16)) for _ in range(17)]
+        args.vace_mask_frames = [PIL.Image.new('L', (16, 16), 0) for _ in range(9)]
+        kwargs = {}
+        with self.assertRaises(_pipelinewrapper.UnsupportedPipelineConfigError) as raised:
+            _video_wan._fill_vace_kwargs(kwargs, args, 4)
+        self.assertIn('17 frames', str(raised.exception))
+        self.assertIn('9 frames', str(raised.exception))
+
+        matched = _pipelinewrapper.GenerationArguments()
+        matched.vace_video_frames = [PIL.Image.new('RGB', (16, 16)) for _ in range(17)]
+        matched.vace_mask_frames = [PIL.Image.new('L', (16, 16), 0) for _ in range(17)]
+        filled = {}
+        _video_wan._fill_vace_kwargs(filled, matched, 4)
+        self.assertEqual(len(filled['video']), 17)
+        self.assertEqual(len(filled['mask']), 17)
 
     def test_classify_wan_animate_seed(self):
         parsed = _mediainput.parse_image_seed_uri(

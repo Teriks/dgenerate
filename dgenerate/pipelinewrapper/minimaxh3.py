@@ -64,6 +64,18 @@ def _extension(path: str) -> str:
     return os.path.splitext(cleaned)[1].lstrip('.').lower()
 
 
+def _png_is_animated(path: str) -> bool:
+    """True when a ``.png`` file is an APNG.
+
+    dgenerate writes APNG as ``.png``. Extension alone is not enough.
+    """
+    cleaned = str(path).split('?', 1)[0].split('#', 1)[0]
+    if not os.path.isfile(cleaned):
+        return False
+    import dgenerate.mediainput as _mediainput
+    return _mediainput._stream_is_animated_png(cleaned)
+
+
 def reference_kind(path: str) -> str:
     """``image``, ``video``, or ``audio`` for one ``reference=`` path."""
     import dgenerate.filetypes as _filetypes
@@ -73,6 +85,8 @@ def reference_kind(path: str) -> str:
         return 'audio'
     if (extension in _filetypes.video_read_extension_set()
             or extension in _filetypes.animated_image_read_extension_set()):
+        return 'video'
+    if extension == 'png' and _png_is_animated(path):
         return 'video'
     return 'image'
 

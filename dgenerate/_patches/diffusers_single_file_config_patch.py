@@ -5,7 +5,6 @@ import os
 import sys
 
 import diffusers.loaders.single_file as _df_single_file
-import diffusers.utils.hub_utils as _hub_utils
 import dgenerate.vendoredhubconfigs as _vendored
 import huggingface_hub
 from huggingface_hub import snapshot_download as _hf_snapshot_download
@@ -48,14 +47,6 @@ _CONFIG_LIKE_FILES = {
 } | set(_vendored.TOKENIZER_PAYLOAD_NAMES)
 
 
-def _is_offline(kwargs: dict) -> bool:
-    if kwargs.get("local_files_only", False):
-        return True
-    if _hub_utils.HF_HUB_OFFLINE or _hub_utils.HF_HUB_DISABLE_TELEMETRY:
-        return True
-    return False
-
-
 def _resolve_repo_id(repo_id: str) -> str:
     return _MOVED_REPOSITORIES.get(repo_id, repo_id)
 
@@ -95,31 +86,37 @@ def _try_vendored_config_file(repo_id: str, filename: str, subfolder: str | None
     return _vendored.resolve_vendored_file(repo_id, filename, subfolder=subfolder)
 
 
+def _allow_patterns_are_config_only(allow_patterns) -> bool:
+    """Return True when ``allow_patterns`` can only match config or tokenizer files."""
+    if not allow_patterns:
+        return False
+    if isinstance(allow_patterns, str):
+        patterns = [allow_patterns]
+    else:
+        patterns = list(allow_patterns)
+    if not patterns:
+        return False
+    return all(
+        any(ext in str(pattern) for ext in ('.json', '.txt', '.model'))
+        for pattern in patterns)
+
+
 def _snapshot_download_for_single_file(repo_id: str, *args, **kwargs) -> str:
     """
-    Replacement for snapshot_download that resolves configs from vendored
-    hub_configs when possible, especially for config-only requests.
-    Falls back to Hugging Face snapshot_download otherwise.
+    Serve vendored configs for config-only ``snapshot_download`` requests.
+
+    Full or weight snapshots always go to the original Hub download so a
+    cached weight tree is used. Offline weight misses raise the Hub error.
+    ``HF_HUB_DISABLE_TELEMETRY`` is not treated as offline.
     """
-    allow_patterns = kwargs.get('allow_patterns')
+    if (_allow_patterns_are_config_only(kwargs.get('allow_patterns'))
+            and _has_vendored_configs(repo_id)):
+        try:
+            return _get_vendored_config_path(repo_id)
+        except Exception:
+            # Fall through so an incomplete vendored tree can still use the Hub.
+            pass
 
-    # Check if this is likely a config-only request (based on allow_patterns)
-    is_config_request = (allow_patterns and
-                         all(any(ext in pattern for ext in ['.json', '.txt', '.model'])
-                             for pattern in allow_patterns))
-
-    # If we have vendored configs and this is offline or a config-only request
-    if _has_vendored_configs(repo_id):
-        if _is_offline(kwargs) or is_config_request:
-            try:
-                return _get_vendored_config_path(repo_id)
-            except Exception:
-                # If vendored configs fail and we're offline, we have to fail
-                if _is_offline(kwargs):
-                    raise
-                # Otherwise fall back to network
-
-    # Fallback to original HH snapshot_download
     if _original_snapshot_download is None:
         raise RuntimeError("huggingface_hub.snapshot_download unavailable")
     return _original_snapshot_download(_resolve_repo_id(repo_id), *args, **kwargs)
@@ -168,6 +165,35 @@ def _try_vendored_cached_file(path_or_repo_id, filename, subfolder=None) -> str 
     return _try_vendored_config_file(repo_id, name, subfolder=folder)
 
 
+def _call_original_cached_files(path_or_repo_id, filenames, *args, **kwargs):
+    """
+    Look up Hub files with the original Transformers helpers.
+
+    Transformers 5 implements ``cached_file`` by calling the module-level
+    ``cached_files``. After this patch rebinds that name, the original
+    ``cached_file`` would recurse into the patched pair. Always use the
+    captured originals.
+    """
+    if _original_cached_files is not None:
+        return _original_cached_files(path_or_repo_id, filenames, *args, **kwargs)
+    if _original_cached_file is None:
+        raise RuntimeError('transformers.utils.hub.cached_files unavailable')
+    resolved = [
+        _original_cached_file(path_or_repo_id, filename, *args, **kwargs)
+        for filename in filenames
+    ]
+    present = [path for path in resolved if path is not None]
+    return present or None
+
+
+def _call_original_cached_file(path_or_repo_id, filename, *args, **kwargs):
+    files = _call_original_cached_files(
+        path_or_repo_id, [filename], *args, **kwargs)
+    if not files:
+        return None
+    return files[0]
+
+
 def _patched_cached_file(path_or_repo_id, filename, *args, **kwargs):
     """
     Transformers ``cached_file`` ignores the ``hf_hub_download`` return path and
@@ -178,51 +204,45 @@ def _patched_cached_file(path_or_repo_id, filename, *args, **kwargs):
         path_or_repo_id, filename, kwargs.get('subfolder'))
     if vendored is not None:
         return vendored
-    if _original_cached_file is None:
-        raise RuntimeError('transformers.utils.hub.cached_file unavailable')
-    return _original_cached_file(path_or_repo_id, filename, *args, **kwargs)
+    return _call_original_cached_file(path_or_repo_id, filename, *args, **kwargs)
 
 
 def _patched_cached_files(path_or_repo_id, filenames, *args, **kwargs):
     repo_id = str(path_or_repo_id)
-    if os.path.isdir(repo_id) or not _has_vendored_configs(repo_id):
-        if _original_cached_files is None:
-            raise RuntimeError('transformers.utils.hub.cached_files unavailable')
-        return _original_cached_files(path_or_repo_id, filenames, *args, **kwargs)
+    if (os.path.isdir(repo_id) or os.path.isfile(repo_id)
+            or not _has_vendored_configs(repo_id)):
+        return _call_original_cached_files(
+            path_or_repo_id, filenames, *args, **kwargs)
 
     subfolder = kwargs.get('subfolder') or ''
     raise_missing = kwargs.get('_raise_exceptions_for_missing_entries', True)
     resolved = []
     missing = []
+    hub_needed = False
     for filename in filenames:
         vendored = _try_vendored_cached_file(repo_id, filename, subfolder)
-        if vendored is not None:
-            resolved.append(vendored)
+        resolved.append(vendored)
+        if vendored is None:
+            hub_needed = True
+
+    if not hub_needed:
+        return resolved
+
+    if all(path is None for path in resolved):
+        return _call_original_cached_files(
+            path_or_repo_id, filenames, *args, **kwargs)
+
+    for index, filename in enumerate(filenames):
+        if resolved[index] is not None:
             continue
         try:
-            resolved.append(_patched_cached_file(
-                path_or_repo_id,
-                filename,
-                cache_dir=kwargs.get('cache_dir'),
-                force_download=kwargs.get('force_download', False),
-                proxies=kwargs.get('proxies'),
-                token=kwargs.get('token'),
-                revision=kwargs.get('revision'),
-                local_files_only=kwargs.get('local_files_only', False),
-                subfolder=subfolder,
-                repo_type=kwargs.get('repo_type'),
-                user_agent=kwargs.get('user_agent'),
-                _raise_exceptions_for_gated_repo=kwargs.get(
-                    '_raise_exceptions_for_gated_repo', True),
-                _raise_exceptions_for_missing_entries=raise_missing,
-                _raise_exceptions_for_connection_errors=kwargs.get(
-                    '_raise_exceptions_for_connection_errors', True),
-                tqdm_class=kwargs.get('tqdm_class'),
-            ))
+            resolved[index] = _call_original_cached_file(
+                path_or_repo_id, filename, *args, **kwargs)
         except Exception:
             if raise_missing:
                 raise
-            resolved.append(None)
+            resolved[index] = None
+        if resolved[index] is None:
             missing.append(filename)
 
     present = [path for path in resolved if path is not None]

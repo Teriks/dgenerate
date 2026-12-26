@@ -11,7 +11,7 @@ kandinskylab/Kandinsky-5.0-T2V-Pro-distilled-5s-Diffusers
 --model-sequential-offload
 --transformer https://huggingface.co/Teriks/Kandinsky-5.0-T2V-Pro-distilled-5s-quants/blob/main/transformer-Q4_K.gguf
 --inference-steps 16
---guidance-scales 5
+--guidance-scales 1
 --video-lengths 5
 --video-fps 24
 --animation-format mp4

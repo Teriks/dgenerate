@@ -253,9 +253,11 @@ class JinjaBalanceChecker:
         if self._cur_name:
             if self._cur_name in {
                     'endif', 'endfor', 'endblock', 'endmacro', 'endfilter',
-                    'endcall', 'endwith', 'endset'}:
+                    'endcall', 'endwith', 'endset', 'endautoescape', 'endtrans'}:
                 self._balance_end_block(self._cur_name)
-            elif self._cur_name in {'if', 'for', 'block', 'macro', 'filter', 'call', 'with'}:
+            elif self._cur_name in {
+                    'if', 'for', 'block', 'macro', 'filter', 'call', 'with',
+                    'autoescape', 'trans'}:
                 self._block_balancing_stack.append(self._cur_name)
             elif self._cur_name == 'set' and not self._set_has_assign:
                 self._block_balancing_stack.append('set')

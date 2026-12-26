@@ -548,6 +548,26 @@ class WebFileCacheExpiryTest(unittest.TestCase):
         self.assertIsNotNone(cache.get('old'))
         self.assertTrue(os.path.isfile(expired.path))
 
+    def test_expiry_does_not_delete_a_row_refreshed_after_the_scan(self):
+        cache = self._cache('hours=1')
+        expired = self._add(cache, 'old', '.txt', 'a.txt')
+        original_expire = cache._expire_cached_row
+
+        def refresh_then_expire(key, value, created):
+            fresh = cache.add('old', b'fresh', metadata={'filename': 'a.txt'}, ext='.txt')
+            original_expire(key, value, created)
+            self.assertTrue(os.path.isfile(fresh.path))
+
+        with unittest.mock.patch.object(cache, '_expire_cached_row', side_effect=refresh_then_expire):
+            cache._clear_old_files()
+        kept = cache.get('old')
+        self.assertIsNotNone(kept)
+        self.assertTrue(os.path.isfile(kept.path))
+        with open(kept.path, 'rb') as handle:
+            self.assertEqual(handle.read(), b'fresh')
+        self.assertNotEqual(kept.path, '')
+        self.assertTrue(os.path.isfile(expired.path) or kept.path != expired.path)
+
 
 if __name__ == '__main__':
     unittest.main()

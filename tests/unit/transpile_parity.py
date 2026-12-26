@@ -424,8 +424,8 @@ CASES = {
 ''',
     'delayed-set': r'''
 {% for n in ['a', 'b'] %}
-\set token {{ n }}
-\print {{ '{{ token }}' }}
+\set token {{ '{{ n }}' }}
+\print {{ token }}
 {% endfor %}
 ''',
     'jinja-set': r'''

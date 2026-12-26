@@ -1,3 +1,4 @@
+import io
 import os
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ import av
 import numpy
 import PIL.Image
 
+import dgenerate.files as _files
 import dgenerate.mediainput as _mi
 import dgenerate.mediaoutput as _mo
 
@@ -126,6 +128,42 @@ class MediaIoFixTests(unittest.TestCase):
             self.assertEqual(stream.height % 2, 0)
         finally:
             container.close()
+
+    def test_gif_reader_averages_mixed_frame_delays(self):
+        path = self._path('mixed.gif')
+        frames = [PIL.Image.new('RGB', (8, 8), (i * 8, 0, 0)) for i in range(24)]
+        writer = _mo.create_animation_writer('gif', path, 24)
+        for frame in frames:
+            writer.write(frame)
+        writer.end()
+        with _mi.AnimatedImageReader(path, path) as reader:
+            self.assertAlmostEqual(reader.fps, 24.0, delta=0.6)
+            self.assertNotAlmostEqual(reader.fps, 25.0, delta=0.2)
+            self.assertEqual(len(list(reader)), 24)
+
+    def test_cancelled_mp4_write_does_not_leave_a_partial_file(self):
+        path = self._path('cancel.mp4')
+        with self.assertRaises(RuntimeError):
+            with _mo.VideoWriter(path, 8) as writer:
+                writer.write(PIL.Image.new('RGB', (16, 16), 'red'))
+                raise RuntimeError('cancelled')
+        self.assertFalse(os.path.isfile(path))
+
+    def test_cancelled_gif_write_does_not_leave_a_partial_file(self):
+        path = self._path('cancel.gif')
+        with open(path, 'wb') as handle:
+            handle.write(b'partial')
+        with self.assertRaises(RuntimeError):
+            with _mo.AnimatedImageWriter(path, 40) as writer:
+                writer.write(PIL.Image.new('RGB', (8, 8), 'blue'))
+                raise RuntimeError('cancelled')
+        self.assertFalse(os.path.isfile(path))
+
+    def test_terminal_line_reader_survives_trailing_cr_at_eof(self):
+        reader = _files.TerminalLineReader(io.BytesIO(b'progress\r'))
+        self.assertEqual(reader.readline(), b'progress\r')
+        self.assertEqual(reader.readline(), b'')
+        self.assertEqual(reader.readline(), b'')
 
 
 if __name__ == '__main__':

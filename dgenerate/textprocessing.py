@@ -981,10 +981,24 @@ def shell_parse(
                 escapes_in_unquoted_handler=lambda x: x
             )[0]
         except TokenizedSplitSyntaxError:
-            # A Windows path may end in a backslash. Keep that trailing
-            # slash instead of treating it as an unfinished escape.
-            if token.endswith('\\'):
-                return token
+            # A Windows path may end in a backslash. Process escapes in the
+            # body, then keep that trailing slash instead of treating it as
+            # an unfinished escape.
+            if token.endswith('\\') and (len(token) - len(token.rstrip('\\'))) % 2 == 1:
+                prefix = token[:-1]
+                if not prefix:
+                    return '\\'
+                try:
+                    processed = tokenized_split(
+                        prefix,
+                        None,
+                        escapes_in_unquoted=True,
+                        escapes_in_unquoted_is_escape=is_escape,
+                        escapes_in_unquoted_handler=lambda x: x
+                    )[0]
+                except TokenizedSplitSyntaxError:
+                    return token
+                return processed + '\\'
             raise
 
     def text_expander(token):
@@ -1053,11 +1067,42 @@ def shell_parse(
     except TokenizedSplitSyntaxError as e:
         raise ShellParseSyntaxError(e) from e
 
-    # ``remove_stray_separators`` drops a trailing empty field, including a
-    # sole quoted empty argument. Keep that empty token so ``quote('')``
-    # round-trips through ``shell_parse``.
-    if not parsed and string.strip() in ("''", '""'):
-        return ['']
+    # A text token that ends in a single backslash leaves the outer lexer in
+    # TEXT_ESCAPE, so ``text_expander`` never runs. Process those tokens now
+    # so escapes such as ``\\`` still collapse and the trailing slash stays.
+    parsed = [
+        text_token_processor(token)
+        if token.endswith('\\') and (len(token) - len(token.rstrip('\\'))) % 2 == 1
+        else token
+        for token in parsed
+    ]
+
+    # ``remove_stray_separators`` drops a trailing empty field, including
+    # quoted empty arguments. Keep those empty tokens so ``--foo ''`` and
+    # ``quote('')`` round-trip through ``shell_parse``.
+    parsed = _restore_trailing_empty_quoted_args(string, parsed)
+    return parsed
+
+
+def _restore_trailing_empty_quoted_args(string: str, parsed: list[str]) -> list[str]:
+    """Put back trailing ``''`` / ``\"\"`` tokens dropped as stray separators."""
+    rest = string.rstrip()
+    trailing = 0
+    while rest.endswith("''") or rest.endswith('""'):
+        trailing += 1
+        rest = rest[:-2].rstrip()
+    if not trailing:
+        return parsed
+
+    have = 0
+    for item in reversed(parsed):
+        if item == '':
+            have += 1
+        else:
+            break
+    if trailing > have:
+        parsed = list(parsed)
+        parsed.extend([''] * (trailing - have))
     return parsed
 
 
@@ -1750,6 +1795,63 @@ def remove_terminal_escape_sequences(string):
     return ansi_escape.sub('', string)
 
 
+def _jinja_comment_placeholder(index: int) -> str:
+    return f'__DGEN_JINJA_COMMENT_{index}__'
+
+
+def _mask_jinja_comments(string: str) -> tuple[str, list[str]]:
+    """Replace unquoted ``{# ... #}`` comments so ``#`` is not a tail comment."""
+    comments = []
+    out = []
+    quote = None
+    escaped = False
+    index = 0
+    length = len(string)
+
+    while index < length:
+        char = string[index]
+        if escaped:
+            out.append(char)
+            escaped = False
+            index += 1
+            continue
+        if char == '\\':
+            out.append(char)
+            escaped = True
+            index += 1
+            continue
+        if quote is not None:
+            out.append(char)
+            if char == quote:
+                quote = None
+            index += 1
+            continue
+        if char in ('"', "'"):
+            quote = char
+            out.append(char)
+            index += 1
+            continue
+        if string.startswith('{#', index):
+            end = string.find('#}', index + 2)
+            if end == -1:
+                out.append(string[index:])
+                break
+            comments.append(string[index:end + 2])
+            out.append(_jinja_comment_placeholder(len(comments) - 1))
+            index = end + 2
+            continue
+        out.append(char)
+        index += 1
+
+    return ''.join(out), comments
+
+
+def _unmask_jinja_comments(string: str, comments: list[str]) -> str:
+    for index, comment in enumerate(comments):
+        string = string.replace(_jinja_comment_placeholder(index), comment)
+    return string
+
+
 def _remove_tail_comments_unlexable(string) -> str:
     try:
         # find the start of a possible comment
@@ -1785,17 +1887,7 @@ def _remove_tail_comments_unlexable(string) -> str:
     return segment
 
 
-def remove_tail_comments(string) -> tuple[bool, str]:
-    """
-    Remove trailing comments from a dgenerate config line
-
-    Will not remove a comment if it is the only thing on the line.
-
-    Considers strings and comment escape sequences.
-
-    :param string: the string
-    :return: ``(removed anything?, stripped string)``
-    """
+def _remove_tail_comments_unmasked(string) -> tuple[bool, str]:
     # this is a more difficult problem than I imagined.
     try:
         parts = tokenized_split(string, '#',
@@ -1821,6 +1913,26 @@ def remove_tail_comments(string) -> tuple[bool, str]:
         # strings are understandable by the lexer given our options, this
         # is an uncommon if not near impossible occurrence
         return False, _remove_tail_comments_unlexable(string)
+
+
+def remove_tail_comments(string) -> tuple[bool, str]:
+    """
+    Remove trailing comments from a dgenerate config line
+
+    Will not remove a comment if it is the only thing on the line.
+
+    Considers strings, comment escape sequences, and Jinja ``{# ... #}`` comments.
+
+    :param string: the string
+    :return: ``(removed anything?, stripped string)``
+    """
+    masked, comments = _mask_jinja_comments(string)
+    removed, result = _remove_tail_comments_unmasked(masked)
+    if comments:
+        result = _unmask_jinja_comments(result, comments)
+        if not removed:
+            return False, string
+    return removed, result
 
 
 def _quote_ltx_path(path: str) -> str:

@@ -74,7 +74,8 @@ class PromptUpscaleDirective(_configrunnerplugin.ConfigRunnerPlugin):
                 local_files_only=self.local_files_only
             )
             return_code = subcommand()
-            self.set_template_variable(parsed_args.setp, prompts)
+            if return_code == 0:
+                self.set_template_variable(parsed_args.setp, prompts)
             return return_code
         else:
             subcommand = _subcommandloader.SubCommandLoader().load(

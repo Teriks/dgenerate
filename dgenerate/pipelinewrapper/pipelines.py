@@ -2950,6 +2950,10 @@ def create_pipeline(
     :param local_files_only: Only look in the huggingface cache and do not connect to download models?
     :param missing_submodules_ok: It is okay if Text Encoders or VAE is missing from the checkpoint?
 
+    Video ``--model-type`` values are rejected. Load those through
+    :py:class:`.PipelineWrapper`, which uses the video pipeline loader.
+    :py:func:`.get_pipeline_class` still returns the video pipeline class.
+
     :raises InvalidModelFileError:
     :raises InvalidModelUriError:
     :raises InvalidSchedulerNameError:
@@ -3089,6 +3093,7 @@ def _load_sd_family_embedded_or_builtin_vae(
         dtype: _enums.DataType,
         model_path: str,
         load_embedded: typing.Callable[[], typing.Any],
+        auth_token: _types.OptionalString = None,
 ) -> tuple[typing.Any, _uris.VAEUri | None]:
     """
     Load an SD-family VAE from the checkpoint or model repo, or the built-in
@@ -3102,10 +3107,11 @@ def _load_sd_family_embedded_or_builtin_vae(
                 vae_uri, model_type, local_files_only):
             raise UnsupportedPipelineConfigError(
                 _singlefilecompat._sd_family_missing_embedded_vae_message(
-                    local_files_only, model_type, model_path)
+                    local_files_only, model_type, model_path, auth_token=auth_token)
             ) from e
         parsed_vae_uri = _singlefilecompat._sd_family_builtin_vae_uri(
-            model_type, dtype, model_path, local_files_only=local_files_only)
+            model_type, dtype, model_path, local_files_only=local_files_only,
+            auth_token=auth_token)
         _messages.warning(
             f'SD-family checkpoint has no embedded VAE; loading built-in from '
             f'"{parsed_vae_uri.model}"'
@@ -3964,116 +3970,124 @@ def get_pipeline_class(
                         pipeline_class = diffusers.StableDiffusionPipeline
 
         elif pipeline_type == _enums.PipelineType.IMG2IMG:
-            if _enums.model_type_is_hydit(model_type) and not help_mode:
-                raise UnsupportedPipelineConfigError(
-                    '--model-type hydit does not support img2img in this diffusers version.')
-            if _enums.model_type_is_hyimage_21_family(model_type) and not help_mode:
-                raise UnsupportedPipelineConfigError(
-                    f'--model-type {_enums.get_model_type_string(model_type)} does not support img2img.')
-
-            if controlnet_uris:
-                if is_pix2pix:
-                    raise UnsupportedPipelineConfigError(
-                        'Pix2Pix models are not compatible with --control-nets.')
-
-            if is_pix2pix:
-                if is_sdxl:
-                    # noinspection PyUnusedLocal
-                    pipeline_class = diffusers.StableDiffusionXLInstructPix2PixPipeline
-                elif is_sd3:
-                    # noinspection PyUnusedLocal
-                    pipeline_class = dgenerate.extras.ultraedit.StableDiffusion3InstructPix2PixPipeline
-                else:
-                    # noinspection PyUnusedLocal
-                    pipeline_class = diffusers.StableDiffusionInstructPix2PixPipeline
-            elif _enums.model_type_is_flux_fill(model_type):
+            if _enums.model_type_is_hydit(model_type):
                 if not help_mode:
                     raise UnsupportedPipelineConfigError(
-                        'Flux Fill models only work in inpaint mode.'
-                    )
-                pipeline_class = diffusers.FluxFillPipeline
-            elif _enums.model_type_is_floyd_if(model_type):
-                pipeline_class = diffusers.IFImg2ImgPipeline
-            elif _enums.model_type_is_ifs(model_type):
-                pipeline_class = diffusers.IFSuperResolutionPipeline
-            elif _enums.model_type_is_ifs_img2img(model_type):
-                pipeline_class = diffusers.IFImg2ImgSuperResolutionPipeline
-            elif _enums.model_type_is_s_cascade(model_type):
-                pipeline_class = diffusers.StableCascadePriorPipeline
-            elif _enums.model_type_is_s_cascade_decoder(model_type):
-                raise UnsupportedPipelineConfigError(
-                    'Stable Cascade decoder models do not support img2img.')
-            elif _enums.model_type_is_flux(model_type):
-                if controlnet_uris:
-                    pipeline_class = diffusers.FluxControlNetImg2ImgPipeline
-                elif control_lora_uris:
-                    pipeline_class = diffusers.FluxControlImg2ImgPipeline
-                else:
-                    pipeline_class = diffusers.FluxImg2ImgPipeline
-            elif _enums.model_type_is_flux_kontext(model_type):
-                if controlnet_uris:
-                    raise UnsupportedPipelineConfigError(
-                        '--model-type flux-kontext does not support ControlNet models.'
-                    )
-                pipeline_class = diffusers.FluxKontextPipeline
-            elif _enums.model_type_is_sd3(model_type):
-                if controlnet_uris:
-                    raise UnsupportedPipelineConfigError(
-                        '--model-type sd3 does not support img2img mode with ControlNet models.')
-                if pag:
-                    pipeline_class = diffusers.StableDiffusion3PAGImg2ImgPipeline
-                else:
-                    pipeline_class = diffusers.StableDiffusion3Img2ImgPipeline
-
-            elif _enums.model_type_is_kolors(model_type):
-                if controlnet_uris:
-                    if pag:
-                        raise UnsupportedPipelineConfigError(
-                            'Kolors ControlNet does not support PAG in img2img mode'
-                        )
-                    pipeline_class = _kolors.KolorsControlNetImg2ImgPipeline
-                else:
-                    if pag:
-                        raise UnsupportedPipelineConfigError(
-                            'Kolors does not support PAG in img2img mode'
-                        )
-                    pipeline_class = diffusers.KolorsImg2ImgPipeline
-            elif t2i_adapter_uris:
-                raise UnsupportedPipelineConfigError(
-                    'img2img mode is not supported with --t2i-adapters.')
-            elif controlnet_uris or control_lora_uris:
-                if is_sdxl:
-                    if pag:
-                        if sdxl_controlnet_union:
-                            raise UnsupportedPipelineConfigError(
-                                'SDXL ControlNet Union mode does not support PAG')
-                        pipeline_class = diffusers.StableDiffusionXLControlNetPAGImg2ImgPipeline
-                    else:
-                        if sdxl_controlnet_union:
-                            pipeline_class = \
-                                diffusers.StableDiffusionXLControlNetUnionImg2ImgPipeline
-                        else:
-                            pipeline_class = diffusers.StableDiffusionXLControlNetImg2ImgPipeline
-                else:
-                    if pag:
-                        raise UnsupportedPipelineConfigError(
-                            '--model-type sd (Stable Diffusion 1.5 - 2.*) '
-                            'does not support --pag in img2img mode with ControlNet models.')
-                    else:
-                        pipeline_class = diffusers.StableDiffusionControlNetImg2ImgPipeline
+                        '--model-type hydit does not support img2img in this diffusers version.')
+                # Help still describes the Hunyuan-DiT pipeline. Falling through
+                # would list Stable Diffusion img2img schedulers.
+                pipeline_class = (
+                    _hydit.HunyuanDiTControlNetPipeline
+                    if controlnet_uris
+                    else _hydit.HunyuanDiTPipeline)
             else:
-                if is_sdxl:
-                    if pag:
-                        pipeline_class = diffusers.StableDiffusionXLPAGImg2ImgPipeline
-                    else:
-                        pipeline_class = diffusers.StableDiffusionXLImg2ImgPipeline
-                else:
-                    if pag:
+                if _enums.model_type_is_hyimage_21_family(model_type) and not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        f'--model-type {_enums.get_model_type_string(model_type)} does not support img2img.')
+
+                if controlnet_uris:
+                    if is_pix2pix:
                         raise UnsupportedPipelineConfigError(
-                            '--model-type sd (Stable Diffusion 1.5 - 2.*) '
-                            'does not support --pag in img2img mode.')
+                            'Pix2Pix models are not compatible with --control-nets.')
+
+                if is_pix2pix:
+                    if is_sdxl:
+                        # noinspection PyUnusedLocal
+                        pipeline_class = diffusers.StableDiffusionXLInstructPix2PixPipeline
+                    elif is_sd3:
+                        # noinspection PyUnusedLocal
+                        pipeline_class = dgenerate.extras.ultraedit.StableDiffusion3InstructPix2PixPipeline
                     else:
-                        pipeline_class = diffusers.StableDiffusionImg2ImgPipeline
+                        # noinspection PyUnusedLocal
+                        pipeline_class = diffusers.StableDiffusionInstructPix2PixPipeline
+                elif _enums.model_type_is_flux_fill(model_type):
+                    if not help_mode:
+                        raise UnsupportedPipelineConfigError(
+                            'Flux Fill models only work in inpaint mode.'
+                        )
+                    pipeline_class = diffusers.FluxFillPipeline
+                elif _enums.model_type_is_floyd_if(model_type):
+                    pipeline_class = diffusers.IFImg2ImgPipeline
+                elif _enums.model_type_is_ifs(model_type):
+                    pipeline_class = diffusers.IFSuperResolutionPipeline
+                elif _enums.model_type_is_ifs_img2img(model_type):
+                    pipeline_class = diffusers.IFImg2ImgSuperResolutionPipeline
+                elif _enums.model_type_is_s_cascade(model_type):
+                    pipeline_class = diffusers.StableCascadePriorPipeline
+                elif _enums.model_type_is_s_cascade_decoder(model_type):
+                    raise UnsupportedPipelineConfigError(
+                        'Stable Cascade decoder models do not support img2img.')
+                elif _enums.model_type_is_flux(model_type):
+                    if controlnet_uris:
+                        pipeline_class = diffusers.FluxControlNetImg2ImgPipeline
+                    elif control_lora_uris:
+                        pipeline_class = diffusers.FluxControlImg2ImgPipeline
+                    else:
+                        pipeline_class = diffusers.FluxImg2ImgPipeline
+                elif _enums.model_type_is_flux_kontext(model_type):
+                    if controlnet_uris:
+                        raise UnsupportedPipelineConfigError(
+                            '--model-type flux-kontext does not support ControlNet models.'
+                        )
+                    pipeline_class = diffusers.FluxKontextPipeline
+                elif _enums.model_type_is_sd3(model_type):
+                    if controlnet_uris:
+                        raise UnsupportedPipelineConfigError(
+                            '--model-type sd3 does not support img2img mode with ControlNet models.')
+                    if pag:
+                        pipeline_class = diffusers.StableDiffusion3PAGImg2ImgPipeline
+                    else:
+                        pipeline_class = diffusers.StableDiffusion3Img2ImgPipeline
+
+                elif _enums.model_type_is_kolors(model_type):
+                    if controlnet_uris:
+                        if pag:
+                            raise UnsupportedPipelineConfigError(
+                                'Kolors ControlNet does not support PAG in img2img mode'
+                            )
+                        pipeline_class = _kolors.KolorsControlNetImg2ImgPipeline
+                    else:
+                        if pag:
+                            raise UnsupportedPipelineConfigError(
+                                'Kolors does not support PAG in img2img mode'
+                            )
+                        pipeline_class = diffusers.KolorsImg2ImgPipeline
+                elif t2i_adapter_uris:
+                    raise UnsupportedPipelineConfigError(
+                        'img2img mode is not supported with --t2i-adapters.')
+                elif controlnet_uris or control_lora_uris:
+                    if is_sdxl:
+                        if pag:
+                            if sdxl_controlnet_union:
+                                raise UnsupportedPipelineConfigError(
+                                    'SDXL ControlNet Union mode does not support PAG')
+                            pipeline_class = diffusers.StableDiffusionXLControlNetPAGImg2ImgPipeline
+                        else:
+                            if sdxl_controlnet_union:
+                                pipeline_class = \
+                                    diffusers.StableDiffusionXLControlNetUnionImg2ImgPipeline
+                            else:
+                                pipeline_class = diffusers.StableDiffusionXLControlNetImg2ImgPipeline
+                    else:
+                        if pag:
+                            raise UnsupportedPipelineConfigError(
+                                '--model-type sd (Stable Diffusion 1.5 - 2.*) '
+                                'does not support --pag in img2img mode with ControlNet models.')
+                        else:
+                            pipeline_class = diffusers.StableDiffusionControlNetImg2ImgPipeline
+                else:
+                    if is_sdxl:
+                        if pag:
+                            pipeline_class = diffusers.StableDiffusionXLPAGImg2ImgPipeline
+                        else:
+                            pipeline_class = diffusers.StableDiffusionXLImg2ImgPipeline
+                    else:
+                        if pag:
+                            raise UnsupportedPipelineConfigError(
+                                '--model-type sd (Stable Diffusion 1.5 - 2.*) '
+                                'does not support --pag in img2img mode.')
+                        else:
+                            pipeline_class = diffusers.StableDiffusionImg2ImgPipeline
 
         elif pipeline_type == _enums.PipelineType.INPAINT:
 
@@ -4083,14 +4097,21 @@ def get_pipeline_class(
             if _enums.model_type_is_upscaler_family(model_type):
                 raise UnsupportedPipelineConfigError(
                     'Stable Diffusion upscaler model types do not support inpainting.')
-            if _enums.model_type_is_hydit(model_type) and not help_mode:
-                raise UnsupportedPipelineConfigError(
-                    '--model-type hydit does not support inpainting.')
-            if _enums.model_type_is_hyimage_21_family(model_type) and not help_mode:
+            if _enums.model_type_is_hydit(model_type):
+                if not help_mode:
+                    raise UnsupportedPipelineConfigError(
+                        '--model-type hydit does not support inpainting.')
+                pipeline_class = (
+                    _hydit.HunyuanDiTControlNetPipeline
+                    if controlnet_uris
+                    else _hydit.HunyuanDiTPipeline)
+            elif _enums.model_type_is_hyimage_21_family(model_type) and not help_mode:
                 raise UnsupportedPipelineConfigError(
                     f'--model-type {_enums.get_model_type_string(model_type)} does not support inpainting.')
 
-            if is_pix2pix:
+            if _enums.model_type_is_hydit(model_type) and help_mode:
+                pass
+            elif is_pix2pix:
                 if is_sdxl:
                     # noinspection PyUnusedLocal
                     pipeline_class = dgenerate.extras.ultraedit.StableDiffusionXLInstructPix2PixPipeline
@@ -4308,6 +4329,12 @@ def _create_pipeline(
     # Ensure model path is specified
     if not model_path:
         raise ValueError('model_path must be specified.')
+
+    if _enums.model_type_is_video_family(model_type):
+        raise UnsupportedPipelineConfigError(
+            f'--model-type {_enums.get_model_type_string(model_type)} is a video model. '
+            'create_pipeline loads image pipelines only. '
+            'Use PipelineWrapper, which loads video models through the video pipeline loader.')
 
     # Offload checks
     _reject_mixed_offload(model_cpu_offload, sequential_cpu_offload, model_group_offload)
@@ -5086,6 +5113,7 @@ def _create_pipeline(
                     dtype=dtype,
                     model_path=model_path,
                     load_embedded=_load_embedded_vae,
+                    auth_token=auth_token,
                 )
 
     # Load UNet
@@ -6067,6 +6095,10 @@ def _create_minimal_pipeline_for_component_extraction(
         control_lora_fuse_scale: float | None = None,
         local_files_only: bool = False
 ):
+    if _enums.model_type_is_video_family(model_type):
+        raise UnsupportedPipelineConfigError(
+            f'--model-type {_enums.get_model_type_string(model_type)} is a video model. '
+            'Component extraction loads image pipelines only.')
     pipeline_class = get_pipeline_class(
         model_type=model_type,
         pipeline_type=pipeline_type,

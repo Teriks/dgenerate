@@ -48,7 +48,9 @@ class _ConfigUndefined(jinja2.Undefined):
     """
     Missing template names stay usable in ``{% if name %}`` tests, which
     first-party configs use for optional flags. Rendering a missing name
-    into output fails instead of becoming an empty option value.
+    into output fails instead of becoming an empty option value. Length,
+    iteration, and ``or`` / ``and`` also fail so a missing name is not
+    treated as empty or false in those uses.
     """
 
     def __str__(self):
@@ -56,6 +58,41 @@ class _ConfigUndefined(jinja2.Undefined):
 
     def __html__(self):
         return self._fail_with_undefined_error()
+
+    def __len__(self):
+        return self._fail_with_undefined_error()
+
+    def __iter__(self):
+        return self._fail_with_undefined_error()
+
+
+def _dgenerate_bool(value):
+    """Reject missing names used with ``or`` / ``and``."""
+    if isinstance(value, jinja2.Undefined):
+        value._fail_with_undefined_error()
+    return value
+
+
+class _ConfigCodeGenerator(jinja2.compiler.CodeGenerator):
+    """Make ``or`` / ``and`` fail on missing names without breaking ``{% if %}``."""
+
+    def visit_Or(self, node, frame):
+        self._visit_boolean_binop(node, frame, 'or')
+
+    def visit_And(self, node, frame):
+        self._visit_boolean_binop(node, frame, 'and')
+
+    def _visit_boolean_binop(self, node, frame, op):
+        self.write('(')
+        self.write("environment.globals['_dgenerate_bool'](")
+        self.visit(node.left, frame)
+        self.write(f') {op} environment.globals[\'_dgenerate_bool\'](')
+        self.visit(node.right, frame)
+        self.write('))')
+
+
+class _ConfigEnvironment(jinja2.Environment):
+    code_generator_class = _ConfigCodeGenerator
 
 
 def _directive_token(line: str) -> str:
@@ -92,19 +129,8 @@ def _trailing_backslash_count(line: str) -> int:
 def _ends_with_line_continuation(line: str) -> bool:
     # An odd trailing backslash continues the line, including inside quotes.
     # ``\set my_prompt "long text \`` is the documented form. An even count is
-    # a literal backslash. A Windows path ending in ``\`` is a directory.
-    if _trailing_backslash_count(line) % 2 == 0:
-        return False
-    token = line.split()[-1] if line.split() else line
-    raw = token
-    if len(raw) >= 2 and raw[0] in '\'"' and raw[-1] == raw[0]:
-        raw = raw[1:-1]
-    body = raw[:-1] if raw.endswith('\\') else raw
-    if '\\' in body:
-        return False
-    if len(body) == 2 and body[1] == ':' and body[0].isalpha():
-        return False
-    return True
+    # a literal backslash. Windows directories in configs use ``/``.
+    return _trailing_backslash_count(line) % 2 == 1
 
 
 # A quoted value, a fully quoted assignment, or anything else up to white space.
@@ -429,7 +455,8 @@ class BatchProcessor:
         :return: rendered string
         """
 
-        jinja_env = jinja2.Environment(undefined=_ConfigUndefined)
+        jinja_env = _ConfigEnvironment(undefined=_ConfigUndefined)
+        jinja_env.globals['_dgenerate_bool'] = _dgenerate_bool
 
         for name, func in self.builtins.items():
             if name in jinja_env.globals:
@@ -831,12 +858,11 @@ class BatchProcessor:
         directive_args = line.split(None, 1)
         if len(directive_args) == 2:
             _messages.log(
-                self.expand_vars(self.render_template(directive_args[1])),
-                censor_secrets_output=False)
+                self.expand_vars(self.render_template(directive_args[1])))
         elif line != '\\print':
             raise BatchProcessError(f'Unknown directive "{line}".')
         else:
-            _messages.log(censor_secrets_output=False)
+            _messages.log()
         return True
 
     def _handle_echo_directive(self, line: str) -> bool:
@@ -848,14 +874,13 @@ class BatchProcessor:
                     *_textprocessing.shell_parse(
                         self.render_template(directive_args[1]),
                         expand_vars_func=self.expand_vars
-                    ),
-                    censor_secrets_output=False)
+                    ))
             except _textprocessing.ShellParseSyntaxError as e:
                 raise BatchProcessError(e) from e
         elif line != '\\echo':
             raise BatchProcessError(f'Unknown directive "{line}".')
         else:
-            _messages.log(censor_secrets_output=False)
+            _messages.log()
         return True
 
     def _handle_template_continuation(self, line: str) -> bool:
@@ -1033,14 +1058,21 @@ class BatchProcessor:
                 else:
                     continuation += '\n' + line.rstrip('\r\n')
                 if not _quotes_are_open(continuation):
-                    closed = continuation.strip()
+                    closed = continuation.strip('\r\n')
                     next_continues = next_line is not None and (
                         next_line.lstrip().startswith('-')
-                        or _ends_with_line_continuation(closed)
+                        or _ends_with_line_continuation(closed.strip())
                     )
+                    quote_continuation = False
                     if next_continues:
-                        last_line = closed
+                        # The quoted value is complete. Further ``--flag`` lines
+                        # are ordinary continuations and must join with spaces
+                        # so ``shell_parse`` sees separate tokens.
+                        continuation = closed.strip()
+                        normal_continuation = True
+                        last_line = continuation
                         continue
+                    continuation = closed
                     run_continuation('')
                 last_line = line_strip
                 continue

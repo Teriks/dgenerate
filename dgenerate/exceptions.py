@@ -49,7 +49,8 @@ def raise_if_not_cuda_oom(e):
         return
     if isinstance(e, RuntimeError):
         msg = str(e).lower()
-        if 'cuda' in msg and 'memory' in msg:
+        if 'out of memory' in msg and (
+                'cuda' in msg or 'hip' in msg or 'cudnn' in msg):
             return
     raise e
 

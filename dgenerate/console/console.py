@@ -706,6 +706,11 @@ class DgenerateConsole(tk.Tk):
             self._write_console_message(str(e), error=True)
 
     def _set_theme(self, name):
+        if name != 'none' and name not in DgenerateCodeView.THEMES:
+            name = 'dgenerate'
+            if self._theme_menu_var.get() != name:
+                self._theme_menu_var.set(name)
+                return
         self._input_text.set_theme(name)
 
         bg = self._input_text.text.cget('bg')
@@ -1316,11 +1321,26 @@ class DgenerateConsole(tk.Tk):
             sash_width = config.get('sash_width', self._sash_width)
             if type(sash_width) is int and 1 <= sash_width <= 30:
                 self._set_sash_width(sash_width)
-            self._theme_menu_var.set(config.get('theme', 'dgenerate'))
-            self._auto_scroll_on_run_check_var.set(config.get('auto_scroll_on_run', True))
-            self._auto_scroll_on_output_check_var.set(config.get('auto_scroll_on_output', False))
-            self._word_wrap_input_check_var.set(config.get('word_wrap_input', True))
-            self._word_wrap_output_check_var.set(config.get('word_wrap_output', True))
+            elif isinstance(sash_width, str):
+                try:
+                    parsed_width = int(sash_width)
+                except ValueError:
+                    parsed_width = None
+                if parsed_width is not None and 1 <= parsed_width <= 30:
+                    self._set_sash_width(parsed_width)
+            theme = config.get('theme', 'dgenerate')
+            if not isinstance(theme, str) or (
+                    theme != 'none' and theme not in DgenerateCodeView.THEMES):
+                theme = 'dgenerate'
+            self._theme_menu_var.set(theme)
+            self._auto_scroll_on_run_check_var.set(
+                _as_bool(config.get('auto_scroll_on_run', True), True))
+            self._auto_scroll_on_output_check_var.set(
+                _as_bool(config.get('auto_scroll_on_output', False), False))
+            self._word_wrap_input_check_var.set(
+                _as_bool(config.get('word_wrap_input', True), True))
+            self._word_wrap_output_check_var.set(
+                _as_bool(config.get('word_wrap_output', True), True))
         else:
             self._theme_menu_var.set('dgenerate')
 
@@ -1333,7 +1353,7 @@ class DgenerateConsole(tk.Tk):
         try:
             with settings_path.open('r', encoding='utf-8') as existing:
                 config = json.load(existing)
-        except (OSError, json.JSONDecodeError):
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
             config = {}
         if not isinstance(config, dict):
             config = {}
@@ -1510,7 +1530,10 @@ class DgenerateConsole(tk.Tk):
         self._multi_line_input_check_var.set(state)
 
     def destroy(self) -> None:
-        self.save_settings()
+        try:
+            self.save_settings()
+        except (OSError, UnicodeDecodeError, ValueError, tk.TclError):
+            pass
         self.kill_shell_process()
 
         # Clean up tearoff image pane
@@ -1809,6 +1832,21 @@ def _silence_appkit_window_move_warning() -> None:
     _silence_appkit_window_move_warning.installed = True
 
 
+def _as_bool(value, default):
+    """Coerce a settings value to bool, or return ``default``."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in {'1', 'true', 'yes', 'on'}:
+            return True
+        if lowered in {'0', 'false', 'no', 'off'}:
+            return False
+    return default
+
+
 def _read_json_file(path, default):
     """Load JSON from ``path``. Corrupt or unreadable files become ``default``."""
     try:
@@ -1835,6 +1873,18 @@ def main(args: collections.abc.Sequence[str]):
     sys.stderr.reconfigure(encoding='utf-8')
 
     if args:
+        if args[0] in {'-h', '--help'}:
+            print('usage: dgenerate --console [CONFIG]')
+            print()
+            print('Open the dgenerate console.')
+            print('CONFIG is an optional .dgen file to load into the editor.')
+            return
+        if args[0].startswith('-'):
+            print(f'Unknown console option: {args[0]}',
+                  file=sys.stderr)
+            print('usage: dgenerate --console [CONFIG]',
+                  file=sys.stderr)
+            sys.exit(1)
         if not os.path.exists(args[0]):
             print(f'File not found: {args[0]}',
                   file=sys.stderr)

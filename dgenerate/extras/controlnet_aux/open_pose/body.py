@@ -31,7 +31,7 @@ class BodyResult(NamedTuple):
 class Body(object):
     def __init__(self, model_path):
         self.model = bodypose_model()
-        model_dict = util.transfer(self.model, torch.load(model_path))
+        model_dict = util.transfer(self.model, torch.load(model_path, map_location='cpu'))
         self.model.load_state_dict(model_dict)
         self.model.eval()
 

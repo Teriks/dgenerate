@@ -2,6 +2,7 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 
 import torch
 
@@ -138,6 +139,31 @@ class TestRepoFormats(unittest.TestCase):
                 config = json.load(handle)
             self.assertEqual(config['weights_dtype'], 'int4')
             self.assertEqual(config['group_size'], 32)
+
+    def test_hub_quantizer_downloads_the_unselected_pipeline(self):
+        captured = {}
+
+        def fake_snapshot(**kwargs):
+            captured.update(kwargs)
+            raise quantexport.QuantExportError('stop after download patterns')
+
+        with unittest.mock.patch(
+                'dgenerate.subcommands.quantize.huggingface_hub.snapshot_download',
+                fake_snapshot):
+            with self.assertRaises(Exception):
+                quantize_command.QuantizeSubCommand(
+                    loaded_by_name='quantize',
+                    plugin_module_paths=[],
+                    args=[
+                        'org/repo', '--subfolders', 'unet',
+                        '--quantizer', 'sdnq;type=int4;group-size=32',
+                        '-o', 'out',
+                    ],
+                )()
+        patterns = captured.get('allow_patterns') or []
+        self.assertIn('tokenizer_3/**', patterns)
+        self.assertIn('**/config.json', patterns)
+        self.assertNotIn('unet/config.json', patterns)
 
     def test_remove_weights_deletes_variant_indexes(self):
         with tempfile.TemporaryDirectory() as folder:

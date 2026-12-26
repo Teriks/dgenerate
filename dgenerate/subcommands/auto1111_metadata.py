@@ -82,7 +82,9 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
         parser.add_argument(
             "-o", "--output",
             type=str,
-            help="Output path for processed image (defaults to overwriting input image)."
+            help="Output path for processed image. PNG and JPEG inputs are overwritten "
+                 "when this is omitted. Other readable inputs, including WebP, are written "
+                 "as a sibling .png file."
         )
 
         parser.add_argument(
@@ -115,6 +117,10 @@ class Auto1111MetadataSubCommand(_subcommand.SubCommand):
 
         if not os.path.exists(args.image):
             _messages.error(f"Input image file does not exist: {args.image}")
+            return 1
+
+        if os.path.isdir(args.image):
+            _messages.error(f"Input image path is a directory: {args.image}")
             return 1
 
         if args.config and not os.path.exists(args.config):

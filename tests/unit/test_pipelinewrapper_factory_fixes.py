@@ -175,6 +175,47 @@ class TestPipelineWrapperFactoryFixes(unittest.TestCase):
         wrapper._resize_condition_reference_images(args)
         self.assertEqual(args.reference_images[0].size, (64, 64))
 
+    def test_independent_condition_references_keep_their_own_sizes(self):
+        wrapper = _wrapper.PipelineWrapper(
+            model_path='black-forest-labs/FLUX.2-dev',
+            model_type=_enums.ModelType.FLUX2,
+            device='cpu',
+        )
+        first = PIL.Image.new('RGB', (100, 50), color='red')
+        second = PIL.Image.new('RGB', (40, 90), color='blue')
+        args = _arguments.GenerationArguments()
+        args.aspect_correct = True
+        args.reference_images = [first, second]
+        wrapper._resize_condition_reference_images(args)
+        self.assertNotEqual(args.reference_images[0].size, args.reference_images[1].size)
+        self.assertEqual(args.reference_images[0].size[0] > args.reference_images[0].size[1], True)
+        self.assertEqual(args.reference_images[1].size[1] > args.reference_images[1].size[0], True)
+
+        sized = _arguments.GenerationArguments()
+        sized.width = 64
+        sized.height = 64
+        sized.aspect_correct = False
+        sized.reference_images = [first, second]
+        wrapper._resize_condition_reference_images(sized)
+        self.assertEqual(sized.reference_images[0].size, (64, 64))
+        self.assertEqual(sized.reference_images[1].size, (64, 64))
+
+    def test_qwen_layered_library_rgba_keeps_alpha(self):
+        wrapper = _wrapper.PipelineWrapper(
+            model_path='Qwen/Qwen-Image-Layered',
+            model_type=_enums.ModelType.QWEN_IMAGE_LAYERED,
+            device='cpu',
+        )
+        rgba = PIL.Image.new('RGBA', (64, 64), color=(255, 0, 0, 0))
+        args = _arguments.GenerationArguments()
+        args.reference_images = [rgba]
+        wrapper._resize_condition_reference_images(args)
+        kept = args.reference_images[0]
+        self.assertEqual(kept.mode, 'RGBA')
+        self.assertEqual(kept.getpixel((0, 0)), (255, 0, 0, 0))
+        layered = wrapper._qwen_layered_reference_images(args.reference_images)
+        self.assertEqual(layered[0].getpixel((0, 0)), (255, 0, 0, 0))
+
     def test_video_pipeline_class_is_not_stable_diffusion(self):
         expected = {
             _enums.ModelType.WAN: diffusers.WanPipeline,
@@ -383,6 +424,157 @@ class TestPipelineWrapperFactoryFixes(unittest.TestCase):
 
         cache_source = inspect.getsource(_pipelines._cache_components_granular)
         self.assertIn('local_files_only=local_files_only', cache_source)
+
+    def test_hydit_help_with_seeds_keeps_hydit_classes(self):
+        import dgenerate.extras.hydit as _hydit
+
+        self.assertIs(
+            _pipelines.get_pipeline_class(
+                _enums.ModelType.HYDIT,
+                _enums.PipelineType.IMG2IMG,
+                help_mode=True),
+            _hydit.HunyuanDiTPipeline)
+        self.assertIs(
+            _pipelines.get_pipeline_class(
+                _enums.ModelType.HYDIT,
+                _enums.PipelineType.INPAINT,
+                help_mode=True),
+            _hydit.HunyuanDiTPipeline)
+        self.assertIsNot(
+            _pipelines.get_pipeline_class(
+                _enums.ModelType.HYDIT,
+                _enums.PipelineType.IMG2IMG,
+                help_mode=True),
+            diffusers.StableDiffusionImg2ImgPipeline)
+
+        wrapper = _wrapper.PipelineWrapper(
+            model_path='Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers',
+            model_type=_enums.ModelType.HYDIT,
+            device='cpu',
+        )
+        args = _arguments.GenerationArguments()
+        args.scheduler_uri = 'help'
+        args.images = [PIL.Image.new('RGB', (64, 64), color='green')]
+        text = wrapper._argument_help_check(args)
+        self.assertIn('Schedulers compatible with:', text)
+        self.assertNotIn('PNDMScheduler', text)
+
+        with self.assertRaises(_pipelines.UnsupportedPipelineConfigError):
+            _pipelines.get_pipeline_class(
+                _enums.ModelType.HYDIT, _enums.PipelineType.IMG2IMG)
+
+    def test_create_pipeline_rejects_video_model_types(self):
+        with self.assertRaises(_pipelines.UnsupportedPipelineConfigError) as raised:
+            _pipelines.create_pipeline(
+                model_path='Wan-AI/Wan2.1-T2V-1.3B-Diffusers',
+                model_type=_enums.ModelType.WAN,
+                device='cpu',
+                local_files_only=True)
+        self.assertIn('video model', str(raised.exception))
+        self.assertIs(
+            _pipelines.get_pipeline_class(_enums.ModelType.WAN),
+            diffusers.WanPipeline)
+
+    def test_sd_family_builtin_vae_receives_auth_token(self):
+        source = inspect.getsource(_pipelines._load_sd_family_embedded_or_builtin_vae)
+        self.assertIn('auth_token=auth_token', source)
+        with open(_pipelines.__file__, encoding='utf-8') as handle:
+            call_source = handle.read()
+        self.assertIn('load_embedded=_load_embedded_vae', call_source)
+        self.assertIn('auth_token=auth_token', call_source)
+
+        captured = {}
+
+        def fake_builtin(model_type, dtype, model_path=None, *,
+                         local_files_only=False, auth_token=None):
+            captured['auth_token'] = auth_token
+            captured['model_path'] = model_path
+            return mock.Mock(model='sd2-community/stable-diffusion-2-1', subfolder='vae')
+
+        def missing():
+            raise _pipelines._d_exceptions.ModelNotFoundError('no vae')
+
+        with mock.patch.object(
+                _pipelines._singlefilecompat,
+                '_sd_family_should_load_builtin_vae',
+                return_value=True), \
+                mock.patch.object(
+                    _pipelines._singlefilecompat,
+                    '_sd_family_builtin_vae_uri',
+                    side_effect=fake_builtin), \
+                mock.patch.object(_pipelines._messages, 'warning'):
+            _pipelines._load_sd_family_embedded_or_builtin_vae(
+                load_vae=lambda uri: 'vae',
+                vae_uri=None,
+                model_type=_enums.ModelType.SD,
+                local_files_only=False,
+                dtype=_enums.DataType.FLOAT16,
+                model_path='stabilityai/stable-diffusion-2-1',
+                load_embedded=missing,
+                auth_token='secret-token')
+        self.assertEqual(captured['auth_token'], 'secret-token')
+
+    def test_adetailer_batch_does_not_divide_or_duplicate(self):
+        first = PIL.Image.new('RGB', (8, 8), color='red')
+        second = PIL.Image.new('RGB', (8, 8), color='blue')
+        expanded = _wrapper.PipelineWrapper._adetailer_batch_images(
+            [first], 2, expand=True)
+        self.assertEqual(expanded, [first, first])
+
+        kept = _wrapper.PipelineWrapper._adetailer_batch_images(
+            [first], 2, expand=False)
+        self.assertEqual(kept, [first])
+
+        with self.assertRaises(_pipelines.UnsupportedPipelineConfigError):
+            _wrapper.PipelineWrapper._adetailer_batch_images([], 2, expand=False)
+        with self.assertRaises(_pipelines.UnsupportedPipelineConfigError):
+            _wrapper.PipelineWrapper._adetailer_batch_images(None, 2, expand=True)
+
+        wrapper = _wrapper.PipelineWrapper(
+            model_path='runwayml/stable-diffusion-v1-5',
+            model_type=_enums.ModelType.SD,
+            adetailer_detector_uris=['face_yolov8n.pt', 'hand_yolov8n.pt'],
+            device='cpu',
+        )
+        wrapper._pipeline = object()
+        outputs = [
+            mock.Mock(images=[first]),
+            mock.Mock(images=[first, second]),
+        ]
+        seen = []
+
+        class _FakeAd:
+            def __init__(self, pipe):
+                self.auto_detect_pipe = True
+                self.crop_control_image = False
+
+            def __call__(self, **kwargs):
+                seen.append(list(kwargs['images']))
+                return outputs[len(seen) - 1]
+
+        args = _arguments.GenerationArguments()
+        with mock.patch.object(_wrapper._asdff_base, 'AdPipelineBase', _FakeAd), \
+                mock.patch.object(
+                    _wrapper._pipelines, 'cache_dit_context',
+                    mock.MagicMock()), \
+                mock.patch.object(
+                    wrapper, '_dype_context', mock.MagicMock()), \
+                mock.patch.object(
+                    wrapper, '_forced_schedule_context', mock.MagicMock()), \
+                mock.patch.object(
+                    wrapper, '_create_pipeline_result',
+                    side_effect=lambda output, **kwargs: output):
+            wrapper._parsed_adetailer_detector_uris[0].get_model_path = (
+                lambda **kwargs: 'face')
+            wrapper._parsed_adetailer_detector_uris[1].get_model_path = (
+                lambda **kwargs: 'hand')
+            wrapper._call_asdff(
+                user_args=args,
+                prompt_weighter=None,
+                pipeline_args={'image': [first, second]},
+                batch_size=2)
+        self.assertEqual(seen[0], [first, second])
+        self.assertEqual(seen[1], [first])
 
 
 if __name__ == '__main__':

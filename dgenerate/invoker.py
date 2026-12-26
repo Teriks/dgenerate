@@ -146,12 +146,15 @@ def _auth_token_from_cli_args(func):
         try:
             token, _ = _arguments.parse_auth_token(cli_args)
         except _arguments.DgenerateUsageError as error:
-            if log_error:
-                _messages.error(f'dgenerate: error: {str(error).strip()}')
-            if throw:
-                raise
-            yield DgenerateExitEvent(func, 1)
-            return
+            if _arguments.help_requested(cli_args):
+                token = None
+            else:
+                if log_error:
+                    _messages.error(f'dgenerate: error: {str(error).strip()}')
+                if throw:
+                    raise
+                yield DgenerateExitEvent(func, 1)
+                return
         with _hfhub.auth_token_context(token):
             yield from func(*args, **kwargs)
 
@@ -290,6 +293,12 @@ def invoke_dgenerate_events(
         return
 
     if plugin_module_paths:
+        missing = [path for path in plugin_module_paths
+                   if _arguments.plugin_path_is_missing(path)]
+        if missing:
+            yield rethrow_with_message(
+                _plugin.ModuleFileNotFoundError(missing[0]))
+            return
         try:
             _plugin.import_plugins(plugin_module_paths)
         except (_plugin.ModuleFileNotFoundError,
@@ -474,6 +483,7 @@ def invoke_dgenerate_events(
                 _plugin.ModuleFileNotFoundError,
                 _subcommands.SubCommandNotFoundError,
                 _subcommands.SubCommandArgumentError,
+                _promptupscalers.PromptUpscalerProcessingError,
                 _hfhub.NonHFDownloadError,
                 _d_exceptions.ModelNotFoundError,
                 _d_exceptions.ConfigNotFoundError,
@@ -546,9 +556,24 @@ def invoke_dgenerate_events(
         yield DgenerateExitEvent(invoke_dgenerate_events, 0)
         return
 
+    parse_args_list = list(args)
+    if _arguments.help_requested(parse_args_list):
+        cleaned = []
+        index = 0
+        while index < len(parse_args_list):
+            token = parse_args_list[index]
+            if token in {'-atk', '--auth-token'}:
+                nxt = parse_args_list[index + 1] if index + 1 < len(parse_args_list) else None
+                if nxt is None or str(nxt).startswith('-'):
+                    index += 1
+                    continue
+            cleaned.append(token)
+            index += 1
+        parse_args_list = cleaned
+
     try:
         arguments = _arguments.parse_args(
-            args,
+            parse_args_list,
             log_error=log_error,
             help_raises=True,
             overrides=config_overrides

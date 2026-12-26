@@ -130,8 +130,19 @@ class TestConsoleImports(unittest.TestCase):
                             raise SystemExit(4)
 
                         prefix = console_pkg.__name__ + "."
+                        optional_backends = {
+                            prefix + "imageviewer_vk",
+                            prefix + "imageviewer_gl",
+                            prefix + "imageviewer_metal",
+                        }
                         for module_info in pkgutil.walk_packages(console_pkg.__path__, prefix):
-                            __import__(module_info.name)
+                            if module_info.name in optional_backends:
+                                try:
+                                    __import__(module_info.name)
+                                except ImportError:
+                                    continue
+                            else:
+                                __import__(module_info.name)
 
                         heavy = _heavy_modules()
                         if heavy:

@@ -546,10 +546,13 @@ passed ``-v``.
 gguf files
 ----------
 
-A ``.gguf`` replaces the transformer or UNet, not the pipeline. The model
-line stays the Hugging Face repo that supplies the VAE and text encoders.
-``--transformer`` gets the file. Exception: the model line can be the GGUF
-when the tensors select the repo, as with an LTX-2 or LTX-2.5 file.
+A ``.gguf`` replaces the transformer or UNet, not the pipeline. SD 1.5 and
+SDXL keep the Hugging Face repo as the model line, and ``--transformer`` or
+``--unet`` gets the file. On a transformer pipeline that loads GGUF as the
+model, the model line can be the GGUF. The parent repo still supplies the
+VAE and text encoders. That includes Flux, SD3, Qwen-Image, Z-Image, LTX-2,
+LTX-2.5, Wan, and the other as-model examples. A Comfy FP8, INT8, or NVFP4
+file can also be the model path.
 Do not set ``quantizer=`` and do not use ``--quantizer gguf``. Quantize a
 text encoder with ``bnb`` or ``sdnq`` and ``--quantizer-map text_encoder``.
 The large encoder is ``text_encoder_2`` on Flux.1 (``flux``, ``flux-fill``,

@@ -43,11 +43,14 @@ _HUB_CONFIG_PATTERNS = (
     '**/tokenizer.json',
     '**/tokenizer_config.json',
     '**/tokenizer.model',
+    '**/spiece.model',
     '**/vocab.txt',
     '**/vocab.json',
     '**/merges.txt',
     '**/special_tokens_map.json',
     '**/added_tokens.json',
+    '**/chat_template.json',
+    '**/chat_template.jinja',
     '**/*index.json',
     '**/*.index.*.json',
     '**/*.safetensors',
@@ -73,8 +76,14 @@ def _acquire_repository(model: str,
                         token: str | None,
                         local_files_only: bool,
                         weight_name: str | None = None,
-                        llama: bool = False) -> str:
-    """A local diffusers folder, downloading a Hub repository into the cache when needed."""
+                        llama: bool = False,
+                        full_pipeline: bool = False) -> str:
+    """A local diffusers folder, downloading a Hub repository into the cache when needed.
+
+    ``full_pipeline`` downloads every component. ``--quantizer`` copies the tree
+    and needs the folders ``--subfolders`` did not select. ``llama`` is accepted
+    so callers can pass the naming flag; sibling tokenizers are fetched either way.
+    """
     if os.path.isdir(model):
         return os.path.abspath(model)
     if os.path.isfile(model):
@@ -83,6 +92,8 @@ def _acquire_repository(model: str,
             f'or .ckpt file, or a diffusers folder.')
     if os.path.exists(model):
         raise _quantexport.QuantExportError(f'"{model}" is not a diffusers folder.')
+    if weight_name:
+        _quantexport.reject_escaped_weight_name(weight_name)
 
     patterns = ['model_index.json', 'modular_model_index.json']
     extra = [
@@ -92,11 +103,14 @@ def _acquire_repository(model: str,
         'tokenizer.json',
         'tokenizer_config.json',
         'tokenizer.model',
+        'spiece.model',
         'vocab.txt',
         'vocab.json',
         'merges.txt',
         'special_tokens_map.json',
         'added_tokens.json',
+        'chat_template.json',
+        'chat_template.jinja',
         '*index.json',
         '*.index.*.json',
         '*.safetensors',
@@ -105,18 +119,17 @@ def _acquire_repository(model: str,
         '*.pth',
         '*.ckpt',
     ]
-    if subfolders:
+    if subfolders and not full_pipeline:
         for name in subfolders:
             prefix = name.strip('/\\').replace('\\', '/')
             patterns.append(f'{prefix}/config.json')
             for item in extra:
                 patterns.append(f'{prefix}/{item}')
-            if llama:
-                sibling = _tokenizer_sibling(prefix)
-                if sibling:
-                    patterns.append(f'{sibling}/**')
-                    for item in extra:
-                        patterns.append(f'{sibling}/{item}')
+            sibling = _tokenizer_sibling(prefix)
+            if sibling:
+                patterns.append(f'{sibling}/**')
+                for item in extra:
+                    patterns.append(f'{sibling}/{item}')
         patterns.extend([
             'scheduler/scheduler_config.json',
             '**/scheduler_config.json',
@@ -126,6 +139,7 @@ def _acquire_repository(model: str,
         patterns.extend([
             'tokenizer/**',
             'tokenizer_2/**',
+            'tokenizer_3/**',
             'scheduler/**',
         ])
     if weight_name:
@@ -524,7 +538,8 @@ class QuantizeSubCommand(_subcommand.SubCommand):
                     token,
                     local_files_only,
                     args.weight_name,
-                    llama=args.llama)
+                    llama=args.llama,
+                    full_pipeline=bool(quantizers))
                 components = _quantexport.weight_targets(
                     root, args.subfolders, args.variant, args.weight_name)
             if file_formats and root is not None:

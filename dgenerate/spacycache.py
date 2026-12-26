@@ -55,11 +55,23 @@ class SpacyModelNotFoundError(_d_exceptions.ModelNotFoundError):
     pass
 
 
+def _discard_unvalidated_partial(path: str) -> None:
+    """Drop a leftover download that cannot be resumed with a validator."""
+    for candidate in (path, path + '.meta'):
+        try:
+            os.remove(candidate)
+        except OSError:
+            pass
+
+
 def _download_whl_file(model_name, url, output_path):
     def progress_bar(*args, **kwargs):
         kwargs.setdefault('desc', f'Downloading spaCy model "{model_name}"...')
         return tqdm.tqdm(*args, **kwargs)
 
+    # These files are not stored with ETag or Last-Modified, so a leftover
+    # partial must not be continued against a newer remote object.
+    _discard_unvalidated_partial(output_path)
     _filecache.download_url_to_file(url, output_path, tqdm_pbar=progress_bar)
 
 
@@ -114,7 +126,28 @@ def _get_compatibility(local_files_only: bool, attempt: int = 0) -> dict:
 
     compatibility_file = os.path.join(cache_directory, 'compatibility.json')
 
-    if not os.path.exists(compatibility_file):
+    def _read_cached_table():
+        with open(compatibility_file, 'r', encoding='utf-8') as file:
+            table = json.load(file)
+        if not isinstance(table, dict):
+            raise json.JSONDecodeError('compatibility table is not an object', '', 0)
+        return table
+
+    cached = None
+    if os.path.exists(compatibility_file):
+        try:
+            cached = _read_cached_table()
+        except (OSError, json.JSONDecodeError, TypeError, ValueError):
+            cached = None
+            if local_files_only or _offline_mode:
+                raise SpacyModelNotFoundError(
+                    f'Could not read spaCy compatibility index "{compatibility_file}".')
+            try:
+                os.remove(compatibility_file)
+            except OSError:
+                pass
+
+    if cached is None:
         if local_files_only or _offline_mode:
             raise SpacyModelNotFoundError(
                 f'Could not download spaCy "{_about.__compatibility__}" '
@@ -122,6 +155,7 @@ def _get_compatibility(local_files_only: bool, attempt: int = 0) -> dict:
             )
 
         partial = compatibility_file + '.partial'
+        _discard_unvalidated_partial(partial)
         try:
             _filecache.download_url_to_file(
                 _about.__compatibility__, partial, tqdm_pbar=None)
@@ -141,25 +175,20 @@ def _get_compatibility(local_files_only: bool, attempt: int = 0) -> dict:
             raise SpacyModelNotFoundError(
                 f'Could not download spaCy "{_about.__compatibility__}", reason: {e}') from e
 
-        return comp_table[version]
-    else:
-        with open(compatibility_file, 'r') as file:
-            comp_table = json.load(file)
+        cached = comp_table
 
-        if attempt == 0:
-            if version not in comp_table:
-                _clear_cache_directory()
-                # wipe out the cache and download a newer version
-                # of the compatibility index
-                return _get_compatibility(local_files_only, attempt=1)
-            else:
-                return comp_table[version]
-        if attempt == 1:
-            if version not in comp_table:
-                raise SpacyModelNotFoundError(
-                    f'Current version of spaCy ({version}) '
-                    f'not found in "{compatibility_file}"')
-            return comp_table[version]
+    if attempt == 0:
+        if version not in cached:
+            _clear_cache_directory()
+            # wipe out the cache and download a newer version
+            # of the compatibility index
+            return _get_compatibility(local_files_only, attempt=1)
+        return cached[version]
+    if version not in cached:
+        raise SpacyModelNotFoundError(
+            f'Current version of spaCy ({version}) '
+            f'not found in "{compatibility_file}"')
+    return cached[version]
 
 
 def _dependency_installed(package_name: str) -> bool:

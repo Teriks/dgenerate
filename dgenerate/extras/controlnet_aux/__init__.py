@@ -37,7 +37,11 @@ def __getattr__(name):
         # Submodules such as ``leres`` are reached as attributes after
         # ``import dgenerate.extras.controlnet_aux as cna``.
         module = importlib.import_module(f'.{name}', __name__)
-    except ModuleNotFoundError:
+    except ModuleNotFoundError as error:
+        missing = error.name or ''
+        submodule = f'{__name__}.{name}'
+        if missing not in {name, submodule}:
+            raise
         raise AttributeError(f'module {__name__!r} has no attribute {name!r}') from None
     globals()[name] = module
     return module

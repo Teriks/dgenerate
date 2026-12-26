@@ -635,6 +635,10 @@ def _download_installer(parent, tag: str, install_dir: str):
                 status = 'missing'
                 return
             asset_name, download_url = found
+            asset_name = os.path.basename(str(asset_name).replace('\\', '/'))
+            if not asset_name or asset_name in {'.', '..'}:
+                status = 'failed'
+                return
             path = os.path.join(install_dir, asset_name)
 
             def report(done, total):

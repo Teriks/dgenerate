@@ -836,6 +836,7 @@ Example usage:
     dgenerate --set prompt="a red sports car" --setp steps=50 --file config.dgen
 
     # Provide a different model and model type
+    # black-forest-labs/FLUX.1-dev is gated.
     dgenerate --set model="black-forest-labs/FLUX.1-dev" model_type=flux --file config.dgen
 
 The ``--set`` and ``--setp`` meta arguments can only be used from the command line

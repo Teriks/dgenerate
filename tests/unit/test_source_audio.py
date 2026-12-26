@@ -107,6 +107,11 @@ class TestSourceAudio(unittest.TestCase):
         try:
             self.assertEqual(len(container.streams.audio), 1)
             self.assertGreater(container.streams.audio[0].duration or 0, 0)
+            video = container.streams.video[0]
+            audio = container.streams.audio[0]
+            video_seconds = float(video.duration * video.time_base) if video.duration else frames / fps
+            audio_seconds = float(audio.duration * audio.time_base) if audio.duration else 0
+            self.assertLessEqual(audio_seconds, video_seconds + 0.05)
         finally:
             container.close()
 

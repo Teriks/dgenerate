@@ -260,6 +260,31 @@ def _weight_candidates(variant: str | None) -> list[str]:
     return names
 
 
+def reject_escaped_weight_name(weight_name: str) -> None:
+    """Reject ``--weight-name`` values that leave the component or model folder.
+
+    :raises QuantExportError: The name is absolute or contains ``..``.
+    """
+    if not weight_name:
+        return
+    if os.path.isabs(weight_name) or (len(weight_name) >= 2 and weight_name[1] == ':'):
+        raise QuantExportError(
+            f'--weight-name "{weight_name}" must stay inside the component folder.')
+    parts = [part for part in str(weight_name).replace('\\', '/').split('/') if part not in ('', '.')]
+    if any(part == '..' for part in parts):
+        raise QuantExportError(
+            f'--weight-name "{weight_name}" must stay inside the component folder.')
+
+
+def _is_path_inside(root: str, path: str) -> bool:
+    root_abs = os.path.abspath(root)
+    path_abs = os.path.abspath(path)
+    try:
+        return os.path.commonpath([root_abs, path_abs]) == root_abs
+    except ValueError:
+        return False
+
+
 def find_weight_file(directory: str,
                      variant: str | None = None,
                      weight_name: str | None = None) -> str | None:
@@ -268,7 +293,11 @@ def find_weight_file(directory: str,
     ``weight_name`` is a file in that folder, such as ``model.fp16.safetensors``.
     """
     if weight_name:
-        path = os.path.join(directory, weight_name)
+        reject_escaped_weight_name(weight_name)
+        path = os.path.abspath(os.path.join(directory, weight_name))
+        if not _is_path_inside(directory, path):
+            raise QuantExportError(
+                f'--weight-name "{weight_name}" must stay inside the component folder.')
         return path if os.path.isfile(path) else None
     for name in _weight_candidates(variant):
         path = os.path.join(directory, name)
@@ -484,13 +513,18 @@ def weight_targets(root: str,
                    variant: str | None = None,
                    weight_name: str | None = None) -> list[tuple[str, str, str | None]]:
     """``(component name, directory, weight file name in that directory)``."""
+    if weight_name:
+        reject_escaped_weight_name(weight_name)
     if weight_name and ('/' in weight_name or '\\' in weight_name):
         if subfolders:
             raise QuantExportError(
                 '--weight-name includes a path, which already selects the component. '
                 'Do not also pass --subfolders.')
         relative = weight_name.replace('\\', '/').strip('/')
-        path = os.path.normpath(os.path.join(root, *relative.split('/')))
+        path = os.path.abspath(os.path.normpath(os.path.join(root, *relative.split('/'))))
+        if not _is_path_inside(root, path):
+            raise QuantExportError(
+                f'--weight-name "{weight_name}" must stay inside the component folder.')
         if not os.path.isfile(path):
             raise QuantExportError(f'Weight file "{weight_name}" was not found in "{root}".')
         parent = os.path.dirname(relative)
@@ -1117,7 +1151,7 @@ def export_component(state: dict[str, torch.Tensor],
         _messages.log(f'Wrote {path} ({detail}).')
         written.append(path)
     if written:
-        _copy_text_sidecars(source_dir, output_dir, config)
+        _copy_text_sidecars(source_dir, output_dir, config, stem)
     return written
 
 
@@ -1129,6 +1163,7 @@ _TEXT_SIDECARS = (
     'tokenizer_config.json',
     'tokenizer.json',
     'tokenizer.model',
+    'spiece.model',
     'special_tokens_map.json',
     'added_tokens.json',
     'vocab.json',
@@ -1139,34 +1174,41 @@ _TEXT_SIDECARS = (
 )
 
 
-def _copy_text_sidecars(source_dir: str | None, output_dir: str, config: dict | None) -> None:
-    """Config, tokenizer, and processor files beside a text quant.
+def _copy_text_sidecars(source_dir: str | None,
+                        output_dir: str,
+                        config: dict | None,
+                        stem: str | None = None) -> None:
+    """Config, tokenizer, and processor files for one text encoder.
 
-    Loading the quant for generation does not read ``config.json``. The copy
-    is there for a later quantize of that file, and for anything else that
-    looks beside the weights for the architecture. A folder that already has
-    ``config.json`` is left alone.
+    Each encoder writes into its own folder under ``output_dir``, named from
+    the component stem, so a later T5 export cannot inherit CLIP
+    ``config.json`` or ``tokenizer.json``. Loading the quant for generation
+    does not read those copies. They are there for a later quantize of that
+    encoder, and for anything else that looks for the architecture.
     """
     if not source_dir or not isinstance(config, dict):
         return
-    if (not _is_text_encoder(os.path.basename(os.path.abspath(source_dir)), config)
+    source_stem = os.path.basename(os.path.abspath(source_dir))
+    if (not _is_text_encoder(source_stem, config)
             and _text_architecture(str(config.get('model_type') or '')) is None):
         return
+    folder_name = (stem or source_stem).replace('\\', '/').rstrip('/').split('/')[-1] or source_stem
+    destination_dir = os.path.join(output_dir, folder_name)
+    os.makedirs(destination_dir, exist_ok=True)
     copied = []
     directories = [source_dir]
     parent = os.path.dirname(os.path.abspath(source_dir))
-    stem = os.path.basename(os.path.abspath(source_dir))
     sibling = None
-    if stem == 'text_encoder':
+    if source_stem == 'text_encoder':
         sibling = 'tokenizer'
-    elif stem.startswith('text_encoder_'):
-        sibling = 'tokenizer_' + stem[len('text_encoder_'):]
+    elif source_stem.startswith('text_encoder_'):
+        sibling = 'tokenizer_' + source_stem[len('text_encoder_'):]
     if sibling:
         sibling_dir = os.path.join(parent, sibling)
         if os.path.isdir(sibling_dir):
             directories.append(sibling_dir)
     for name in _TEXT_SIDECARS:
-        destination = os.path.join(output_dir, name)
+        destination = os.path.join(destination_dir, name)
         if os.path.exists(destination):
             continue
         for directory in directories:
@@ -1176,4 +1218,4 @@ def _copy_text_sidecars(source_dir: str | None, output_dir: str, config: dict | 
                 copied.append(name)
                 break
     if copied:
-        _messages.log('Copied the config and processor beside the quant.')
+        _messages.log(f'Copied the config and processor into {destination_dir}.')

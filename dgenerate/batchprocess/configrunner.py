@@ -995,10 +995,28 @@ class ConfigRunner(_batchprocessor.BatchProcessor):
                 for f in open_files:
                     f.close()
 
+            if piped_stdout is not None:
+                try:
+                    piped_stdout.close()
+                except OSError:
+                    pass
+                piped_stdout = None
+
             for p in open_processes:
                 if p.poll() is None:
                     p.terminate()
                     return_code = p.wait()
+                for stream in (p.stdout, p.stderr):
+                    if stream is not None:
+                        try:
+                            stream.close()
+                        except OSError:
+                            pass
+                if p.stdin is not None and p.stdin is not sys.stdin:
+                    try:
+                        p.stdin.close()
+                    except OSError:
+                        pass
 
         return return_code
 

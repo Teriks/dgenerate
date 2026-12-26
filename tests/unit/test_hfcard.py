@@ -177,7 +177,20 @@ class TestModelCard(unittest.TestCase):
         self.assertEqual(hfcard.components_in_filenames(files), ['text_encoder'])
         predicted = hfcard._predicted_files(
             ['F16'], [], False, True, ['text_encoder'])
-        self.assertIn('mmproj-text_encoder-F16-llama.gguf', predicted)
+        self.assertNotIn('mmproj-text_encoder-F16-llama.gguf', predicted)
+        with tempfile.TemporaryDirectory() as model:
+            encoder = os.path.join(model, 'text_encoder')
+            os.makedirs(encoder)
+            with open(os.path.join(encoder, 'config.json'), 'w', encoding='utf-8') as handle:
+                json.dump({'model_type': 't5'}, handle)
+            predicted = hfcard._predicted_files(
+                ['F16'], [], False, True, ['text_encoder'], model)
+            self.assertNotIn('mmproj-text_encoder-F16-llama.gguf', predicted)
+            with open(os.path.join(encoder, 'config.json'), 'w', encoding='utf-8') as handle:
+                json.dump({'model_type': 'qwen3_vl', 'vision_config': {'hidden_size': 8}}, handle)
+            predicted = hfcard._predicted_files(
+                ['F16'], [], False, True, ['text_encoder'], model)
+            self.assertIn('mmproj-text_encoder-F16-llama.gguf', predicted)
 
     def test_local_preview_reads_pipeline_and_component_class(self):
         with tempfile.TemporaryDirectory() as model:

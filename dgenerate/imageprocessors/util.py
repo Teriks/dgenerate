@@ -20,6 +20,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 import os
 import typing
+import urllib.parse
 
 import dgenerate.messages as _messages
 import dgenerate.textprocessing as _textprocessing
@@ -40,22 +41,195 @@ _ADETAILER_OFFICIAL_ASSETS = {
     'deepfashion2_yolov8s-seg.pt',
 }
 
+# Hugging Face repos whose detector weights dgenerate downloads by name.
+_OFFICIAL_HF_REPOS = {
+    'bingsu/adetailer',
+}
 
-def is_official_yolo_asset(model_spec: str | None, model_path: str | None = None) -> bool:
-    """True when the model is a known official Ultralytics or ADetailer asset."""
+
+def _official_yolo_asset_names() -> set[str]:
     names = set(_ADETAILER_OFFICIAL_ASSETS)
     try:
         from ultralytics.utils.downloads import GITHUB_ASSETS_NAMES
         names.update(GITHUB_ASSETS_NAMES)
     except Exception:
         pass
+    return names
 
-    for candidate in (model_spec, model_path):
+
+def _normalized_spec(value: str) -> str:
+    return str(value).split('?')[0].replace('\\', '/').strip()
+
+
+def _is_url_spec(value: str) -> bool:
+    text = str(value).strip()
+    lowered = text.lower()
+    return '://' in text or lowered.startswith('http:') or lowered.startswith('https:')
+
+
+def _is_bare_asset_name(value: str) -> bool:
+    """True for an official filename with no directory, drive, or URL."""
+    text = str(value).strip()
+    if not text or _is_url_spec(text):
+        return False
+    normalized = _normalized_spec(text)
+    if '/' in normalized or os.path.isabs(text):
+        return False
+    return normalized not in {'.', '..'}
+
+
+def _is_official_hf_repo_spec(value: str) -> bool:
+    normalized = _normalized_spec(value).strip('/').lower()
+    if normalized in _OFFICIAL_HF_REPOS:
+        return True
+    return normalized.startswith('ultralytics/') and normalized.count('/') == 1
+
+
+def _official_download_url(value: str, names: set[str]) -> bool:
+    """True for a Hugging Face or GitHub URL that points at an official asset."""
+    if not _is_url_spec(value):
+        return False
+    parsed = urllib.parse.urlparse(str(value).strip())
+    host = parsed.netloc.lower()
+    path = urllib.parse.unquote(parsed.path)
+    filename = os.path.basename(path.split('?')[0])
+    if filename not in names:
+        return False
+    parts = [part for part in path.split('/') if part]
+    if host in {'huggingface.co', 'www.huggingface.co', 'hf.co'}:
+        if len(parts) >= 2:
+            repo = f'{parts[0]}/{parts[1]}'.lower()
+            return repo in _OFFICIAL_HF_REPOS or parts[0].lower() == 'ultralytics'
+        return False
+    if host in {'github.com', 'www.github.com'}:
+        return len(parts) >= 1 and parts[0].lower() == 'ultralytics'
+    return False
+
+
+def _hf_hub_cache_root() -> str | None:
+    try:
+        import huggingface_hub.constants as _hf_constants
+        return _hf_constants.HF_HUB_CACHE
+    except Exception:
+        return None
+
+
+def _ultralytics_weights_root() -> str | None:
+    try:
+        from ultralytics.utils import SETTINGS
+        weights_dir = SETTINGS.get('weights_dir') if hasattr(SETTINGS, 'get') else None
+        if weights_dir:
+            return str(weights_dir)
+    except Exception:
+        pass
+    return None
+
+
+def _path_is_under(path: str, root: str) -> bool:
+    try:
+        resolved = os.path.realpath(path)
+        resolved_root = os.path.realpath(root)
+        return os.path.commonpath([resolved, resolved_root]) == resolved_root
+    except (OSError, ValueError):
+        return False
+
+
+def _hf_cache_repo_id(path: str) -> str | None:
+    """Return ``org/name`` when ``path`` sits in a Hugging Face hub snapshot."""
+    root = _hf_hub_cache_root()
+    if not root or not _path_is_under(path, root):
+        return None
+    try:
+        relative = os.path.relpath(os.path.realpath(path), os.path.realpath(root))
+    except (OSError, ValueError):
+        return None
+    first = relative.replace('\\', '/').split('/', 1)[0]
+    if not first.startswith('models--'):
+        return None
+    repo = first[len('models--'):].replace('--', '/')
+    return repo or None
+
+
+def _is_official_hf_repo_id(repo_id: str | None) -> bool:
+    if not repo_id:
+        return False
+    normalized = repo_id.replace('\\', '/').strip('/').lower()
+    if normalized in _OFFICIAL_HF_REPOS:
+        return True
+    return normalized.startswith('ultralytics/') and normalized.count('/') == 1
+
+
+def _cached_official_filename(path: str, names: set[str]) -> bool:
+    return os.path.basename(_normalized_spec(path)) in names
+
+
+def _path_in_official_download_cache(path: str, names: set[str]) -> bool:
+    """True when ``path`` is an official asset in a known download cache.
+
+    The dgenerate web cache is excluded: arbitrary URLs land there, including
+    files whose stored name happens to match an official asset.
+    """
+    if not path or _is_url_spec(path):
+        return False
+    if not _cached_official_filename(path, names):
+        return False
+
+    repo_id = _hf_cache_repo_id(path)
+    if _is_official_hf_repo_id(repo_id):
+        return True
+
+    weights_root = _ultralytics_weights_root()
+    if weights_root and _path_is_under(path, weights_root):
+        return True
+    return False
+
+
+def _spec_is_arbitrary_user_source(model_spec: str, names: set[str]) -> bool:
+    """True for a user path or URL that must never unlock unsafe unpickling."""
+    if _is_url_spec(model_spec):
+        return not _official_download_url(model_spec, names)
+    if _is_bare_asset_name(model_spec):
+        return model_spec.strip() not in names
+    if _is_official_hf_repo_spec(model_spec):
+        return False
+    if _path_in_official_download_cache(model_spec, names):
+        return False
+    # Any remaining directory, drive, or relative path is a user location.
+    return True
+
+
+def is_official_yolo_asset(model_spec: str | None, model_path: str | None = None) -> bool:
+    """True when the model is a known official Ultralytics or ADetailer asset.
+
+    Official means an exact asset filename with no directory or URL, an
+    official Hugging Face repo slug, or a file that lives in a known download
+    cache for those assets. A matching basename on an arbitrary path or URL
+    is not official.
+    """
+    names = _official_yolo_asset_names()
+
+    if model_spec:
+        spec = str(model_spec)
+        if _spec_is_arbitrary_user_source(spec, names):
+            return False
+        if _is_bare_asset_name(spec) and spec.strip() in names:
+            return True
+        if _is_official_hf_repo_spec(spec) or _official_download_url(spec, names):
+            if model_path:
+                return _path_in_official_download_cache(str(model_path), names) or (
+                    _is_bare_asset_name(str(model_path)) and str(model_path).strip() in names
+                )
+            return True
+
+    for candidate in (model_path, model_spec):
         if not candidate:
             continue
-        text = str(candidate).split('?')[0].replace('\\', '/')
-        base = os.path.basename(text)
-        if text in names or base in names:
+        text = str(candidate)
+        if _is_url_spec(text):
+            continue
+        if _path_in_official_download_cache(text, names):
+            return True
+        if _is_bare_asset_name(text) and text.strip() in names:
             return True
     return False
 

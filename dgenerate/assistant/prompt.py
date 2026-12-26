@@ -1343,6 +1343,9 @@ def _memory_spec(kind: str | None, cuda: bool, gib: float, bitsandbytes: bool, s
         mapped = quantizer if quantizer and gib > 12 else None
         offload = 'sequential' if (not cuda or gib <= 16) else None
         return MemorySpec(offload, quantizer=mapped, quantizer_map=('text_encoder',) if mapped else None)
+    if kind == 'zimage-comfy-model':
+        offload = 'sequential' if (not cuda or gib <= 16) else None
+        return MemorySpec(offload)
     if kind == 'zimage-sdnq':
         if not cuda or gib <= 16:
             return MemorySpec('cpu', forbid_quantizer=True)
@@ -1366,6 +1369,10 @@ _UNCHECKED_TYPES = frozenset({
 _FLUX_TYPES = frozenset({'flux', 'flux-fill', 'flux-kontext'})
 _QWEN_TYPES = frozenset({'qwen-image', 'qwen-image-edit', 'qwen-image-layered'})
 _PREQUANTIZED = re.compile(r'\.gguf|fp8|fp4|nvfp4|int8|q\d-k|q4-0|q8-0', re.IGNORECASE)
+# Comfy all-in-one files that already hold the text encoders.
+_ALL_IN_ONE_FILE = re.compile(
+    r'incl[_-]?clips|t5xxlfp8|flux1-schnell-fp8|schnell-fp8',
+    re.IGNORECASE)
 
 
 def _norm_blob(*parts: str | None) -> str:
@@ -1376,12 +1383,18 @@ def _is_prequantized(*parts: str | None) -> bool:
     return bool(_PREQUANTIZED.search(_norm_blob(*parts)))
 
 
+def _file_includes_text_encoders(path: str | None) -> bool:
+    return bool(path and _ALL_IN_ONE_FILE.search(str(path).replace('\\', '/')))
+
+
 def memory_kind(model_type: str, model_path: str, transformer: str | None = None,
                 text_encoders: collections.abc.Iterable[str] | None = None,
                 control_loras: collections.abc.Iterable[str] | None = None) -> str | None:
     """Which memory row an invocation uses. ``None`` means the examples set no flags."""
     mt = (model_type or '').lower()
-    prequantized = _is_prequantized(transformer)
+    # A GGUF or FP8 file as the model path is the same prequantized transformer
+    # as --transformer. Official as-model and Comfy single-file configs use that form.
+    prequantized = _is_prequantized(transformer) or _is_prequantized(model_path)
     text_prequantized = _is_prequantized(*(text_encoders or ()))
     if mt in _UNCHECKED_TYPES:
         return None
@@ -1390,7 +1403,7 @@ def memory_kind(model_type: str, model_path: str, transformer: str | None = None
     if mt in _SEQUENTIAL_TYPES:
         return 'sequential'
     if mt == 'ltx-video':
-        return 'ltx-gguf' if _is_prequantized(transformer) else 'ltx-full'
+        return 'ltx-gguf' if prequantized else 'ltx-full'
     if mt == 's-cascade':
         return 'cascade'
     if mt == 'kolors':
@@ -1401,13 +1414,23 @@ def memory_kind(model_type: str, model_path: str, transformer: str | None = None
     if mt == 'z-image':
         if 'sdnq' in _norm_blob(model_path):
             return 'zimage-sdnq'
-        return 'zimage-pre' if prequantized else 'zimage-full'
+        blob = _norm_blob(model_path, transformer)
+        if prequantized and (transformer or '.gguf' in blob):
+            return 'zimage-pre'
+        if prequantized:
+            # Official Comfy INT8 as-model examples keep the prequantized
+            # offload and do not add a second text-encoder quantizer.
+            return 'zimage-comfy-model'
+        return 'zimage-full'
     if mt in ('sd3', 'sd3-pix2pix'):
+        if prequantized and (text_prequantized or _file_includes_text_encoders(model_path)):
+            return 'packed-cpu'
         return 'sd3-pre' if prequantized else 'sd3-full'
     if mt in _FLUX_TYPES:
-        if prequantized and text_prequantized:
+        blob = _norm_blob(model_path, transformer)
+        if prequantized and (text_prequantized or _file_includes_text_encoders(model_path)):
             return 'packed-cpu'
-        if prequantized and '.gguf' in _norm_blob(transformer):
+        if prequantized and '.gguf' in blob:
             return 'flux-gguf'
         if prequantized:
             return 'flux-comfy'

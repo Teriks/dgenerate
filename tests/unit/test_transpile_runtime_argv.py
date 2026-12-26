@@ -7,9 +7,6 @@ from dgenerate.transpile.runtime import Script
 class TestTranspileRuntimeArgv(unittest.TestCase):
     def test_run_argv_applies_verbose_and_plugin_modules(self):
         script = Script()
-        config = Mock()
-        config.plugin_module_paths = ['foo.py']
-        config.verbose = True
         script.render_loop = Mock()
         entered = {}
 
@@ -21,10 +18,13 @@ class TestTranspileRuntimeArgv(unittest.TestCase):
             def __exit__(self_inner, *args):
                 return False
 
-        with patch('dgenerate.arguments.parse_args', return_value=config), \
-                patch.object(script, 'options', return_value=Options()) as options, \
+        with patch.object(script, 'options', return_value=Options()) as options, \
                 patch.object(script, '_refresh_templates'):
-            script.run_argv(['model', '-v', '--plugin-modules', 'foo.py'])
+            script.run_argv(
+                ['stabilityai/sd-turbo', '-v', '--plugin-modules', 'foo.py'])
         options.assert_called_once_with(verbose=True, plugin_module_paths=['foo.py'])
         self.assertTrue(entered.get('yes'))
         script.render_loop.run.assert_called_once()
+        parsed = script.render_loop.config
+        self.assertTrue(parsed.verbose)
+        self.assertEqual(list(parsed.plugin_module_paths), ['foo.py'])

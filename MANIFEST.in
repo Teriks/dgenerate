@@ -1,5 +1,8 @@
 include dgenerate/icon.ico
 include dgenerate/config_icon.ico
+# setup.py reads these files while building metadata and installing from sdist.
+include poetry/pyproject.toml
+include poetry/poetry.lock
 recursive-include dgenerate *.json
 recursive-include dgenerate/console/themes *.toml
 recursive-include dgenerate/console/schemas *.json

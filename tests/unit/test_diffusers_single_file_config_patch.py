@@ -1,11 +1,14 @@
 import json
 import os
 import unittest
+from unittest.mock import patch
 
 import dgenerate  # noqa: F401  applies patches
 import dgenerate._patches.diffusers_single_file_config_patch as _patch
 import dgenerate.pipelinewrapper.pipelines as _pipelines
+import dgenerate.vendoredhubconfigs as _vendored
 import huggingface_hub
+import huggingface_hub.errors
 
 
 class TestDiffusersSingleFileConfigPatch(unittest.TestCase):
@@ -28,6 +31,7 @@ class TestDiffusersSingleFileConfigPatch(unittest.TestCase):
         self.assertIs(
             huggingface_hub.snapshot_download, _patch._snapshot_download_for_single_file)
         self.assertIs(transformers_hub.cached_file, _patch._patched_cached_file)
+        self.assertIs(transformers_hub.cached_files, _patch._patched_cached_files)
 
     def test_config_like_files_include_tokenizer_payloads(self):
         for name in (
@@ -72,6 +76,108 @@ class TestDiffusersSingleFileConfigPatch(unittest.TestCase):
                 'hub_configs',
                 'models--stabilityai--stable-diffusion-x4-upscaler',
                 'model_index.json',
+            ),
+            path.replace('/', os.sep),
+        )
+
+
+class TestVendoredSnapshotAndCacheLookup(unittest.TestCase):
+    _REPO = 'stable-diffusion-v1-5/stable-diffusion-v1-5'
+    _CONFIG_PATTERNS = ['**/*.json', '*.json', '*.txt', '**/*.txt', '**/*.model']
+
+    def test_config_only_snapshot_serves_vendored_configs(self):
+        with patch.object(
+                _patch, '_original_snapshot_download',
+                side_effect=AssertionError('config-only snapshots must stay vendored')):
+            path = huggingface_hub.snapshot_download(
+                self._REPO,
+                local_files_only=True,
+                allow_patterns=self._CONFIG_PATTERNS,
+            )
+        self.assertTrue(os.path.isfile(os.path.join(path, 'model_index.json')))
+        self.assertEqual(os.listdir(os.path.join(path, 'unet')), ['config.json'])
+        self.assertTrue(_vendored.has_vendored_configs(self._REPO))
+
+    def test_full_snapshot_local_files_only_uses_the_hub(self):
+        hub_error = huggingface_hub.errors.LocalEntryNotFoundError(
+            'weights missing from cache')
+        with patch.object(
+                _patch, '_original_snapshot_download', side_effect=hub_error) as original:
+            with self.assertRaises(huggingface_hub.errors.LocalEntryNotFoundError):
+                huggingface_hub.snapshot_download(self._REPO, local_files_only=True)
+        original.assert_called_once()
+        self.assertEqual(original.call_args.args[0], self._REPO)
+        self.assertTrue(original.call_args.kwargs.get('local_files_only'))
+
+    def test_online_full_snapshot_falls_through_to_the_hub(self):
+        with patch.object(
+                _patch, '_original_snapshot_download',
+                return_value='hub-weight-snapshot') as original:
+            path = huggingface_hub.snapshot_download(self._REPO)
+        self.assertEqual(path, 'hub-weight-snapshot')
+        original.assert_called_once()
+
+    def test_disable_telemetry_does_not_serve_a_vendored_weight_snapshot(self):
+        import diffusers.utils.hub_utils as hub_utils
+
+        with patch.object(hub_utils, 'HF_HUB_DISABLE_TELEMETRY', True), \
+                patch.object(
+                    _patch, '_original_snapshot_download',
+                    return_value='hub-weight-snapshot') as original:
+            path = huggingface_hub.snapshot_download(self._REPO)
+        self.assertEqual(path, 'hub-weight-snapshot')
+        original.assert_called_once()
+
+    def test_cached_file_weight_miss_does_not_recurse(self):
+        import transformers.utils.hub as transformers_hub
+
+        hub_error = OSError('text encoder weights missing from cache')
+        with patch.object(
+                _patch, '_original_cached_files', side_effect=hub_error) as original:
+            with self.assertRaises(OSError):
+                transformers_hub.cached_file(
+                    self._REPO,
+                    'model.safetensors',
+                    subfolder='text_encoder',
+                    local_files_only=True,
+                )
+        original.assert_called()
+        self.assertEqual(original.call_args.args[1], ['model.safetensors'])
+
+    def test_cached_files_weight_miss_uses_original_lookup(self):
+        import transformers.utils.hub as transformers_hub
+
+        fake = os.path.join('hub-cache', 'text_encoder', 'model.safetensors')
+        with patch.object(
+                _patch, '_original_cached_files', return_value=[fake]) as original:
+            paths = transformers_hub.cached_files(
+                self._REPO,
+                ['model.safetensors'],
+                subfolder='text_encoder',
+                local_files_only=True,
+            )
+        self.assertEqual(paths, [fake])
+        original.assert_called()
+
+    def test_cached_file_still_serves_vendored_unet_config(self):
+        import transformers.utils.hub as transformers_hub
+
+        with patch.object(
+                _patch, '_original_cached_files',
+                side_effect=AssertionError('vendored configs must not hit the Hub')):
+            path = transformers_hub.cached_file(
+                self._REPO,
+                'config.json',
+                subfolder='unet',
+                local_files_only=True,
+            )
+        self.assertTrue(os.path.isfile(path))
+        self.assertIn(
+            os.path.join(
+                'hub_configs',
+                'models--stable-diffusion-v1-5--stable-diffusion-v1-5',
+                'unet',
+                'config.json',
             ),
             path.replace('/', os.sep),
         )

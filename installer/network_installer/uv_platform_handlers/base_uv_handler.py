@@ -38,13 +38,13 @@ import tarfile
 import tempfile
 import time
 import traceback
-import urllib.request
 import zipfile
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 import certifi
 from packaging import version as pkg_version
+from network_installer.http_download import download_url_to_file
 from network_installer.safe_extract import safe_extract_tar, safe_extract_zip
 from network_installer.platform_detection import (
     detect_gpu,
@@ -152,16 +152,16 @@ class BasePlatformHandler(ABC):
             url = self.get_uv_download_url()
             self.log_callback(f"Downloading uv from: {url}")
 
-            # Create temporary file for download
-            with tempfile.NamedTemporaryFile(delete=False,
-                                             suffix='.zip' if self.system == 'windows' else '.tar.gz') as tmp_file:
-                # Download uv
-                with urllib.request.urlopen(url, context=self._ssl_context) as response:
-                    shutil.copyfileobj(response, tmp_file)
-                tmp_path = tmp_file.name
-
-            # Extract uv
+            # Keep a stable partial path so a failed download can resume.
             self.uv_dir.mkdir(parents=True, exist_ok=True)
+            suffix = '.zip' if self.system == 'windows' else '.tar.gz'
+            tmp_path = str(self.uv_dir / f'uv-download{suffix}')
+            download_url_to_file(
+                url,
+                tmp_path,
+                ssl_context=self._ssl_context,
+                headers={'User-Agent': 'dgenerate-network-installer/1.0'},
+            )
 
             if self.system == 'windows':
                 # Extract zip file

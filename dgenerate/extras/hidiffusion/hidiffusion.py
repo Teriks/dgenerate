@@ -382,7 +382,7 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                     self.check_inputs(
                         prompt,
                         prompt_2,
-                        control_image,
+                        image,
                         strength,
                         num_inference_steps,
                         callback_steps,
@@ -401,7 +401,7 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                     self.check_inputs(
                         prompt,
                         prompt_2,
-                        control_image,
+                        image,
                         strength,
                         num_inference_steps,
                         callback_steps,
@@ -410,9 +410,9 @@ def make_diffusers_sdxl_controlnet_ppl(block_class):
                         prompt_embeds,
                         negative_prompt_embeds,
                         pooled_prompt_embeds,
+                        negative_pooled_prompt_embeds,
                         ip_adapter_image,
                         ip_adapter_image_embeds,
-                        negative_pooled_prompt_embeds,
                         controlnet_conditioning_scale,
                         control_guidance_start,
                         control_guidance_end,

@@ -21,6 +21,8 @@
 
 import argparse
 import collections.abc
+import importlib.util
+import os
 import re
 import sys
 import typing
@@ -5561,7 +5563,8 @@ def _create_parser(add_model=True, add_help=True, prints_usage=True):
                     text prompt is considered. Low values draw more data from images unrelated
                     to text prompt.
                     
-                    Omitting this lets the pipeline choose. Qwen-Image 2.1 uses 1.
+                    Omitting this lets the pipeline choose. Qwen-Image uses 4.0.
+                    Qwen-Image 2.1 uses 1.
                     Krea 2 uses 0 when the checkpoint is distilled and 4.5 otherwise.
                     Kandinsky 5 Image uses 3.5. FLUX.3 uses 1 on the distilled
                     checkpoint and 3.5 on the base checkpoint. The distilled
@@ -6647,6 +6650,138 @@ def is_valid_option(option: str):
     return option in _all_valid_options
 
 
+_MODEL_FILE_SUFFIXES = (
+    '.safetensors', '.ckpt', '.pt', '.pth', '.bin', '.gguf', '.onnx',
+)
+_HELP_FLAGS = frozenset({'-h', '--help'})
+
+
+def help_requested(args: collections.abc.Sequence[str] | None) -> bool:
+    """True when ``args`` asks for ``-h`` / ``--help``."""
+    if not args:
+        return False
+    end = args.index('--') if '--' in args else len(args)
+    return any(arg.split('=', 1)[0] in _HELP_FLAGS for arg in args[:end])
+
+
+def looks_like_model_path(token: str) -> bool:
+    """True when ``token`` is a model slug, URL, folder, or checkpoint path."""
+    if not token or token.startswith('-'):
+        return False
+    lowered = token.lower()
+    if lowered.endswith('.py'):
+        return False
+    if lowered.startswith(('http://', 'https://')):
+        return True
+    if lowered.endswith(_MODEL_FILE_SUFFIXES):
+        return True
+    if os.path.isdir(token):
+        if os.path.isfile(os.path.join(token, 'model_index.json')):
+            return True
+        if os.path.isfile(os.path.join(token, '__init__.py')):
+            return False
+        return True
+    if os.path.isfile(token):
+        return False
+    if token.count('/') == 1 and '\\' not in token:
+        left, right = token.split('/')
+        return bool(left and right)
+    return '\\' in token
+
+
+def _option_arities() -> dict[str, int | str]:
+    arities: dict[str, int | str] = {'-h': 0, '--help': 0}
+    for action in _actions:
+        if not action.option_strings:
+            continue
+        if action.nargs == 0:
+            arity: int | str = 0
+        elif action.nargs is None:
+            arity = 1
+        else:
+            arity = action.nargs
+        for option in action.option_strings:
+            arities[option] = arity
+    return arities
+
+
+def reclaim_trailing_model_path(
+        args: collections.abc.Sequence[str] | None) -> list[str]:
+    """
+    Move a trailing model slug in front of options that would otherwise swallow it.
+
+    ``nargs='+'`` options consume every following non-option. When the model is
+    written after those values, put it back in the positional slot.
+    """
+    args = list(args or [])
+    if len(args) < 2 or not args[0].startswith('-'):
+        return args
+
+    end = args.index('--') if '--' in args else len(args)
+    if end < 2:
+        return args
+    last_index = end - 1
+    last = args[last_index]
+    if last.startswith('-') or not looks_like_model_path(last):
+        return args
+
+    arities = _option_arities()
+    index = 0
+    last_is_single_value = False
+    while index < end:
+        token = args[index]
+        if not token.startswith('-') or token == '-':
+            index += 1
+            continue
+        name, has_attached, _attached = token.partition('=')
+        arity = arities.get(name)
+        if arity is None or has_attached or arity == 0:
+            index += 1
+            continue
+        if arity == 1:
+            if index + 1 == last_index:
+                last_is_single_value = True
+            index += 2 if index + 1 < end else 1
+            continue
+        index += 1
+        consumed = 0
+        max_count = arity if isinstance(arity, int) else None
+        while index < end and not str(args[index]).startswith('-'):
+            if (index == last_index
+                    and looks_like_model_path(args[index])
+                    and max_count is None):
+                break
+            if max_count is not None and consumed >= max_count:
+                break
+            consumed += 1
+            index += 1
+    if last_is_single_value:
+        return args
+    model = args.pop(last_index)
+    args.insert(0, model)
+    return args
+
+
+def plugin_path_is_missing(path: str) -> bool:
+    """True when ``path`` is neither an existing file/folder nor an importable module."""
+    if not path:
+        return True
+    if os.path.exists(path):
+        return False
+    looks_like_path = (
+        os.path.isabs(path)
+        or os.path.sep in path
+        or (os.path.altsep and os.path.altsep in path)
+        or path.endswith('.py')
+    )
+    if looks_like_path:
+        return True
+    try:
+        return importlib.util.find_spec(path) is None
+    except (ImportError, ModuleNotFoundError, ValueError):
+        return True
+
+
 def config_attribute_name_to_option(name):
     """
     Convert an attribute name of :py:class:`.DgenerateArguments` into its command line option name.
@@ -6684,6 +6819,7 @@ def get_raw_help_text(option: str) -> str:
 
 def _parse_args(args=None, print_usage=True, overrides: dict[str, typing.Any] | None = None) -> DgenerateArguments:
     parser = _create_parser(prints_usage=print_usage)[0]
+    args = reclaim_trailing_model_path(sys.argv[1:] if args is None else args)
     args = parser.parse_args(args, namespace=DgenerateArguments())
     if overrides:
         args.set_from(overrides, missing_value_throws=False)
@@ -6824,12 +6960,22 @@ def parse_plugin_modules(
     :return: (values | ``None``, unknown_args_list)
     """
 
+    if args is None:
+        args = list(sys.argv[1:])
+    args = reclaim_trailing_model_path(args)
+
     try:
         parser = argparse.ArgumentParser(exit_on_error=False, allow_abbrev=False, add_help=False)
         parser.add_argument('--plugin-modules', action='store', default=None, nargs="+")
         parsed, unknown = parser.parse_known_args(args)
     except argparse.ArgumentError as e:
         raise DgenerateUsageError(e) from e
+
+    if parsed.plugin_modules is not None:
+        missing = [path for path in parsed.plugin_modules if plugin_path_is_missing(path)]
+        if missing:
+            raise DgenerateUsageError(
+                f'Plugin module path does not exist: {missing[0]}')
 
     if parsed.plugin_modules is not None and throw_unknown:
         _check_unknown_args(unknown, log_error)
@@ -7041,11 +7187,15 @@ def parse_auth_token(
     :return: (value | ``None``, unknown_args_list)
     """
 
+    args = list(sys.argv[1:] if args is None else args)
     try:
         parser = argparse.ArgumentParser(exit_on_error=False, allow_abbrev=False, add_help=False)
         parser.add_argument('-atk', '--auth-token', action='store', default=None)
         parsed, unknown = parser.parse_known_args(args)
     except argparse.ArgumentError as e:
+        # --help must still print when --auth-token has no value.
+        if help_requested(args):
+            return None, args
         raise DgenerateUsageError(e) from e
 
     token = parsed.auth_token.strip() if isinstance(parsed.auth_token, str) else None
@@ -7195,6 +7345,8 @@ def parse_known_args(args: collections.abc.Sequence[str] | None = None,
         args = list(sys.argv[1:])
     else:
         args = list(args)
+    if not no_model:
+        args = reclaim_trailing_model_path(args)
 
     try:
         _custom_parser, _ = _create_parser(

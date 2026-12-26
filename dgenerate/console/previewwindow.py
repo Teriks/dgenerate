@@ -58,7 +58,7 @@ def _theme_name() -> str:
     try:
         with _SETTINGS_PATH.open('r', encoding='utf-8') as file:
             config = json.load(file)
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return 'dgenerate'
     name = config.get('theme', 'dgenerate') if isinstance(config, dict) else 'dgenerate'
     return name if isinstance(name, str) else 'dgenerate'

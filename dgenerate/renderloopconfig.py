@@ -19,6 +19,7 @@
 # ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 import collections.abc
+import copy
 import pathlib
 import random
 import typing
@@ -2581,6 +2582,9 @@ class RenderLoopConfig(_types.SetFromMixin):
         if not self.seeds:
             raise RenderLoopConfigError(
                 f'{a_namer("seeds")} must contain at least one seed.')
+        if not self.prompts:
+            raise RenderLoopConfigError(
+                f'{a_namer("prompts")} must contain at least one prompt.')
         self._check_pipeline_prompt_enhance(a_namer)
 
         # Setup help mode and validate help-related arguments
@@ -3470,6 +3474,17 @@ class RenderLoopConfig(_types.SetFromMixin):
 
     def _check_video_model_requirements(self, a_namer: typing.Callable[[str], str]):
         """Check video model types and set their length, fps, and step defaults."""
+        if self.video_lengths:
+            for value in self.video_lengths:
+                if float(value) <= 0:
+                    raise RenderLoopConfigError(
+                        f'{a_namer("video_lengths")} must be greater than 0. Got {value}.')
+        if self.video_fps:
+            for value in self.video_fps:
+                if float(value) <= 0:
+                    raise RenderLoopConfigError(
+                        f'{a_namer("video_fps")} must be greater than 0. Got {value}.')
+
         if not _pipelinewrapper.model_type_is_video_family(self.model_type):
             if self.video_lengths:
                 raise RenderLoopConfigError(
@@ -3903,6 +3918,19 @@ class RenderLoopConfig(_types.SetFromMixin):
             extra = ''
         elif _pipelinewrapper.model_type_is_minimax_h3(self.model_type):
             family = 'MiniMax-H3'
+            if self.video_fps:
+                for value in self.video_fps:
+                    if float(value) != 24:
+                        raise RenderLoopConfigError(
+                            f'{a_namer("video_fps")} for minimax-h3-video must be 24. '
+                            f'Got {value}.')
+            if self.video_lengths:
+                for value in self.video_lengths:
+                    seconds = float(value)
+                    if seconds < 5 or seconds > 15:
+                        raise RenderLoopConfigError(
+                            f'{a_namer("video_lengths")} for minimax-h3-video must be '
+                            f'from 5 to 15 seconds. Got {value}.')
             extra = (
                 ' --scheduler overlays the video scheduler and '
                 '--second-model-scheduler overlays the audio scheduler.'
@@ -4297,6 +4325,26 @@ class RenderLoopConfig(_types.SetFromMixin):
         # Store parsed image seeds
         self.parsed_image_seeds = parsed_image_seeds
         self._check_regione_image_seeds(parsed_image_seeds, a_namer)
+        self._check_wan_video_to_video_lengths(parsed_image_seeds, a_namer)
+
+    def _check_wan_video_to_video_lengths(self, parsed_image_seeds, a_namer):
+        """Reject ``--video-lengths`` when a Wan seed is already known to be a clip."""
+        if (not self.video_lengths
+                or not _pipelinewrapper.model_type_is_wan(self.model_type)
+                or not parsed_image_seeds):
+            return
+        for parsed in parsed_image_seeds:
+            paths = list(parsed.images or [])
+            if parsed.end_image:
+                continue
+            for path in paths:
+                mimetype = _mediainput.guess_mimetype(path)
+                if mimetype is not None and (
+                        _mediainput.mimetype_is_video(mimetype)
+                        or _mediainput.mimetype_is_animated_image(mimetype)):
+                    raise RenderLoopConfigError(
+                        f'{a_namer("video_lengths")} cannot be used with Wan video-to-video. '
+                        f'The output length follows the input clip.')
 
     def _check_regione_image_seeds(self, parsed_image_seeds, a_namer):
         regione_enabled = self.is_regione_enabled()
@@ -5179,6 +5227,9 @@ class RenderLoopConfig(_types.SetFromMixin):
 
         for attr_name, attr_value in self.__dict__.items():
             new_config.__dict__[attr_name] = copy_value(attr_value)
+
+        if self.parsed_image_seeds is not None:
+            new_config.parsed_image_seeds = copy.deepcopy(self.parsed_image_seeds)
 
         return new_config
 

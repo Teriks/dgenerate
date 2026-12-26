@@ -34,10 +34,10 @@
 
 
 # Process animations, frames will be output to the "kitten" directory as well unless --no-frames is specified
-# You can specify --no-animation if you only want the frame images
+# You can specify --no-animation-file if you only want the frame images
 
-# The name of the generated frames will be based off the --output-file name, _frame_(idx) will be appended
-# if you want to change the format of the frame images, use --image-format with an image file extension
+# The name of the generated frames will be based off the --output name, _frame_(idx) will be appended
+# if you want to change the format of the frame images, use --frame-format with an image file extension
 
 \image_process "../media/kitten.gif" {{ device_switch }}
 --output "kitten\kitten.gif"

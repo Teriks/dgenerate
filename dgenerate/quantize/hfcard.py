@@ -42,6 +42,7 @@ _TEXT_SIDECARS = (
     'tokenizer_config.json',
     'tokenizer.json',
     'tokenizer.model',
+    'spiece.model',
     'special_tokens_map.json',
     'added_tokens.json',
     'vocab.json',
@@ -264,6 +265,20 @@ def upload_layout(output_dir: str,
         for name in _TEXT_SIDECARS:
             if os.path.isfile(os.path.join(output_dir, name)) and name not in patterns:
                 patterns.append(name)
+        sidecar_dirs = set()
+        for path in files:
+            parsed = parse_quant_filename(path)
+            if parsed is None:
+                continue
+            component = parsed[0]
+            if component.startswith('mmproj-'):
+                component = component[len('mmproj-'):]
+            if os.path.isdir(os.path.join(output_dir, component)):
+                sidecar_dirs.add(component.replace('\\', '/'))
+        for name in sorted(sidecar_dirs):
+            pattern = name + '/**'
+            if pattern not in patterns:
+                patterns.append(pattern)
     return output_dir, patterns
 
 
@@ -493,7 +508,8 @@ def build_model_card(*,
     lines.append('```')
     lines.append('')
     lines.extend(_files_section(
-        formats, quantizers, comfy, llama, subfolders, files, keeps_existing))
+        formats, quantizers, comfy, llama, subfolders, files, keeps_existing,
+        model=model))
     return '\n'.join(lines).rstrip() + '\n'
 
 
@@ -912,7 +928,7 @@ def _bool_text(value: bool) -> str:
 
 
 def _files_section(formats, quantizers, comfy, llama, subfolders, files,
-                   keeps_existing: bool = False) -> list[str]:
+                   keeps_existing: bool = False, model: str | None = None) -> list[str]:
     lines = ['## Files', '']
     if keeps_existing:
         lines.append(
@@ -930,7 +946,7 @@ def _files_section(formats, quantizers, comfy, llama, subfolders, files,
             lines.append(f'| `{relative}` | {_size_text(size)} |')
         lines.append('')
         return lines
-    predicted = _predicted_files(formats, quantizers, comfy, llama, subfolders)
+    predicted = _predicted_files(formats, quantizers, comfy, llama, subfolders, model)
     if predicted:
         for name in predicted:
             lines.append(f'- `{name}`')
@@ -941,7 +957,8 @@ def _files_section(formats, quantizers, comfy, llama, subfolders, files,
     return lines
 
 
-def _predicted_files(formats, quantizers, comfy, llama, subfolders) -> list[str]:
+def _predicted_files(formats, quantizers, comfy, llama, subfolders,
+                     model: str | None = None) -> list[str]:
     marker = '-comfy' if comfy else '-llama' if llama else ''
     names = []
     components = list(subfolders) if subfolders else ['{component}']
@@ -952,12 +969,70 @@ def _predicted_files(formats, quantizers, comfy, llama, subfolders) -> list[str]
             for fmt in formats:
                 suffix = '.gguf' if fmt in gguf_names else '.safetensors'
                 names.append(f'{safe}-{fmt}{marker}{suffix}')
-                if (comfy or llama) and fmt in gguf_names and (
-                        'text_encoder' in component or component == '{component}'):
+                if (comfy or llama) and fmt in gguf_names and _preview_writes_mmproj(
+                        model, component):
                     names.append(f'mmproj-{safe}-{fmt}{marker}{suffix}')
     for spec in quantizers:
         names.append(spec.folder + '/')
     return names
+
+
+def _preview_writes_mmproj(model: str | None, component: str) -> bool:
+    """True when a local export of ``component`` would write an mmproj file."""
+    if not model or not os.path.isdir(model):
+        return False
+    if component == '{component}':
+        try:
+            found = _quantexport.component_directories(model)
+        except _quantexport.QuantExportError:
+            found = []
+        return any(_folder_writes_mmproj(folder) for _name, folder in found)
+    folder = os.path.join(model, component)
+    if not os.path.isdir(folder):
+        if os.path.basename(os.path.abspath(model)) == component:
+            folder = model
+        else:
+            return False
+    return _folder_writes_mmproj(folder)
+
+
+def _folder_writes_mmproj(folder: str) -> bool:
+    """Whether this component folder has a vision tower the exporter would split out."""
+    config = _quantexport.load_component_config(folder)
+    weight = _quantexport.find_weight_file(folder)
+    keys = _weight_keys(weight) if weight else []
+    if keys and any(_looks_like_vision_key(key) for key in keys):
+        return True
+    if isinstance(config, dict) and isinstance(config.get('vision_config'), dict):
+        return True
+    return False
+
+
+def _looks_like_vision_key(key: str) -> bool:
+    return (
+        key.startswith(('visual.', 'vision_', 'model.visual.', 'model.vision_'))
+        or '.visual.' in key or '.vision_' in key
+        or 'vision_tower.' in key or 'audio_tower.' in key
+        or 'vision_model.' in key
+    )
+
+
+def _weight_keys(path: str) -> list[str]:
+    if _quantexport.is_weight_index(path):
+        try:
+            with open(path, encoding='utf-8') as handle:
+                weight_map = json.load(handle).get('weight_map') or {}
+            return [str(key) for key in weight_map]
+        except (OSError, json.JSONDecodeError, TypeError):
+            return []
+    if path.endswith('.safetensors'):
+        try:
+            from safetensors import safe_open
+            with safe_open(path, framework='pt', device='cpu') as handle:
+                return list(handle.keys())
+        except Exception:
+            return []
+    return []
 
 
 def _local_component_classes(model: str,

@@ -77,6 +77,17 @@ class TestTranspileBlocks(unittest.TestCase):
         self.assertIn('is None', inverted)
         odd = transpile('{% if x is odd %}\n\\print yes\n{% endif %}\n', relaxed=True)
         self.assertIn("script.test('odd'", odd)
+        sameas = transpile('{% if x is sameas y %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn("script.test('sameas'", sameas)
+        self.assertIn('y', sameas)
+        divisible = transpile(
+            '{% if x is divisibleby(3) %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn("script.test('divisibleby'", divisible)
+        self.assertIn('3', divisible)
+        bare = transpile(
+            '{% if x is divisibleby 3 %}\n\\print yes\n{% endif %}\n', relaxed=True)
+        self.assertIn("script.test('divisibleby'", bare)
+        self.assertIn('3', bare)
 
     def test_negative_seed_lowers(self):
         output = transpile(

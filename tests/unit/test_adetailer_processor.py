@@ -74,5 +74,58 @@ class TestAdetailerFluxFill(unittest.TestCase):
         self.assertEqual(call_kwargs['prompt_weighter'], 'weighter')
 
 
+class TestAdetailerEmptyBatch(unittest.TestCase):
+    def test_undetected_images_keep_batch_length_and_order(self):
+        images = [
+            PIL.Image.new('RGB', (8, 8), (255, 0, 0)),
+            PIL.Image.new('RGB', (8, 8), (0, 255, 0)),
+            PIL.Image.new('RGB', (8, 8), (0, 0, 255)),
+        ]
+        detected = PIL.Image.new('L', (8, 8), 0)
+        detected.paste(255, (2, 2, 6, 6))
+
+        def detector(image, **kwargs):
+            if image.getpixel((0, 0)) == (0, 255, 0):
+                return [detected]
+            return None
+
+        pipe = _asdff.AdPipelineBase(pipe=object())
+        pipe.auto_detect_pipe = False
+
+        def inpaint(*args, **kwargs):
+            return PIL.Image.new('RGB', (4, 4), (9, 9, 9))
+
+        with patch.object(pipe, 'process_inpainting', inpaint):
+            result = pipe(
+                images=images,
+                detector=detector,
+                device='cpu',
+                detector_device='cpu',
+                mask_dilation=0,
+                mask_blur=0,
+                mask_padding=0)
+
+        self.assertEqual(len(result.images), 3)
+        self.assertEqual(result.images[0].getpixel((0, 0)), (255, 0, 0))
+        self.assertEqual(result.images[2].getpixel((0, 0)), (0, 0, 255))
+        self.assertEqual(len(result.init_images), 3)
+
+    def test_all_undetected_returns_originals(self):
+        images = [
+            PIL.Image.new('RGB', (8, 8), (1, 2, 3)),
+            PIL.Image.new('RGB', (8, 8), (4, 5, 6)),
+        ]
+        pipe = _asdff.AdPipelineBase(pipe=object())
+        pipe.auto_detect_pipe = False
+        result = pipe(
+            images=images,
+            detector=lambda image, **kwargs: None,
+            device='cpu',
+            detector_device='cpu')
+        self.assertEqual(len(result.images), 2)
+        self.assertEqual(result.images[0].getpixel((0, 0)), (1, 2, 3))
+        self.assertEqual(result.images[1].getpixel((0, 0)), (4, 5, 6))
+
+
 if __name__ == '__main__':
     unittest.main()

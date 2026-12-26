@@ -263,6 +263,20 @@ class TestPipelineWrapperReviewFixes(unittest.TestCase):
         self.assertEqual(_constants.DEFAULT_SDXL_REFINER_DEEP_CACHE_INTERVAL, 5)
         self.assertEqual(_constants.DEFAULT_SDXL_REFINER_DEEP_CACHE_BRANCH_ID, 1)
 
+    def test_minimax_second_model_scheduler_help_lists_audio_scheduler(self):
+        wrapper = _wrapper.PipelineWrapper(
+            model_path='MiniMaxAI/MiniMax-H3',
+            model_type=_enums.ModelType.MINIMAX_H3,
+            device='cpu',
+        )
+        args = _arguments.GenerationArguments()
+        args.second_model_scheduler_uri = 'help'
+        text = wrapper._argument_help_check(args)
+        self.assertIn('MiniMaxH3Scheduler', text)
+        self.assertIn('MiniMaxAI/MiniMax-H3', text)
+        self.assertNotIn('StableCascade', text)
+        self.assertNotIn('PNDMScheduler', text)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -23,11 +23,13 @@ class TestToDiffusersSubCommand(unittest.TestCase):
             save_calls.append({'output': output, 'variant': variant, 'desc': desc})
 
         with tempfile.TemporaryDirectory() as out_dir:
+            model_path = f'{out_dir}/model.safetensors'
+            open(model_path, 'wb').close()
             cmd = _to_diffusers.ToDiffusersSubCommand(
                 loaded_by_name='to-diffusers',
                 plugin_module_paths=[],
                 args=[
-                    'model.safetensors',
+                    model_path,
                     '--model-type', 'sd',
                     '--dtypes', 'float16', 'float32',
                     '--original-config', 'v1-inference.yaml',
@@ -60,11 +62,13 @@ class TestToDiffusersSubCommand(unittest.TestCase):
             save_calls.append({'output': output, 'variant': variant, 'desc': desc})
 
         with tempfile.TemporaryDirectory() as out_dir:
+            model_path = f'{out_dir}/model.safetensors'
+            open(model_path, 'wb').close()
             cmd = _to_diffusers.ToDiffusersSubCommand(
                 loaded_by_name='to-diffusers',
                 plugin_module_paths=[],
                 args=[
-                    'model.safetensors',
+                    model_path,
                     '--dtypes',
                     '--output', out_dir,
                 ],

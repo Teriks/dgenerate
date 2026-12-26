@@ -1687,24 +1687,36 @@ class PipelineWrapper:
     def _resize_images_to_user_dimensions(
             self,
             images: _types.Images,
-            user_args: _arguments.GenerationArguments
+            user_args: _arguments.GenerationArguments,
+            *,
+            per_image_target: bool = False,
+            convert_rgb: bool = True
     ) -> list[PIL.Image.Image]:
         """
         Resize images to user-specified width and height using dgenerate's image resize utility.
 
         :param images: List of PIL Images to resize
         :param user_args: _arguments.GenerationArguments containing width and height
+        :param per_image_target: When width or height is omitted, size each image
+            from its own dimensions. Independent condition references use this.
+            Img2img batches still share the first image as the canvas.
+        :param convert_rgb: Convert to RGB after resize. Qwen-Image layered keeps
+            alpha, so that path leaves the mode alone.
         :return: List of resized PIL Images
         """
         if not images:
             return []
 
-
-        target_size = self._calc_image_target_size(images[0], user_args)
+        shared_target = None
+        if not per_image_target:
+            shared_target = self._calc_image_target_size(images[0], user_args)
 
         resized_images = []
 
         for img in images:
+            target_size = (
+                shared_target if shared_target is not None
+                else self._calc_image_target_size(img, user_args))
 
             align = self._output_align()
             new_size = _image.resize_image_calc(
@@ -1717,7 +1729,9 @@ class PipelineWrapper:
             if img.size != new_size:
                 img = _image.resize_image(img=img, size=new_size)
 
-            resized_images.append(img.convert('RGB'))
+            if convert_rgb:
+                img = img.convert('RGB')
+            resized_images.append(img)
 
         return resized_images
 
@@ -2228,12 +2242,13 @@ class PipelineWrapper:
             user_args.images = None
 
     def _resize_condition_reference_images(self, user_args: _arguments.GenerationArguments):
-        """Resize condition ``reference_images`` the way img2img seeds are resized.
+        """Resize condition ``reference_images`` the way seed images are resized.
 
         The CLI resizes seed images before they reach the wrapper. Library
         callers skip that path, so the wrapper applies the same resize here.
         Stable Cascade and MiniMax-H3-Image keep the incoming size, matching
-        the CLI. Independent references may differ in size.
+        the CLI. Independent references keep their own sizes unless the user
+        set width and height. Qwen-Image layered keeps RGBA.
         """
         references = user_args.reference_images
         if not references:
@@ -2249,10 +2264,15 @@ class PipelineWrapper:
         ]
         if len(images) != len(references):
             return
-        if not _enums.model_type_seed_images_may_differ(self._model_type):
+        independent = _enums.model_type_seed_images_may_differ(self._model_type)
+        if not independent:
             self._validate_images_all_same_size('condition reference images', images)
+        # Independent references keep their own sizes unless --output-size set
+        # width and height. Qwen-Image layered keeps RGBA for the layered VAE.
         user_args.reference_images = self._resize_images_to_user_dimensions(
-            images, user_args)
+            images, user_args,
+            per_image_target=independent,
+            convert_rgb=not _enums.model_type_is_qwen_image_layered(self._model_type))
 
     # noinspection PyMethodMayBeStatic
     def _output_align(self) -> int:
@@ -4111,8 +4131,14 @@ class PipelineWrapper:
                     batch_size: int):
         asdff_output = None
         for detector_uri in self._parsed_adetailer_detector_uris:
-            input_images = pipeline_args['image'] if asdff_output is None else asdff_output.images
-            input_images *= (batch_size // len(input_images))
+            if asdff_output is None:
+                input_images = self._adetailer_batch_images(
+                    pipeline_args['image'], batch_size, expand=True)
+            else:
+                # A later detector must see the same batch. Do not refill a
+                # short ADetailer result by duplicating the images that remain.
+                input_images = self._adetailer_batch_images(
+                    asdff_output.images, batch_size, expand=False)
 
             model_masks = _types.default(user_args.adetailer_model_masks, _constants.DEFAULT_ADETAILER_MODEL_MASKS)
             if detector_uri.model_masks is not None:
@@ -4224,6 +4250,28 @@ class PipelineWrapper:
                     )
 
         return self._create_pipeline_result(asdff_output, user_args=user_args, pipeline_kwargs=pipeline_args)
+
+    @staticmethod
+    def _adetailer_batch_images(images, batch_size: int, *, expand: bool) -> list:
+        """
+        Normalize ADetailer inputs to a list.
+
+        The first detector may repeat a shorter seed list up to ``batch_size``.
+        Later detectors keep the images they were given. An empty result is an
+        error instead of a divide-by-zero.
+        """
+        if images is None:
+            batch = []
+        elif isinstance(images, list):
+            batch = list(images)
+        else:
+            batch = [images]
+        if not batch:
+            raise _pipelines.UnsupportedPipelineConfigError(
+                'ADetailer produced no images for this batch.')
+        if expand and batch_size > len(batch) and batch_size % len(batch) == 0:
+            batch = batch * (batch_size // len(batch))
+        return batch
 
     def _call_torch_s_cascade(self, pipeline_args, user_args: _arguments.GenerationArguments):
         self._check_for_invalid_model_specific_opts(user_args)
@@ -6036,16 +6084,26 @@ class PipelineWrapper:
                     ))
 
         if second_model_scheduler_help or second_model_text_encoder_help:
-            second_pipe_class = _pipelines.get_pipeline_class(
-                model_type=_enums.ModelType.SDXL if
-                self.sdxl_refiner_uri else _enums.ModelType.S_CASCADE_DECODER,
-                pipeline_type=_enums.PipelineType.IMG2IMG,
-                unet_uri=self.second_model_unet_uri,
-                vae_uri=self.vae_uri,
-                pag=args.pag_scale is not None or args.pag_adaptive_scale is not None,
-                help_mode=True
-            )
-            second_model_path = self.sdxl_refiner_uri or self.s_cascade_decoder_uri
+            if _enums.model_type_is_minimax_h3(self.model_type):
+                # MiniMax-H3 video uses --second-model-scheduler for the audio
+                # scheduler. There is no Cascade decoder or SDXL refiner.
+                second_pipe_class = _pipelines.get_pipeline_class(
+                    model_type=self.model_type,
+                    pipeline_type=_enums.PipelineType.TXT2IMG,
+                    help_mode=True
+                )
+                second_model_path = self.model_path
+            else:
+                second_pipe_class = _pipelines.get_pipeline_class(
+                    model_type=_enums.ModelType.SDXL if
+                    self.sdxl_refiner_uri else _enums.ModelType.S_CASCADE_DECODER,
+                    pipeline_type=_enums.PipelineType.IMG2IMG,
+                    unet_uri=self.second_model_unet_uri,
+                    vae_uri=self.vae_uri,
+                    pag=args.pag_scale is not None or args.pag_adaptive_scale is not None,
+                    help_mode=True
+                )
+                second_model_path = self.sdxl_refiner_uri or self.s_cascade_decoder_uri
 
             if second_model_scheduler_help:
                 help_text.append(

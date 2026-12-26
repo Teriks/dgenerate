@@ -80,6 +80,7 @@ Flux Example:
     #!/usr/bin/env bash
 
     # use Flux with quantized transformer and T5 text encoder (bitsandbytes, 4 bits)
+    # black-forest-labs/FLUX.1-dev is gated.
 
     dgenerate black-forest-labs/FLUX.1-dev \
     --model-type flux \

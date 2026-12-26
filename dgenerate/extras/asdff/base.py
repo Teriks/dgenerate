@@ -275,6 +275,8 @@ class AdPipelineBase:
                 _messages.log(
                     f"No object detected on {ordinal(i + 1)} image."
                 )
+                # Keep batch length and order when a frame has no detections.
+                final_images.append(init_image)
                 continue
 
             for k, mask in enumerate(masks):
@@ -306,6 +308,9 @@ class AdPipelineBase:
 
             if final_image is not None:
                 final_images.append(final_image)
+            else:
+                # Masks were present but none produced an inpaint region.
+                final_images.append(init_image)
 
         return ADOutput(images=final_images, init_images=init_images)
 

@@ -20,7 +20,7 @@ The edit, layered, Omni, Klein KV, and refiner types in the sections below are t
 
 Most of these models encode the prompt with a chat template. MiniMax-H3-Image tokenizes the prompt verbatim, with no chat template. Most of these models have one text encoder. Kandinsky 5 Image also has a CLIP encoder, and HunyuanImage 2.1 also has a ByT5 encoder. Both encoders read the same prompt.
 
-Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``.
+Flux.1 and Stable Diffusion 3 are earlier flow models. They still take CLIP prompts, so they keep ``--second-prompts``, ``--clip-skips``, and ``--prompt-weighter``. ``black-forest-labs/FLUX.1-dev``, ``black-forest-labs/FLUX.1-Fill-dev``, and ``black-forest-labs/FLUX.1-Kontext-dev`` are gated. DeepFloyd IF repositories are gated.
 
 LoRAs use ``--loras`` and fuse the same way as Flux.1, except HunyuanImage 2.1, the HunyuanImage 2.1 refiner, and MiniMax-H3-Image, which have no LoRA loader.
 
@@ -152,7 +152,7 @@ FLUX.3
 
 ``--model-type flux3`` is FLUX.3 Image Klein. Distilled ``black-forest-labs/flux-3-image-klein`` uses 16 steps and guidance 1. Base ``black-forest-labs/flux-3-image-klein-base`` uses 50 steps and guidance 3.5. Both repositories, and ``black-forest-labs/flux-3-image-klein-comfy``, are gated.
 
-``--image-seeds`` are reference images, up to 10, with no mask and no strength. One reference keeps its own size unless ``--output-size`` is set. A negative prompt is ignored. Omit ``--scheduler``; the modular pipeline keeps the checkpoint scheduler. ``--dtype bfloat16`` and sequential offload are the usual settings. Output size 1024.
+``--image-seeds`` are reference images, up to 10, with no mask and no strength. One reference keeps its own size unless ``--output-size`` is set. Base FLUX.3 applies a negative prompt. Distilled FLUX.3 ignores a negative prompt. Omit ``--scheduler``; the modular pipeline keeps the checkpoint scheduler. ``--dtype bfloat16`` and sequential offload are the usual settings. Output size 1024.
 
 ``--pipeline-prompt-enhance`` loads the Qwen3.5 upsampler and rewrites the prompt first. Omit it unless a rewrite is wanted.
 
@@ -413,7 +413,7 @@ Hunyuan-DiT
 
 ``--model-type hydit`` is Hunyuan-DiT text to image on ``Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers``. Public. This is not HunyuanVideo and not HunyuanImage 2.1.
 
-The examples use 50 steps, guidance 5, ``float16``, and ``--output-size 1024``. Width and height snap to 16. Hunyuan-DiT gets no quantizer and no offload. ``--transformer`` can replace the DiT, including a GGUF file. ControlNet, IP-Adapter, and LoRA are supported.
+The examples use 50 steps, guidance 5, ``float16``, and ``--output-size 1024``. Width and height snap to 16. Offload flags and ``--quantizer`` are accepted. ``--transformer`` can replace the DiT, including a GGUF file. ControlNet, IP-Adapter, and LoRA are supported.
 
 * `Basic text-to-image <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/hydit/basic/config.dgen>`_
 * `GGUF transformer <https://github.com/Teriks/dgenerate/blob/@REVISION/examples/hydit/gguf/config.dgen>`_

@@ -1,3 +1,5 @@
+import os
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
@@ -6,6 +8,7 @@ import PIL.Image
 import PIL.ImageDraw
 import torch
 
+import dgenerate.imageprocessors.util as _util
 import dgenerate.imageprocessors.yolo as _yolo
 import dgenerate.imageprocessors.yolo_sam as _yolo_sam
 from dgenerate.imageprocessors import ImageProcessorLoader
@@ -107,6 +110,20 @@ class TestDetectionLabels(unittest.TestCase):
                     ('class-filter=hand;index-filter=1', [1])):
                 with self.subTest(load=load.__name__, arguments=arguments):
                     self.assertEqual(_label_indices(load(arguments)), expected)
+
+
+class TestOfficialYoloAssetPaths(unittest.TestCase):
+    def test_matching_filename_is_not_enough(self):
+        self.assertFalse(_util.is_official_yolo_asset(r'C:\tmp\evil\yolov8n.pt'))
+        self.assertFalse(_util.is_official_yolo_asset('https://evil.example/yolov8n.pt'))
+        with tempfile.TemporaryDirectory() as tmp:
+            evil = os.path.join(tmp, 'yolov8n.pt')
+            with open(evil, 'wb') as handle:
+                handle.write(b'evil')
+            self.assertFalse(_util.is_official_yolo_asset(evil, evil))
+
+    def test_bare_official_spec_is_trusted(self):
+        self.assertTrue(_util.is_official_yolo_asset('yolov8n.pt', 'yolov8n.pt'))
 
 
 if __name__ == '__main__':

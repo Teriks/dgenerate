@@ -98,27 +98,45 @@ class MainFixesTests(unittest.TestCase):
              *args],
             capture_output=True, text=True, encoding='utf-8', errors='replace')
         self.assertNotIn('Traceback (most recent call last):', completed.stderr)
-        return completed.returncode
+        return completed
 
     def test_unmatched_glob_is_an_error(self):
-        code = self._run_main(['--file', 'no-such-glob-xyz-*.dgen', '--no-stdin'])
-        self.assertEqual(code, 1)
+        completed = self._run_main(['--file', 'no-such-glob-xyz-*.dgen', '--no-stdin'])
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn('no files matched', (completed.stderr + completed.stdout).lower())
 
     def test_question_mark_glob_is_an_error_when_unmatched(self):
-        code = self._run_main(['--file', 'no-such-glob-xyz-?.dgen', '--no-stdin'])
-        self.assertEqual(code, 1)
+        completed = self._run_main(['--file', 'no-such-glob-xyz-?.dgen', '--no-stdin'])
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn('no files matched', (completed.stderr + completed.stdout).lower())
+
+    def test_missing_config_file_is_an_error(self):
+        completed = self._run_main(['--file', 'no-such-config-xyz.dgen', '--no-stdin'])
+        self.assertEqual(completed.returncode, 1)
+        combined = (completed.stderr + completed.stdout).lower()
+        self.assertTrue(
+            'no such file' in combined
+            or 'cannot find' in combined
+            or 'does not exist' in combined
+            or 'errno' in combined
+            or 'no-such-config-xyz.dgen' in combined)
 
     def test_missing_plugin_modules_exit_cleanly(self):
-        code = self._run_main(['--plugin-modules', 'no-such-plugin-xyz.py', '--help'])
-        self.assertEqual(code, 1)
+        completed = self._run_main(['--plugin-modules', 'no-such-plugin-xyz.py', '--help'])
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn('no-such-plugin-xyz.py', completed.stderr + completed.stdout)
+        self.assertNotIn('usage: dgenerate', completed.stdout)
 
     def test_plugin_modules_without_value_exit_cleanly(self):
-        code = self._run_main(['--plugin-modules'])
-        self.assertEqual(code, 1)
+        completed = self._run_main(['--plugin-modules'])
+        self.assertEqual(completed.returncode, 1)
+        self.assertIn('plugin-modules', (completed.stderr + completed.stdout).lower())
 
     def test_meta_parser_does_not_abbreviate_file(self):
-        code = self._run_main(['--fil', 'x.dgen'])
-        self.assertEqual(code, 1)
+        completed = self._run_main(['--fil', 'x.dgen'])
+        self.assertEqual(completed.returncode, 1)
+        combined = (completed.stderr + completed.stdout).lower()
+        self.assertTrue('unrecognized' in combined or '--fil' in combined or 'error' in combined)
 
 
 class SubCommandFixesTests(unittest.TestCase):
@@ -209,6 +227,8 @@ class SubCommandFixesTests(unittest.TestCase):
                 args=[webp_path])
             # Missing generation metadata is a clean error, not a format rejection.
             self.assertEqual(command(), 1)
+            with open(webp_path, 'rb') as handle:
+                self.assertEqual(handle.read(4), b'RIFF')
 
 
 if __name__ == '__main__':

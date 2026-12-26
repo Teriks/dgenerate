@@ -80,6 +80,7 @@ img2img or inpaint do not accept true CFG.
 
     #!/usr/bin/env bash
 
+    # black-forest-labs/FLUX.1-dev is gated.
     dgenerate black-forest-labs/FLUX.1-dev --model-type flux --dtype bfloat16 \
     --prompts "an astronaut riding a horse; saddle" \
     --flux-true-cfg-scales 2.5 \

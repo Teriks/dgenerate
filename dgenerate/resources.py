@@ -21,6 +21,7 @@
 import enum
 import importlib.resources
 import json
+import os
 import platform
 import typing
 import urllib.parse
@@ -299,17 +300,25 @@ def normalize_git_sha(sha: str) -> str:
     return sha.strip().lower()
 
 
+_MIN_GIT_SHA_PREFIX = 7
+"""Shortest git prefix ``commits_equal`` treats as the same commit."""
+
+
 def commits_equal(sha1: str, sha2: str) -> bool:
     """
     Compare two git SHAs, treating a full hash and its unique short prefix as equal.
+
+    Prefixes shorter than ``_MIN_GIT_SHA_PREFIX`` match only when the strings
+    are identical.
     """
     a = normalize_git_sha(sha1)
     b = normalize_git_sha(sha2)
     if a == b:
         return True
-    if len(a) < len(b):
-        return b.startswith(a)
-    return a.startswith(b)
+    shorter, longer = (a, b) if len(a) < len(b) else (b, a)
+    if len(shorter) < _MIN_GIT_SHA_PREFIX:
+        return False
+    return longer.startswith(shorter)
 
 
 def _github_compare(base: str, head: str) -> dict | None:
@@ -530,13 +539,25 @@ def fetch_release_installer_download(tag: str) -> tuple[str, str] | None:
             continue
         name = asset.get('name')
         download_url = asset.get('browser_download_url')
+        if isinstance(name, str):
+            name = os.path.basename(name.replace('\\', '/'))
         if (isinstance(name, str)
+                and name not in {'', '.', '..'}
                 and name.startswith(prefix)
                 and isinstance(download_url, str)
                 and download_url):
             return name, download_url
 
     return None
+
+
+_GITHUB_INSTALLER_HOSTS = frozenset({
+    'github.com',
+    'www.github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+    'github-releases.githubusercontent.com',
+})
 
 
 def _allowed_release_installer_url(download_url: str) -> bool:
@@ -548,9 +569,7 @@ def _allowed_release_installer_url(download_url: str) -> bool:
     if parsed.scheme != 'https':
         return False
     host = (parsed.hostname or '').lower().rstrip('.')
-    if host in {'github.com', 'www.github.com'}:
-        return True
-    return host.endswith('.githubusercontent.com')
+    return host in _GITHUB_INSTALLER_HOSTS
 
 
 def download_release_installer(download_url: str, dest_path: str,
@@ -572,6 +591,17 @@ def download_release_installer(download_url: str, dest_path: str,
                 stream=True,
                 timeout=(10, 60)) as response:
             response.raise_for_status()
+            seen_urls = [download_url]
+            final_url = getattr(response, 'url', None)
+            if isinstance(final_url, str):
+                seen_urls.append(final_url)
+            history = getattr(response, 'history', None) or ()
+            for item in history:
+                item_url = getattr(item, 'url', None)
+                if isinstance(item_url, str):
+                    seen_urls.append(item_url)
+            if any(not _allowed_release_installer_url(url) for url in seen_urls):
+                return False
             total = int(response.headers.get('Content-Length') or 0)
             done = 0
             with open(dest_path, 'wb') as fo:

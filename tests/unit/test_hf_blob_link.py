@@ -31,6 +31,20 @@ class TestHFBlobLink(unittest.TestCase):
             'https://huggingface.co/datasets/diffusers/test-arrays/resolve/main/boy.png'))
         self.assertIsNone(hfhub.HFBlobLink.parse(
             'https://huggingface.co/spaces/org/name/resolve/main/file.bin'))
+        self.assertIsNone(hfhub.HFBlobLink.parse(
+            'https://huggingface.co/org/repo'))
+        self.assertIsNone(hfhub.HFBlobLink.parse(
+            'https://hf.co/org/repo'))
+
+    def test_hf_co_blob_and_resolve_links_parse(self):
+        blob = hfhub.HFBlobLink.parse(
+            'https://hf.co/calcuis/hunyuanimage-gguf/blob/main/hunyuanimage2.1-q4_k_m.gguf')
+        resolve = hfhub.HFBlobLink.parse(
+            'https://hf.co/calcuis/hunyuanimage-gguf/resolve/main/hunyuanimage2.1-q4_k_m.gguf')
+        self.assertEqual(blob.repo_id, 'calcuis/hunyuanimage-gguf')
+        self.assertEqual(resolve.repo_id, blob.repo_id)
+        self.assertEqual(resolve.revision, 'main')
+        self.assertEqual(resolve.weight_name, 'hunyuanimage2.1-q4_k_m.gguf')
 
     def test_percent_encoding_and_pr_revisions_are_decoded(self):
         parsed = hfhub.HFBlobLink.parse(
@@ -139,6 +153,26 @@ class TestSingleFileModelLoad(unittest.TestCase):
             self.assertTrue(hfhub.is_single_file_model_load(path))
             self.assertFalse(hfhub.is_single_file_model_load(
                 os.path.join(directory, 'missing-no-ext')))
+
+    def test_http_weight_urls_are_single_file_loads(self):
+        self.assertTrue(hfhub.is_single_file_model_load(
+            'https://example.com/models/weights.safetensors'))
+        self.assertTrue(hfhub.is_single_file_model_load(
+            'https://example.com/models/weights.gguf?download=true'))
+        self.assertTrue(hfhub.is_single_file_model_load(
+            'https://huggingface.co/org/repo/resolve/main/unet/model.safetensors'))
+        self.assertTrue(hfhub.is_single_file_model_load(
+            'https://hf.co/org/repo/blob/main/model.ckpt'))
+
+    def test_http_repo_urls_are_not_single_file_loads(self):
+        self.assertFalse(hfhub.is_single_file_model_load(
+            'https://huggingface.co/org/repo'))
+        self.assertFalse(hfhub.is_single_file_model_load(
+            'https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5'))
+        self.assertFalse(hfhub.is_single_file_model_load(
+            'https://hf.co/org/repo'))
+        self.assertFalse(hfhub.is_single_file_model_load(
+            'https://huggingface.co/org/repo/resolve/main/config.json'))
 
 
 if __name__ == '__main__':

@@ -29,7 +29,7 @@ class MLSDdetector:
             model_path = hf_hub_download(pretrained_model_or_path, filename, cache_dir=cache_dir, local_files_only=local_files_only, token=token)
 
         model = MobileV2_MLSD_Large()
-        model.load_state_dict(torch.load(model_path), strict=True)
+        model.load_state_dict(torch.load(model_path, map_location='cpu'), strict=True)
         model.eval()
 
         return cls(model)
@@ -56,14 +56,11 @@ class MLSDdetector:
         assert input_image.ndim == 3
         img = input_image
         img_output = np.zeros_like(img)
-        try:
-            with torch.no_grad():
-                lines = pred_lines(img, self.model, [img.shape[0], img.shape[1]], thr_v, thr_d)
-                for line in lines:
-                    x_start, y_start, x_end, y_end = [int(val) for val in line]
-                    cv2.line(img_output, (x_start, y_start), (x_end, y_end), [255, 255, 255], 1)
-        except Exception as e:
-            pass
+        with torch.no_grad():
+            lines = pred_lines(img, self.model, [img.shape[0], img.shape[1]], thr_v, thr_d)
+            for line in lines:
+                x_start, y_start, x_end, y_end = [int(val) for val in line]
+                cv2.line(img_output, (x_start, y_start), (x_end, y_end), [255, 255, 255], 1)
 
         detected_map = img_output[:, :, 0]
         detected_map = HWC3(detected_map)

@@ -70,10 +70,10 @@ class _Block:
         if runner is not None:
             runner._running_template_continuation = False
         self.script._template_span = None
-        if self.start is None or self.end is None:
-            return False
         if exc is None or isinstance(exc, (BatchProcessError, SystemExit, KeyboardInterrupt)):
             return False
+        if self.start is None or self.end is None:
+            raise BatchProcessError(f'Template Render Error: {exc}') from exc
         raise BatchProcessError(
             'Error inside template continuation '
             f'from line {self.start} to line {self.end}:\n'
@@ -118,14 +118,29 @@ class _Line:
 class _Undefined:
     """Stand-in for a Jinja name that was not set when a block started rendering."""
 
+    def __init__(self, name=''):
+        self._name = name
+
     def __str__(self):
-        return ''
+        if self._name:
+            raise RuntimeError(f"'{self._name}' is undefined")
+        raise RuntimeError('undefined')
+
+    def __format__(self, format_spec):
+        return str(self)
 
     def __bool__(self):
         return False
 
+    def __len__(self):
+        if self._name:
+            raise RuntimeError(f"'{self._name}' is undefined")
+        raise RuntimeError('undefined')
+
     def __iter__(self):
-        return iter(())
+        if self._name:
+            raise RuntimeError(f"'{self._name}' is undefined")
+        raise RuntimeError('undefined')
 
     def __eq__(self, other):
         return False
@@ -276,7 +291,7 @@ class Script:
         except KeyError as exc:
             raise BatchProcessError(f'No test named {name}.') from exc
         if isinstance(value, _Undefined):
-            value = jinja2.Undefined()
+            value = batchprocessor._ConfigUndefined(name=value._name)
         return func(value, *args)
 
     def filter(self, name, value, *args, **kwargs):
@@ -284,7 +299,7 @@ class Script:
         import jinja2
 
         if isinstance(value, _Undefined):
-            value = jinja2.Undefined()
+            value = batchprocessor._ConfigUndefined(name=value._name)
         if self._filters is None:
             self._filters = jinja2.Environment().filters
         try:
@@ -304,7 +319,7 @@ class Script:
             return runner.builtins[name]
         if name == 'env':
             return batchprocessor._EnvNamespace()
-        return _Undefined()
+        return _Undefined(name)
 
     def shell(self, text):
         """Shell-parse one rendered argument the way an invocation does."""
@@ -503,7 +518,7 @@ class Script:
             return runner.builtins[name]
         if name == 'env':
             return batchprocessor._EnvNamespace()
-        return _Undefined()
+        return _Undefined(name)
 
     def invoke(self, line, text):
         """Execute one rendered config line. Delayed ``{{ }}`` in it renders again."""
