@@ -69,14 +69,18 @@ class PluginArg:
         r = PluginArg(_textprocessing.dashup(self.name))
         r.have_default = self.have_default
         r.default = self.default
-        r.type = r.type
+        r.type = self.type
+        r.options = self.options
+        r.files = self.files
         return r
 
     def name_dashdown(self) -> 'PluginArg':
         r = PluginArg(_textprocessing.dashdown(self.name))
         r.have_default = self.have_default
         r.default = self.default
-        r.type = r.type
+        r.type = self.type
+        r.options = self.options
+        r.files = self.files
         return r
 
     def type_string(self):

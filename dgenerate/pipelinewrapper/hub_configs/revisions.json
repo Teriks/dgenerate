@@ -59,6 +59,36 @@
     "8f0ca708dfff6ba1dd5f2d85d78f8c108a040bcf",
     "744ffacdd97c7c00"
   ],
+  "Tencent-Hunyuan/HunyuanDiT-Diffusers": [
+    "Tencent-Hunyuan/HunyuanDiT-Diffusers",
+    "014d2051e135a784ff7f62737d264acc85e762a3",
+    "744ffacdd97c7c00"
+  ],
+  "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Canny": [
+    "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Canny",
+    "b2d21391ebcf78939344cfec84891932f9d53aa0",
+    "744ffacdd97c7c00"
+  ],
+  "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Depth": [
+    "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Depth",
+    "c09e53a3f84294f1c64bbd6fbc1a13b889bf9f37",
+    "744ffacdd97c7c00"
+  ],
+  "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Pose": [
+    "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Pose",
+    "62a1747f7f0c999c10b0eb1da2d0d50e6fa80e50",
+    "744ffacdd97c7c00"
+  ],
+  "Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers": [
+    "Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers",
+    "5e96094e0ad19e7f475de8711f03634ca0ccc40c",
+    "744ffacdd97c7c00"
+  ],
+  "Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers-Distilled": [
+    "Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers-Distilled",
+    "ba991d1546d8c50936c4c16398ed0a87b9b99fb1",
+    "744ffacdd97c7c00"
+  ],
   "Tongyi-MAI/Z-Image": [
     "Tongyi-MAI/Z-Image",
     "04cc4abb7c5069926f75c9bfde9ef43d49423021",
@@ -207,6 +237,21 @@
   "diffusers/stable-diffusion-xl-1.0-inpainting-0.1": [
     "diffusers/stable-diffusion-xl-1.0-inpainting-0.1",
     "115134f363124c53c7d878647567d04daf26e41e",
+    "744ffacdd97c7c00"
+  ],
+  "hunyuanvideo-community/HunyuanImage-2.1-Diffusers": [
+    "hunyuanvideo-community/HunyuanImage-2.1-Diffusers",
+    "7e7b7a177de58591aeaffca0929f4765003d7ced",
+    "744ffacdd97c7c00"
+  ],
+  "hunyuanvideo-community/HunyuanImage-2.1-Distilled-Diffusers": [
+    "hunyuanvideo-community/HunyuanImage-2.1-Distilled-Diffusers",
+    "2effeb8511aee5b2ed94984d30c630203404173b",
+    "744ffacdd97c7c00"
+  ],
+  "hunyuanvideo-community/HunyuanImage-2.1-Refiner-Diffusers": [
+    "hunyuanvideo-community/HunyuanImage-2.1-Refiner-Diffusers",
+    "4a2f109e62bc0d6a6b7923e6a61a10f2c213e682",
     "744ffacdd97c7c00"
   ],
   "hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_i2v": [

@@ -157,12 +157,10 @@ class TestModernizationCompat(unittest.TestCase):
         from pathlib import Path
         from transformers import CLIPTokenizer
 
+        from dgenerate.vendoredhubconfigs import materialize_vendored_repo
+
         tokenizer_dir = (
-            Path(__file__).resolve().parents[2]
-            / 'dgenerate'
-            / 'pipelinewrapper'
-            / 'hub_configs'
-            / 'models--stable-diffusion-v1-5--stable-diffusion-v1-5'
+            Path(materialize_vendored_repo('stable-diffusion-v1-5/stable-diffusion-v1-5'))
             / 'tokenizer'
         )
         tokenizer = CLIPTokenizer.from_pretrained(str(tokenizer_dir), local_files_only=True)

@@ -402,9 +402,9 @@ class ThemeMenu:
             entry.mark = mark
             entry.extra = extra
             for widget in (row, mark, text, extra):
-                widget.bind('<Enter>', lambda event, item=entry: self._hover(item))
-                widget.bind('<Motion>', lambda event, item=entry: self._hover(item))
-                widget.bind('<Button-1>', lambda event, item=entry: self._activate(item))
+                widget.bind('<Enter>', lambda event=None, item=entry: self._hover(item))
+                widget.bind('<Motion>', lambda event=None, item=entry: self._hover(item))
+                widget.bind('<Button-1>', lambda event=None, item=entry: self._activate(item))
                 _bind_scroll(widget)
             self._paint_entry(entry, False)
         popup.update_idletasks()
@@ -438,12 +438,12 @@ class ThemeMenu:
         _take_pointer(popup)
         for sequence in ('<Button-1>', '<Button-2>', '<Button-3>'):
             popup.bind(sequence, _on_popup_click)
-        popup.bind('<Escape>', lambda event: (_close_all(), 'break')[1])
-        popup.bind('<Up>', lambda event: self._move(-1))
-        popup.bind('<Down>', lambda event: self._move(1))
-        popup.bind('<Return>', lambda event: self._activate(self._active) if self._active else None)
-        popup.bind('<Left>', lambda event: self._left())
-        popup.bind('<Right>', lambda event: self._right())
+        popup.bind('<Escape>', lambda event=None: (_close_all(), 'break')[1])
+        popup.bind('<Up>', lambda event=None: self._move(-1))
+        popup.bind('<Down>', lambda event=None: self._move(1))
+        popup.bind('<Return>', lambda event=None: self._activate(self._active) if self._active else None)
+        popup.bind('<Left>', lambda event=None: self._left())
+        popup.bind('<Right>', lambda event=None: self._right())
         _bind_scroll(popup)
 
     def _hover(self, entry):

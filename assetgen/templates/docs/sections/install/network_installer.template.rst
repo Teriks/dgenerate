@@ -41,16 +41,16 @@ that does not provide the subcommand skips the step.
 .. code-block::
 
     # Windows
-    .\dgenerate-installer-win-@VERSION.exe --silent --version v5.0.0
+    .\dgenerate-installer-win-@VERSION.exe --silent --version v@VERSION
 
     # Linux. Mark the download executable once.
     chmod +x dgenerate-installer-linux-@VERSION
-    ./dgenerate-installer-linux-@VERSION --silent --version v5.0.0
+    ./dgenerate-installer-linux-@VERSION --silent --version v@VERSION
 
     # macOS. Also remove the quarantine attribute once, or macOS will not run it.
     xattr -d com.apple.quarantine dgenerate-installer-macos-@VERSION
     chmod +x dgenerate-installer-macos-@VERSION
-    ./dgenerate-installer-macos-@VERSION --silent --version v5.0.0
+    ./dgenerate-installer-macos-@VERSION --silent --version v@VERSION
 
     # a development branch
     .\dgenerate-installer-win-@VERSION.exe --silent --branch version_6.0.0

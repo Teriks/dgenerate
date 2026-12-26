@@ -12,11 +12,26 @@ import dgenerate.messages
 from dgenerate.extras.asdff.utils import bbox_padding
 import dgenerate.textprocessing as _textprocessing
 
-try:
-    from ultralytics import YOLO
-except ModuleNotFoundError:
-    print("Please install ultralytics using `pip install ultralytics`")
-    raise
+YOLO = None
+
+
+def _ultralytics_yolo():
+    """Import Ultralytics on first detector use.
+
+    The package is omitted on macOS, and importing it at module load would
+    stop ``import dgenerate`` on that platform.
+    """
+    global YOLO
+    if YOLO is None:
+        try:
+            from ultralytics import YOLO as _YOLO
+        except ModuleNotFoundError as error:
+            raise ModuleNotFoundError(
+                'YOLO detection requires ultralytics, which is not installed. '
+                'On macOS the dgenerate package does not install ultralytics.'
+            ) from error
+        YOLO = _YOLO
+    return YOLO
 
 
 def create_mask_from_bbox(
@@ -140,7 +155,7 @@ def yolo_detector(
 
     model = None
     try:
-        model = YOLO(model_path).to(device)
+        model = _ultralytics_yolo()(model_path).to(device)
 
         pred = model(image, conf=confidence)
 

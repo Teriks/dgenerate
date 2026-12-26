@@ -47,7 +47,7 @@ python run.py --paths stablediffusion/animations/kitten-config.dgen -v
 # you can run library_usage examples but arguments
 # will be ignored for them
 
-python run.py --paths library_usage/basic
+python run.py --paths library_usage/stablediffusion
 
 
 # skip anything with flux, deepfloyd, or animations

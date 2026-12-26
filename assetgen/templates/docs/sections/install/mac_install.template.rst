@@ -3,6 +3,10 @@ MacOS Install (Apple Silicon Only)
 
 MacOS on Apple Silicon (arm64) is experimentally supported.
 
+The macOS package does not install Ultralytics. ``yolo``, ``yolo-sam``,
+``u-sam``, and ADetailer detection need that package. Install
+``ultralytics`` yourself if you want those processors.
+
 You can install using the MacOS installer provided with each release on the
 `Releases Page <https://github.com/Teriks/dgenerate/releases>`_. Running
 ``dgenerate-installer-macos-@VERSION`` with no arguments opens the window. The

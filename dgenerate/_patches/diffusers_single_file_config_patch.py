@@ -1,15 +1,13 @@
 # Copyright (c) 2023, Teriks
 # BSD 3-Clause License
 
-import os
-import pathlib
-
 import diffusers.loaders.single_file as _df_single_file
 import diffusers.utils.hub_utils as _hub_utils
+import dgenerate.vendoredhubconfigs as _vendored
 import huggingface_hub
 from huggingface_hub import snapshot_download as _hf_snapshot_download
 
-_HUB_CONFIGS_DIR = pathlib.Path(__file__).parent.parent / "pipelinewrapper" / "hub_configs"
+_HUB_CONFIGS_DIR = _vendored.HUB_CONFIGS_DIR
 
 # Diffusers single-file loading still maps SD2 checkpoints to these Stability
 # slugs, which no longer host public weights. Prefer vendored configs under the
@@ -39,24 +37,19 @@ def _has_vendored_configs(repo_id: str) -> bool:
     if not _HUB_CONFIGS_DIR.exists():
         return False
     try:
-        repo_dir = _HUB_CONFIGS_DIR / f"models--{repo_id.replace('/', '--')}"
-        return repo_dir.exists() and repo_dir.is_dir()
+        return _vendored.has_vendored_configs(repo_id)
     except Exception:
         return False
 
 
 def _get_vendored_config_path(repo_id: str) -> str:
     """
-    Return the path to vendored config directory for the given repo_id.
-    The vendored configs are already in the correct structure.
+    Return a complete vendored repo tree for ``repo_id``.
+
+    Tokenizer payloads are stored once under ``hub_configs/blobs`` and
+    materialized into the user cache.
     """
-    repo_dir_name = f"models--{repo_id.replace('/', '--')}"
-    vendored_repo_path = _HUB_CONFIGS_DIR / repo_dir_name
-
-    if not vendored_repo_path.exists():
-        raise FileNotFoundError(f"No vendored configs found for {repo_id}")
-
-    return str(vendored_repo_path)
+    return _vendored.materialize_vendored_repo(repo_id)
 
 
 def _is_config_like_file(filename: str) -> bool:
@@ -83,13 +76,7 @@ def _try_vendored_config_file(repo_id: str, filename: str, subfolder: str | None
         return None
 
     try:
-        vendored_path = _get_vendored_config_path(repo_id)
-        if subfolder:
-            config_file_path = os.path.join(vendored_path, subfolder, filename)
-        else:
-            config_file_path = os.path.join(vendored_path, filename)
-        if os.path.exists(config_file_path):
-            return config_file_path
+        return _vendored.resolve_vendored_file(repo_id, filename, subfolder=subfolder)
     except Exception:
         return None
 

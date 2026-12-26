@@ -207,6 +207,15 @@ dgenerate.pipelinewrapper.constants module
 
 .. include:: pipelinewrapper_constants.rst
 
+dgenerate.pipelinewrapper.preview module
+----------------------------------------
+
+.. automodule:: dgenerate.pipelinewrapper.preview
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :special-members: __call__, __init__
+
 dgenerate.plugin module
 -----------------------
 
@@ -339,6 +348,42 @@ dgenerate.webcache module
 -------------------------
 
 .. automodule:: dgenerate.webcache
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :special-members: __call__, __init__
+
+dgenerate.renderloopconfig module
+---------------------------------
+
+.. automodule:: dgenerate.renderloopconfig
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :special-members: __call__, __init__
+
+dgenerate.quantize module
+-------------------------
+
+.. automodule:: dgenerate.quantize
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :special-members: __call__, __init__
+
+dgenerate.transpile module
+--------------------------
+
+.. automodule:: dgenerate.transpile
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :special-members: __call__, __init__
+
+dgenerate.assistant module
+--------------------------
+
+.. automodule:: dgenerate.assistant
    :members:
    :undoc-members:
    :show-inheritance:

@@ -3519,16 +3519,16 @@ that does not provide the subcommand skips the step.
 .. code-block::
 
     # Windows
-    .\dgenerate-installer-win-6.0.0.exe --silent --version v5.0.0
+    .\dgenerate-installer-win-6.0.0.exe --silent --version v6.0.0
 
     # Linux. Mark the download executable once.
     chmod +x dgenerate-installer-linux-6.0.0
-    ./dgenerate-installer-linux-6.0.0 --silent --version v5.0.0
+    ./dgenerate-installer-linux-6.0.0 --silent --version v6.0.0
 
     # macOS. Also remove the quarantine attribute once, or macOS will not run it.
     xattr -d com.apple.quarantine dgenerate-installer-macos-6.0.0
     chmod +x dgenerate-installer-macos-6.0.0
-    ./dgenerate-installer-macos-6.0.0 --silent --version v5.0.0
+    ./dgenerate-installer-macos-6.0.0 --silent --version v6.0.0
 
     # a development branch
     .\dgenerate-installer-win-6.0.0.exe --silent --branch version_6.0.0
@@ -4221,6 +4221,10 @@ MacOS Install (Apple Silicon Only)
 ==================================
 
 MacOS on Apple Silicon (arm64) is experimentally supported.
+
+The macOS package does not install Ultralytics. ``yolo``, ``yolo-sam``,
+``u-sam``, and ADetailer detection need that package. Install
+``ultralytics`` yourself if you want those processors.
 
 You can install using the MacOS installer provided with each release on the
 `Releases Page <Releases_Page_>`_. Running
@@ -22049,6 +22053,15 @@ and a selection menu for inserting karras schedulers by name.
 
 Also supported is the ability to view the latest image as it is produced by ``dgenerate`` or
 ``\image_process`` via an image pane or standalone window.
+
+``--preview`` and the recipe Preview control open a live denoising window
+while a generation is running. That window is separate from the finished
+output pane.
+
+The recipe form can edit ``--sigmas`` and ``--timesteps`` schedules. File →
+Transpile writes a config out as Python. The Assistant menu writes a config
+from a plain language request with a local Qwen model; that needs the
+``xllamacpp`` extra.
 
 The image viewer features bounding box and coordinate selection which can be helpful for
 interactive use, as well as loading arbitrary images, and a few other helpful things such as the

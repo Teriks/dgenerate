@@ -1719,6 +1719,13 @@ or Hi-Diffusion, except where noted for ``hydit`` above.
 ControlNet reject them. ``flux-fill`` and ``flux-kontext`` still accept
 textual inversions.
 
+``flux`` text-to-image, img2img, inpaint, Kontext, and ControlNet
+text-to-image accept a negative prompt when ``--flux-true-cfg-scales`` is
+greater than 1. ``--guidance-scales`` stays the distilled guidance. Omitting
+``--flux-true-cfg-scales`` leaves the pipeline default of 1, which ignores a
+negative prompt. Flux Fill, Flux Control LoRA, and Flux ControlNet img2img
+or inpaint do not accept true CFG.
+
 PAG Support Caveats
 -------------------
 

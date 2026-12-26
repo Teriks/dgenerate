@@ -25,6 +25,15 @@ and a selection menu for inserting karras schedulers by name.
 Also supported is the ability to view the latest image as it is produced by ``dgenerate`` or
 ``\image_process`` via an image pane or standalone window.
 
+``--preview`` and the recipe Preview control open a live denoising window
+while a generation is running. That window is separate from the finished
+output pane.
+
+The recipe form can edit ``--sigmas`` and ``--timesteps`` schedules. File →
+Transpile writes a config out as Python. The Assistant menu writes a config
+from a plain language request with a local Qwen model; that needs the
+``xllamacpp`` extra.
+
 The image viewer features bounding box and coordinate selection which can be helpful for
 interactive use, as well as loading arbitrary images, and a few other helpful things such as the
 ability to show the current image file in the system's file explorer,

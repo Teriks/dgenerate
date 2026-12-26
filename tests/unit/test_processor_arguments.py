@@ -71,5 +71,29 @@ class TestOptionalPluginArgument(unittest.TestCase):
             _plugin.PluginArg('value', type=int, default=1).parse_by_type('None')
 
 
+class TestPluginArgRename(unittest.TestCase):
+
+    def test_dash_rename_keeps_type_options_and_files(self):
+        arg = _plugin.PluginArg(
+            'model_offload',
+            type=bool,
+            default=False,
+            options=['fast', 'slow'],
+            files={'mode': 'in'},
+        )
+        dashed = arg.name_dashup()
+        self.assertEqual(dashed.name, 'model-offload')
+        self.assertIs(dashed.type, bool)
+        self.assertEqual(dashed.default, False)
+        self.assertEqual(dashed.options, ['fast', 'slow'])
+        self.assertEqual(dashed.files, {'mode': 'in'})
+
+        restored = dashed.name_dashdown()
+        self.assertEqual(restored.name, 'model_offload')
+        self.assertIs(restored.type, bool)
+        self.assertEqual(restored.options, ['fast', 'slow'])
+        self.assertEqual(restored.files, {'mode': 'in'})
+
+
 if __name__ == '__main__':
     unittest.main()

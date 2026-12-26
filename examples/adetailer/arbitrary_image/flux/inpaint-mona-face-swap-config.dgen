@@ -16,7 +16,7 @@
 {% endif %}
 
 
-# Use a similar method to: examples/adetailer/flux/mono-face-swap-config.dgen
+# Use a similar method to: examples/adetailer/arbitrary_image/flux/fill-mona-face-swap-config.dgen
 
 # Use a depth controlnet to help orient the face without duplicating features
 

@@ -1,0 +1,9 @@
+RegionE vendored sources
+========================
+
+These files are vendored from https://github.com/Peyton-Chen/RegionE
+at commit df66d2e60710f66ce801e8b7c151d22c3239d114.
+
+The upstream repository does not publish a license file. See NOTICE
+for the source, commit, and paper citation. Redistribute this tree
+only together with that notice.

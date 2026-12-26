@@ -134,6 +134,17 @@ class HfConfigsBuilder:
             # Hunyuan Video 1.5
             "hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_t2v",
             "hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_i2v",
+            # Hunyuan-DiT. Single-file and GGUF loads read these Diffusers configs.
+            "Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers",
+            "Tencent-Hunyuan/HunyuanDiT-v1.2-Diffusers-Distilled",
+            "Tencent-Hunyuan/HunyuanDiT-Diffusers",
+            "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Canny",
+            "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Depth",
+            "Tencent-Hunyuan/HunyuanDiT-v1.2-ControlNet-Diffusers-Pose",
+            # HunyuanImage 2.1
+            "hunyuanvideo-community/HunyuanImage-2.1-Diffusers",
+            "hunyuanvideo-community/HunyuanImage-2.1-Distilled-Diffusers",
+            "hunyuanvideo-community/HunyuanImage-2.1-Refiner-Diffusers",
             # Kandinsky 5 Video
             "kandinskylab/Kandinsky-5.0-I2V-Pro-sft-5s-Diffusers",
             "kandinskylab/Kandinsky-5.0-T2V-Lite-sft-5s-Diffusers",
@@ -308,7 +319,23 @@ class HfConfigsBuilder:
         else:
             print(f"  ✓ All repositories downloaded successfully!")
         
+        self._dedup_tokenizer_payloads()
+
         print(f"\nJSON config files are now available in: {self.output_dir}")
+
+    def _dedup_tokenizer_payloads(self):
+        """Store each unique tokenizer payload once under hub_configs/blobs."""
+        import importlib.util
+
+        module_path = self.project_dir / 'dgenerate' / 'vendoredhubconfigs.py'
+        spec = importlib.util.spec_from_file_location('vendoredhubconfigs', module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        stats = module.dedup_tokenizer_payloads(self.output_dir)
+        print(
+            f"Deduplicated tokenizer payloads: {stats['index_entries']} paths, "
+            f"{stats['blobs']} blobs, {stats['moved']} files moved"
+        )
 
     def get_output_path(self) -> Path:
         """Get the path to the hub configs output directory."""

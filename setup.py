@@ -390,10 +390,10 @@ if __name__ != 'setup_as_library':
               'dgenerate.console.schemas': ['*.json'],
               'dgenerate.console.recipes': ['*.recipe', 'index.json'],
               'dgenerate.translators.data': ['*.json'],
-              'dgenerate.assistant': ['data/*.npz'],
-              'dgenerate.pipelinewrapper.hub_configs': ['**/*.json', '**/*.txt', '**/*.model'],
+              'dgenerate.assistant': ['data/*.npz', 'data/*.rst'],
+              'dgenerate.pipelinewrapper.hub_configs': ['**/*.json', '**/*.txt', '**/*.model', 'blobs/*'],
               'dgenerate.extras.hidiffusion.sd_module_key': ['*.txt'],
-              'dgenerate.extras': ['**/LICENSE', '**/NOTICE']
+              'dgenerate.extras': ['**/LICENSE', '**/LICENCE', '**/NOTICE']
           },
           include_package_data=True,
           license='BSD 3-Clause',

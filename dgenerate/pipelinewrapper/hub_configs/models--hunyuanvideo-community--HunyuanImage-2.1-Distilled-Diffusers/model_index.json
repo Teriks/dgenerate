@@ -1,0 +1,32 @@
+{
+  "_class_name": "HunyuanImagePipeline",
+  "_diffusers_version": "0.36.0.dev0",
+  "scheduler": [
+    "diffusers",
+    "FlowMatchEulerDiscreteScheduler"
+  ],
+  "text_encoder": [
+    "transformers",
+    "Qwen2_5_VLForConditionalGeneration"
+  ],
+  "text_encoder_2": [
+    "transformers",
+    "T5EncoderModel"
+  ],
+  "tokenizer": [
+    "transformers",
+    "Qwen2Tokenizer"
+  ],
+  "tokenizer_2": [
+    "transformers",
+    "ByT5Tokenizer"
+  ],
+  "transformer": [
+    "diffusers",
+    "HunyuanImageTransformer2DModel"
+  ],
+  "vae": [
+    "diffusers",
+    "AutoencoderKLHunyuanImage"
+  ]
+}
